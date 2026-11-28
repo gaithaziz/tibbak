@@ -1,0 +1,178 @@
+# Domain model
+
+What Tebbak's data is and how it behaves. This file is normative: code follows it, and changes to it are recorded in `PLAN.md`'s decisions log.
+
+## Glossary
+
+| English (code) | Arabic (UI) | Meaning |
+|---|---|---|
+| clinic | عيادة | A tenant: one paying business |
+| branch | فرع | A physical location of a clinic (Basic: 1) |
+| member | موظف | A user's membership in a clinic, with one role |
+| practitioner | ممارس | A member who writes clinical records (doctor, therapist). This is what plan limits count |
+| patient | مريض | A person treated by a clinic. Belongs to one clinic |
+| appointment | موعد | A booked time slot for a patient with a practitioner |
+| visit | زيارة | What actually happened at an attended appointment (or a walk-in) |
+| service | خدمة | A bookable item with a default duration and price |
+| specialty pack | حزمة التخصص | Config + widgets for a clinic type (dental, physio…) |
+| order / test | فحص | A requested test or imaging, with a result to upload |
+| package | باقة | Prepaid N sessions (physio, laser…) |
+| invoice | فاتورة | What a patient owes for one or more visits |
+| payment | دفعة | Money received against invoices |
+| cash box | الصندوق | Today's collected money per method, closed at the end of day |
+| reminder | تذكير | A WhatsApp message sent before an appointment |
+
+## Tenancy
+
+```
+platform (Tebbak, super-admin)
+└── clinic            ← tenant boundary (clinic_id on every tenant row, RLS)
+    ├── branch        ← branch_id on scheduling and finance rows (exists from day one)
+    ├── members       ← user × clinic × role (+ practitioner flag)
+    └── patients, appointments, visits, invoices, files, …
+```
+
+- A user (login) can be a member of several clinics. The active clinic is resolved from the subdomain (`<slug>.tebbak.online`).
+- Patients are **per clinic**. The same person at two clinics is two unrelated records (no cross-clinic sharing).
+- Super-admin acts at platform level. Opening a clinic's data is "support access": a reason is required, access is time-limited and audited, and the clinic sees a banner.
+
+## Core entities
+
+Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `created_at`, `updated_at`, and where it applies `branch_id`, `created_by` and `deleted_at`.
+
+| Entity | Key fields |
+|---|---|
+| `clinics` | `slug`, `name_ar`, `name_en`, `specialty_pack`, `brand_color`, `logo_key`, `plan`, `status` (lifecycle below), `trial_ends_at`, `paid_until`, `settings` (jsonb: booking rules, reminder rules, discount limits) |
+| `branches` | `name`, `address`, `map_url`, `phone`, `working_hours` (jsonb per weekday), `timezone` (default `Asia/Amman`) |
+| `users` | Better Auth user: `name`, `email?`, `phone?`, `locale`, `two_factor_enabled` |
+| `members` | `user_id`, `role` (key), `is_practitioner`, `branch_ids[]`, `discount_limit_pct?`, `status` (invited/active/disabled) |
+| `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?`, `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online) |
+| `services` | `name_ar`, `name_en`, `duration_min`, `price_fils`, `is_bookable_online`, `pack_key?` |
+| `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room?`, `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
+| `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `form_responses` (specialty templates), `signed_at?` |
+| `clinical_notes` | `visit_id`, `body`, `template_key?`, `signed_at?`, amendments as new rows linked to the original |
+| `tracked_measurements` | `patient_id`, `key` (e.g. `pain_vas`, `rom_knee_flex`, `weight`), `value`, `unit`, `measured_at` |
+| `dental_chart_entries` | `patient_id`, `tooth` (FDI 11–48), `surface?`, `condition` (healthy/decay/filling/crown/root_canal/missing/implant), `status` (existing/planned/done), `visit_id?` |
+| `treatment_plans` / `plan_items` | phases → items: `description`, `tooth?`, `price_fils`, `status` (planned/booked/done/cancelled), `appointment_id?` |
+| `orders` | `patient_id`, `type` (lab/imaging/other), `name`, `status` (below), `due_at?`, `result_file_id?`, `reviewed_by?` |
+| `files` | `patient_id?`, `kind` (xray/photo/pdf/consent/other), `storage_key`, `mime`, `size_bytes`, `tooth?` |
+| `packages` | `patient_id`, `service_id`, `sessions_total`, `sessions_used`, `price_fils`, `expires_at?` |
+| `invoices` / `invoice_items` | `number` (per-clinic sequence), `patient_id`, `status` (below), `subtotal_fils`, `discount_fils`, `total_fils`, `paid_fils`, `issued_at`; items: `service_id?`, `description`, `qty`, `unit_price_fils` |
+| `payments` | `invoice_id`, `amount_fils`, `method` (cash/card/cliq/insurance/bank), `received_by`, `received_at`, `cash_box_id` |
+| `cash_boxes` | `branch_id`, `date`, `expected_cash_fils`, `counted_cash_fils?`, `closed_by?`, `closed_at?` |
+| `expenses` | `category` (rent/salaries/materials/lab/utilities/other), `amount_fils`, `date`, `note?`, `receipt_file_id?` |
+| `practitioner_shares` | `member_id`, `share_pct` (Pro: doctor commissions) |
+| `reminder_rules` | `offsets_min[]` (e.g. `[1440]` = 24h), `template_key`, `quiet_hours`, `enabled` |
+| `messages` | `appointment_id?`, `patient_id`, `template_key`, `channel` (api/manual), `status` (below), `meta_message_id?`, `error?` |
+| `whatsapp_accounts` | `waba_id`, `phone_number_id`, `display_phone`, `token_encrypted`, `status` (connected/error/disconnected), `quality_rating?` |
+| `subscriptions` / `subscription_payments` | `plan`, `extra_practitioners`, `extra_branches`, `period`, `amount_fils`, `method`, `recorded_by` (super-admin) |
+| `audit_log` | `actor_user_id`, `actor_role`, `action`, `entity`, `entity_id`, `patient_id?`, `ip`, `at`, `reason?` (support access) |
+
+## State machines
+
+### Appointment
+
+```
+booked ──(confirm via WhatsApp button / staff)──▶ confirmed
+booked|confirmed ──(وصل, check-in)──▶ arrived ──(استدعاء, call in)──▶ in_session ──(إنهاء, end session)──▶ completed
+booked|confirmed ──▶ cancelled        (by staff, or the patient's WhatsApp "cancel" button)
+booked|confirmed ──(not arrived N min after start, staff marks it)──▶ no_show
+```
+
+- UI columns on Today: **قادمون** (coming) = booked + confirmed · **ينتظرون** (waiting) = arrived · **عند الطبيب** (with the doctor) = in_session · **للدفع** (to pay) = completed with an unpaid invoice.
+- "Unconfirmed" means `booked` and less than 24h before start. It shows amber in the UI.
+- Waiting minutes = now − `arrived_at`. Amber after **15 min** (clinic setting).
+- Completing a visit creates or extends the patient's open invoice from the service price, and uses a package session if the patient has an active package for that service.
+- Moving or cancelling an appointment reschedules or cancels its pending reminder jobs and, if WhatsApp is connected, sends the patient an update.
+
+### Invoice
+
+`draft → issued → partially_paid → paid`, or `issued|partially_paid → void` (owner only, with a reason, audited). The patient's balance = the sum of `total − paid` over issued and partially paid invoices.
+
+### Order / test
+
+`requested → scheduled → result_uploaded → reviewed`. Overdue when `due_at` has passed and there's no result → amber in the patient panel, the record and the doctor's day.
+
+### Reminder message
+
+`scheduled → sent → delivered → read`, or `failed` (error shown to the owner). Quick replies (`confirm` / `cancel` / `reschedule`) arrive by webhook and update the appointment. In manual mode, a row is `pending_manual` until staff tap "send" (`wa.me` link), then `sent_manual`.
+
+### Clinic lifecycle (subscription)
+
+```
+trial (30 days) ─▶ active ─▶ past_due (7-day grace, banner) ─▶ read_only ─▶ suspended ─▶ archived
+                      ▲            │                              │              │
+                      └────────── payment recorded ◀──────────────┴──────────────┘
+```
+
+- **read_only**: everyone can view and export, nobody can create or edit. Online booking is off and reminders are paused.
+- **suspended**: login is blocked. Data export is available on request (super-admin "export data").
+- **archived**: only after the legally required retention period (open question, PLAN §11). Never automatic deletion of medical records.
+- A daily job moves clinics between states based on `paid_until` and `trial_ends_at`. Every transition is audited.
+
+## Roles and permissions
+
+One role per member. Permission keys (`area.action`), with an optional **scope** or **limit**:
+
+| Permission key | Owner | Doctor | Receptionist | Accountant | Assistant |
+|---|---|---|---|---|---|
+| `appointments.view_book` | ✓ | own appointments | ✓ | — | ✓ |
+| `appointments.move_cancel` | ✓ | own appointments | ✓ | — | — |
+| `patients.manage` (register, edit details) | ✓ | ✓ | ✓ | — | ✓ |
+| `clinical.view_edit` (notes, record) | ✓ | own patients | — | — | read only |
+| `chart.view_edit` (specialty chart, treatment plan) | ✓ | ✓ | — | — | read only |
+| `orders.results` | ✓ | ✓ | upload only (can't view) | — | ✓ |
+| `payments.collect` | ✓ | — | ✓ | ✓ | — |
+| `payments.discount` | ✓ | up to 20% | up to 10% | ✓ | — |
+| `cashbox.manage` (today, close) | ✓ | — | ✓ | ✓ | — |
+| `finance.view` (reports, expenses) | ✓ | own income only | — | ✓ | — |
+| `team.manage` | ✓ | — | — | — | — |
+| `settings.manage` (clinic, booking, WhatsApp) | ✓ | — | — | — | — |
+
+- These are the **defaults**. On Pro, owners can create custom roles or change limits. Discount limits are per member (`discount_limit_pct`), defaulting from the role.
+- "Own patients" means patients with at least one appointment or visit with that practitioner.
+- **Allergy and medical alerts are visible to every role** that can see the patient (safety).
+- Menus follow permissions. Receptionist menu: اليوم · التقويم · المرضى · الصندوق.
+- Enforcement: `can(member, key, resource?)` on the server in every action and query; RLS isolates tenants, permissions isolate roles.
+
+## Plans and limits
+
+| | Basic | Pro | Custom |
+|---|---|---|---|
+| Price (incl. 16% tax) | 20 JD/mo · 200 JD/yr | 39 JD/mo · 390 JD/yr | quote |
+| Branches | 1 | 3 (+12 JD each extra) | 4+ |
+| Practitioners | 3 (+5 JD each extra) | 8 (+5 JD each extra) | custom |
+| Non-clinical staff | unlimited | unlimited | unlimited |
+| File storage | 25 GB | 100 GB | custom |
+| Custom roles, doctor shares, cross-branch reports, custom WhatsApp templates | — | ✓ | ✓ |
+
+All clinical features, specialty packs, online booking, WhatsApp reminders, finance and reports are in every plan. Limits are enforced on invite (practitioner seats), branch creation and upload (storage). Exceeding a limit shows the upgrade path; it never deletes data.
+
+## Specialty packs
+
+A pack is **config + widgets**, chosen in the setup wizard and changeable later:
+
+- Config: services (name, duration, price), note/assessment templates (JSON schema), tracked measurements, enabled widgets, wording.
+- Generic widgets: form engine, tracked measurements chart, body/region chart, photo series, session packages, vitals/diagnoses/prescriptions, orders, treatment plan.
+- **Tier 1** (native work): Dental (tooth chart in FDI numbering, per-tooth plan, X-rays per tooth, lab work) and Physio (packages, assessments, progress charts, exercise sheets).
+- **Tier 2** (config only): dermatology, aesthetics/laser, GP/family, pediatrics, internal medicine, OB/GYN, ENT, ophthalmology, orthopedics, cardiology, urology, nutrition, speech/occupational therapy, "Other" (general).
+- Psychiatry and psychology/counselling are out of scope.
+
+## Booking rules (online)
+
+Clinic settings: on/off; which services and practitioners are bookable; minimum notice (default 2h); how far ahead (default 30 days); auto-confirm vs needs approval; buffer between appointments.
+
+- Slots = working hours − existing appointments − blocks/breaks − buffers, at the service's duration.
+- The patient gives name + phone. If the phone matches an existing patient, link the booking; otherwise create a patient with `source = online` for reception to verify. No patient accounts.
+- Anti-abuse: Turnstile + a rate limit per phone and per IP, and at most 2 future online bookings per phone.
+
+## Money and time
+
+- **Money**: integer **fils** (`bigint`), 1 JD = 1000 fils. Never floats. Shown as `٣٥ د.أ` (fils shown only when non-zero: `٣٥٫٥٠٠ د.أ`). Prices are **tax-inclusive**. Store the tax portion on the invoice once the accountant confirms the rule (PLAN §10–11, `TODO(legal)`).
+- **Discounts** need `payments.discount` and stay within the member's limit. Each one is audited with the amount and reason.
+- **Time**: store `timestamptz` in UTC. Display and schedule in the branch timezone (`Asia/Amman`). Use the tz database, never fixed offsets. Working hours are local wall-clock times.
+- **Phones**: store E.164 (`+962791234567`), display local format (`0791 234 567`), search by the last 9 digits.
+
+## Audit events (must be written)
+
+Viewing a patient's panel or record · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · super-admin support access (with reason) · WhatsApp connect/disconnect.

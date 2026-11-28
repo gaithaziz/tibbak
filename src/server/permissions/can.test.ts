@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { can, grantOf, navFor, type MemberForPermissions } from "./can";
+
+const as = (role: MemberForPermissions["role"], extra: Partial<MemberForPermissions> = {}) => ({
+  id: "m1",
+  role,
+  ...extra,
+});
+
+describe("receptionist", () => {
+  const r = as("receptionist");
+
+  it("books, registers patients and collects payments", () => {
+    expect(can(r, "appointments.view_book")).toBe(true);
+    expect(can(r, "appointments.move_cancel", { mode: "write" })).toBe(true);
+    expect(can(r, "patients.manage", { mode: "write" })).toBe(true);
+    expect(can(r, "payments.collect", { mode: "write" })).toBe(true);
+    expect(can(r, "cashbox.manage", { mode: "write" })).toBe(true);
+  });
+
+  it("never sees clinical data, finance reports or settings", () => {
+    expect(can(r, "clinical.view_edit")).toBe(false);
+    expect(can(r, "chart.view_edit")).toBe(false);
+    expect(can(r, "finance.view")).toBe(false);
+    expect(can(r, "settings.manage")).toBe(false);
+    expect(can(r, "team.manage")).toBe(false);
+  });
+
+  it("can upload test results but not view them", () => {
+    expect(can(r, "orders.results", { mode: "upload" })).toBe(true);
+    expect(can(r, "orders.results", { mode: "read" })).toBe(false);
+  });
+
+  it("gives discounts up to 10% unless the owner set another limit", () => {
+    expect(can(r, "payments.discount", { percent: 10 })).toBe(true);
+    expect(can(r, "payments.discount", { percent: 11 })).toBe(false);
+    expect(can(as("receptionist", { discountLimitPct: 15 }), "payments.discount", { percent: 15 })).toBe(
+      true,
+    );
+  });
+
+  it("gets the receptionist menu", () => {
+    expect(navFor(r)).toEqual(["today", "calendar", "patients", "cashbox"]);
+  });
+});
+
+describe("doctor", () => {
+  const d = as("doctor");
+
+  it("sees clinical records only for their own patients", () => {
+    expect(can(d, "clinical.view_edit", { ownedByMember: true })).toBe(true);
+    expect(can(d, "clinical.view_edit", { ownedByMember: false })).toBe(false);
+    expect(can(d, "clinical.view_edit")).toBe(false);
+  });
+
+  it("sees only their own income", () => {
+    expect(grantOf(d, "finance.view")).toEqual({ level: "own" });
+    expect(can(d, "payments.collect")).toBe(false);
+  });
+
+  it("has no cash box or finance in the menu", () => {
+    expect(navFor(d)).toEqual(["today", "calendar", "patients"]);
+  });
+});
+
+describe("assistant", () => {
+  it("reads clinical records but cannot edit them", () => {
+    const a = as("assistant");
+    expect(can(a, "clinical.view_edit", { mode: "read" })).toBe(true);
+    expect(can(a, "clinical.view_edit", { mode: "write" })).toBe(false);
+  });
+});
+
+describe("owner", () => {
+  it("can do everything and gets the full menu", () => {
+    const o = as("owner");
+    expect(can(o, "settings.manage", { mode: "write" })).toBe(true);
+    expect(can(o, "payments.discount", { percent: 100 })).toBe(true);
+    expect(navFor(o)).toEqual(["today", "calendar", "patients", "finance", "settings"]);
+  });
+});

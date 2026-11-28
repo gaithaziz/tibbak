@@ -1,0 +1,144 @@
+# Architecture
+
+How Tebbak is built. Principle: **one boring monolith, one database, no per-clinic infrastructure.** A new clinic should cost close to nothing until it stores files.
+
+## Stack
+
+| Concern | Choice |
+|---|---|
+| Language / runtime | TypeScript (strict), Node 24 LTS, pnpm |
+| App | Next.js 16, App Router, server components + server actions, `output: "standalone"` |
+| Database | Postgres (Neon, `aws-eu-central-1` Frankfurt), plain SQL features only |
+| ORM / migrations | Drizzle + drizzle-kit |
+| Auth | Better Auth, self-hosted in our DB: organization plugin (clinic membership), two-factor (TOTP) for owners |
+| Validation | Zod |
+| UI | Tailwind CSS (logical properties), shadcn/ui on Radix (restyled to our tokens), Lucide icons |
+| i18n | next-intl: `ar` (default, RTL) and `en` |
+| Charts | Hand-built SVG/CSS for tiles, sparklines and segmented bars; Recharts only for real charts (progress, finance) |
+| Forms | React Hook Form + Zod; our own renderer for specialty JSON templates |
+| Calendar | Our own day/week grid (CSS grid). Fallback: DayPilot Lite |
+| Files | Cloudflare R2 (EU jurisdiction) via the S3 API, signed URLs |
+| Jobs | pg-boss (Postgres-backed queue), running **inside the web app process** (started from `instrumentation.ts`) |
+| Email | Resend, behind a small `sendEmail` interface |
+| WhatsApp | Meta Cloud API as a Tech Provider: Embedded Signup + coexistence |
+| Hosting | **Fully managed, no server to run.** App on **Render** (Frankfurt, one web service from our Dockerfile, auto-deploy from GitHub). Database on **Neon** (Frankfurt). Files on **R2**. Cloudflare for DNS and Turnstile |
+| Cost guardrails | Neon autoscaling max **1 CU** with scale-to-zero when idle; Render plan fixed (Starter $7 → Standard $25); R2 storage capped by plan limits. Expected ~$20–50/month at 50 clinics (PLAN.md §10) |
+| Errors | Sentry (no patient data) |
+| Tests | Vitest (unit, permissions, RLS against real Postgres), Playwright (flows in AR + EN) |
+
+**Not used, on purpose:** a self-managed server (nobody on the team runs ops), Vercel (per-seat pricing, no in-process jobs, less portable), a separate worker service, Redis, microservices, GraphQL, a separate API server, Kubernetes, paid UI kits, a database per clinic. Add one only with a written reason in `PLAN.md`.
+
+## Repo layout (target)
+
+```
+src/
+  app/
+    (staff)/[locale]/…        # clinic staff app on <slug>.tebbak.online: today, calendar, patients, cashbox, finance, settings
+    (booking)/[locale]/…      # public booking pages on <slug>.tebbak.online/book
+    (admin)/[locale]/…        # super-admin on admin.tebbak.online
+    api/
+      webhooks/whatsapp/      # Meta webhook (signature-verified)
+      uploads/                # signed upload URLs
+  middleware.ts               # host → clinic slug / admin; locale; auth gate
+  features/
+    today/  calendar/  patients/  appointments/  billing/  finance/
+    packs/dental/  packs/physio/  packs/generic/
+    booking/  reminders/  settings/  admin/
+      └── each: components/, actions.ts, queries.ts, schemas.ts
+  server/
+    db/            # drizzle client, schema/, withTenant(), migrations/
+    auth/          # Better Auth config
+    permissions/   # keys, default role matrix, can()
+    audit/         # audit(event)
+    storage/       # S3 client, key builders, signed URLs
+    whatsapp/      # Cloud API client, templates, webhook handlers
+    jobs/          # pg-boss setup + job handlers
+    env.ts         # Zod-validated env
+  components/ui/   # shadcn components, restyled
+  lib/             # formatting (dates, money, phone), i18n helpers
+messages/ar.json, messages/en.json
+tests/ (e2e)       # Playwright
+docker-compose.yml # local Postgres + MinIO
+```
+
+## Multi-tenancy
+
+1. **Resolve the tenant.** `middleware.ts` reads the host: `<slug>.tebbak.online` → clinic slug; `admin.tebbak.online` → super-admin. Unknown slug → 404.
+2. **Check membership.** The session user must be an active member of that clinic. Load `member` (role, practitioner flag, branches, limits) once per request.
+3. **Scope the database.** All tenant queries run inside `withTenant(clinicId, fn)`, which opens a transaction and runs `SET LOCAL app.clinic_id = '<uuid>'`.
+4. **Enforce with RLS.** Every tenant table has `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` and a policy `clinic_id = current_setting('app.clinic_id')::uuid` for select/insert/update/delete.
+5. **Use separate DB roles.** `app_user` (RLS enforced) for the app; `migrator` for migrations; `platform_admin` for super-admin queries that span clinics. Those queries live only in `features/admin` and are audited.
+6. **Prove it with tests.** Every tenant table gets an isolation test in CI.
+
+RLS is the safety net; permission checks (`can()`) are the business rules. Both are required.
+
+## Auth and permissions
+
+- Better Auth handles sessions (httpOnly cookies), email/phone + password, and TOTP 2FA (required for owners and super-admin). No SMS/WhatsApp login codes (they cost money).
+- Membership is `members(user_id, clinic_id, role, is_practitioner, …)`. Use the organization plugin, or our own table if the plugin gets in the way; check current docs first.
+- `server/permissions`: permission keys and the default matrix from `docs/DOMAIN.md`, plus `can(member, key, resource?)`, which handles scopes ("own patients", "own appointments") and limits (discount %).
+- Every server action starts with input validation (Zod) → `can()` → `withTenant()` → `audit()` where DOMAIN › Audit requires it.
+
+## Files
+
+- A private R2 bucket. Keys: `clinics/{clinicId}/patients/{patientId}/{fileId}.{ext}` and `clinics/{clinicId}/branding/logo.{ext}`.
+- Upload: the server issues a short-lived signed PUT URL after permission and storage-quota checks. The browser compresses images (max ~2000px, WebP/JPEG) before upload. X-rays are kept at original quality, with a size cap.
+- Download: a signed GET URL (≤ 5 min), issued only after `can()` + an audit event.
+- Locally, MinIO serves the same S3 API.
+
+## Jobs (pg-boss)
+
+| Queue | Trigger | Does |
+|---|---|---|
+| `reminder.send` | Scheduled when an appointment is booked or changed (one job per offset in `reminder_rules`) | Sends the template if the appointment is still active and the clinic is connected; otherwise creates a `pending_manual` row |
+| `reminder.reschedule` | Appointment moved or cancelled | Cancels or replaces pending reminder jobs |
+| `clinic.lifecycle` | Daily cron (03:00 Amman) | Moves clinics between trial/active/past_due/read_only/suspended; notifies owners |
+| `export.clinic` | Owner or super-admin request | Builds a CSV + files ZIP and emails a signed link |
+| `report.monthly` | Monthly cron | Pre-computes finance summaries (optional, only if queries get slow) |
+
+pg-boss starts inside the web process from `src/instrumentation.ts` (`register()`, Node runtime only), so there's one service to pay for and run. Jobs are idempotent (safe to retry) and short (seconds). If jobs ever slow the web app down, move them to a Render background worker from the same image: no code changes beyond the entry point.
+
+## WhatsApp
+
+- Tebbak is a **Meta Tech Provider**. The clinic clicks "Connect WhatsApp", Meta's Embedded Signup links the clinic's own Business account and number, and coexistence keeps their WhatsApp Business app working on the same number.
+- We store `waba_id`, `phone_number_id` and the **encrypted** access token (AES-256-GCM, key from env `WHATSAPP_TOKEN_KEY`).
+- On connect we create our template library (AR + EN, utility category, variables `{patient} {clinic} {doctor} {date} {time} {map}`) in the clinic's account and track approval.
+- Webhook (`/api/webhooks/whatsapp`): verify the `X-Hub-Signature-256`, dedupe by message id, map quick-reply payloads (`confirm`, `cancel`, `reschedule`) to appointment transitions, and record delivery statuses.
+- The clinic pays Meta directly. We never send marketing templates.
+- **Manual mode** needs no Meta: a «تذكيرات للإرسال» (reminders to send) list with `https://wa.me/<phone>?text=<prefilled>` links. It must always work.
+
+## Security and privacy
+
+- Patient data never goes into logs, URLs/query strings, analytics, Sentry payloads, emails' subject lines or test fixtures. Use IDs only.
+- Encryption at rest (Neon, R2) + TLS everywhere. Daily backups + point-in-time restore (Neon). Rehearse a full restore before the first paying clinic.
+- Rate limits on login, public booking and webhook endpoints. Turnstile on public booking.
+- Security headers via Next config (CSP, HSTS through Cloudflare, frame-ancestors none).
+- Super-admin support access: reason required, time-limited, audited, banner shown in the clinic.
+- Data residency: EU (Frankfurt) **if the lawyer confirms it's allowed**; otherwise move to a Jordanian host (PLAN §11). Hence the portability rules below.
+
+## Portability rules
+
+- Plain Postgres only: a `pg_dump` / restore must be all it takes to move.
+- Files only through the S3 API (R2 today, MinIO or a local S3-compatible store tomorrow).
+- One Docker image; all config through env vars validated in `server/env.ts`; no host-specific runtime APIs.
+- Jobs live in Postgres (pg-boss): no separate queue service.
+
+## Environments and config
+
+| Env | Where | Data |
+|---|---|---|
+| local | Docker Compose (Postgres; MinIO added with file uploads) + `pnpm dev` | fake seed (Arabic demo clinic) |
+| staging | `*.staging.tebbak.online`, Neon branch | fake data only |
+| production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
+
+Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
+
+## Deploy
+
+1. **GitHub Actions** (`.github/workflows/ci.yml`): install → lint → typecheck → Vitest (with a Postgres service) → build. Playwright smoke tests join once flows exist.
+2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. A pre-deploy command runs migrations with the migrator role (`DATABASE_URL_MIGRATOR`) before the new version takes traffic. A failed deploy keeps the previous version running.
+3. **Domains:** `tebbak.online`, `*.tebbak.online` and `admin.tebbak.online` are added as custom domains on the Render web service; Render issues and renews the certificates (wildcard included). In Cloudflare DNS, follow Render's wildcard instructions: the root domain must point to Render and stay **DNS-only (grey cloud)**, and `_acme-challenge` must not be proxied.
+4. **Staging:** a second Render service + a Neon branch, deployed from a `staging` branch, with fake data only.
+5. **What a non-ops owner does:** create the accounts and payment methods, keep secrets in Render's environment settings (never in the repo), read Sentry alerts, and once before launch rehearse a Neon point-in-time restore (runbook to be written with the deploy step).
+
+Moving hosts (e.g. to a Jordanian provider if required by law, PLAN.md §11) means the same Docker image + `pg_dump`/restore + an S3-compatible bucket, but that host would need someone to manage it.

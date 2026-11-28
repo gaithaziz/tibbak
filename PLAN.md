@@ -1,0 +1,497 @@
+# Tebbak (طبّك) — Clinic SaaS Working Draft
+
+> Living document. Status: **ideas / pre-build**. Last updated: 2026-11-28.
+> Markers: ✅ decided · 🟡 proposed (needs your OK) · ❓ open question · ⚠️ risk / verify
+>
+> **Build guides** (normative, what to do): `CLAUDE.md` (rules for working on the project) · `docs/DOMAIN.md` (entities, states, permissions) · `docs/ARCHITECTURE.md` (stack, tenancy, jobs, WhatsApp) · `docs/DESIGN.md` (tokens, formatting, components, screens). This file keeps the **why**, the open questions and the decisions log.
+
+---
+
+## 1. What we're building (one paragraph)
+
+A multi-tenant web app for small clinics in Jordan (dental, physio, dermatology, general…). Each clinic gets its own branded workspace: staff with role-based permissions, patient records (history, tests, notes, files), appointments, finance (invoices, payments, expenses), optional online booking, and WhatsApp appointment reminders. A platform super-admin (you) manages clinics, plans and subscriptions and can switch clinics on/off.
+
+**Price:** 20 JD/month including tax for a single-branch clinic with up to 3 practitioners (§10), so every design choice has to keep cost per clinic low.
+
+---
+
+## 2. Things to challenge before building
+
+These are the parts of the brief I'd push back on or tighten:
+
+1. **WhatsApp messages cost money, so who pays?** → ✅ **Each clinic sends from its own number and pays Meta directly** (§4.4). Message costs never touch our books, so there's no reminder quota to police and the 20 JD stays almost pure margin.
+2. **"Admin specifies the reminder format" has a hard limit.** WhatsApp only lets businesses start a conversation with **Meta-approved templates**. Clinics can't type any message they like. → 🟡 We keep a library of templates (Arabic + English) with variables (`{patient}`, `{clinic}`, `{doctor}`, `{date}`, `{time}`, `{branch_map_link}`) and register them in each clinic's own WhatsApp account when it connects. The admin picks a template, the timing and the language, and sees a live preview. Because each clinic has its own account, it can later submit custom wording for Meta approval.
+3. **"Disable clinics that don't pay" shouldn't mean locking away patient records.** That's medical data and it belongs to the clinic. A hard lockout is an ethical problem and probably a legal one too. → 🟡 Use staged states: grace period → read-only → suspended, with data export always available (see §8).
+4. **"Different behaviour per clinic type" must not mean separate codebases.** → ✅ One core plus **specialty packs**. ✅ We support most clinic types except psychiatry, in **two tiers** (§5): a few *deep* packs with native widgets, and many *config-only* packs built from shared generic widgets. That's how we cover many types without being mediocre at all of them.
+5. **"Own theme per clinic" can easily produce ugly output.** → 🟡 Clinics choose a **logo + one brand colour** only. We generate an accessible palette from it. Layout, typography and spacing stay ours. That's how every clinic gets a branded app that still looks well designed.
+6. **Arabic / RTL is not optional** in Jordan. → 🟡 Build RTL-first and bilingual (AR/EN) from day one. Retrofitting RTL later is painful.
+
+---
+
+## 3. Users & roles
+
+| Actor | What they do |
+|---|---|
+| **Super-admin** (you) | Manage clinics, plans, billing status, feature flags, platform templates, support access |
+| **Clinic owner** | Everything in their clinic: settings, staff, finance, booking, reminders |
+| **Doctor / therapist** | Their schedule, their patients' clinical records, treatment plans, orders |
+| **Receptionist** | Register and edit patients, book/move/cancel, check-in, upload test files (without viewing results), collect payments, discounts up to a limit the owner sets (default 10%), today's cash box. **No clinical notes, tooth chart, test results, finance reports or settings.** Sees allergy alerts for safety. Full matrix: §7 "Settings › roles and permissions" |
+| **Accountant** | Finance and reports, no clinical data |
+| **Assistant / nurse** | Limited clinical (vitals, prep), schedule view |
+| **Patient** (no account in MVP) | Books online, receives WhatsApp reminders, confirms or cancels via buttons |
+
+### Permissions model 🟡
+- **Permission keys** (fixed list we define), e.g. `patients.view`, `patients.edit`, `clinical.view`, `clinical.edit`, `appointments.manage`, `finance.view`, `finance.manage`, `finance.discount`, `reports.view`, `staff.manage`, `settings.manage`, `booking.manage`.
+- **Scope** per role: *own patients* / *branch* / *whole clinic*.
+- **Default roles** are seeded by the wizard. Owners can clone and edit them as custom roles on the Pro plan.
+- **Practitioner flag** on each user (writes clinical records). That's what plan limits count; non-clinical users are unlimited.
+- **Audit log** of who viewed or changed which patient record. This matters for medical data and for disputes between staff.
+
+---
+
+## 4. Core modules (MVP)
+
+### 4.1 Patients
+- Registration: name (AR/EN), phone (primary identifier, used for duplicate detection), optional national ID, DOB, gender, address, emergency contact, insurance (text for now), referral source.
+- Consent checkboxes captured at registration (data processing + WhatsApp messaging opt-in). ⚠️ See §11.
+- Patient timeline: visits, notes, treatments, tests, files, invoices, messages. One scrollable history.
+- **Tests / orders**: `ordered → sample taken / scheduled → result received → reviewed`, with attachments (PDF/images) and due dates. Overdue orders show on the dashboard.
+- Clinical notes: structured (from specialty templates) + free text. Doctors can lock signed notes, with amendments tracked.
+- Files: X-rays, scans, photos → object storage (§9). Size limits per plan.
+
+### 4.2 Appointments
+- Calendar per doctor / room / branch. Day / week / list views.
+- Statuses: `booked → confirmed → arrived → in session → completed` / `cancelled` / `no-show`.
+- Service catalogue with default duration + price (seeded from the specialty pack).
+- Blocked times, holidays, doctor working hours.
+- Walk-ins.
+
+### 4.3 Online booking (toggle) 🟡
+- Public page: `clinicname.<ourdomain>` (wildcard subdomain), branded with the clinic's logo and colour.
+- Owner settings: on/off, which services/doctors are bookable, minimum notice (e.g. 2h), how far ahead (e.g. 30 days), **auto-confirm vs needs approval**.
+- Slot engine = working hours − existing appointments − blocks − buffers.
+- Patient enters name + phone. If the phone matches an existing patient, link the booking; otherwise create a "pending" patient for reception to verify.
+- Anti-spam: Cloudflare Turnstile + a limit per phone number. (OTP via WhatsApp costs money per booking, so keep it off by default.)
+
+### 4.4 WhatsApp reminders
+
+**✅ Sender: the clinic's own WhatsApp number, no shared platform number.**
+
+How it works:
+- We become a **Meta Tech Provider**. The clinic clicks "Connect WhatsApp" in our app, which opens Meta's **Embedded Signup** window, and logs in with its own Meta business account.
+- With **coexistence**, the clinic keeps using the WhatsApp Business app on its phone with the same number, while our system sends reminders through the API.
+- **The clinic pays Meta directly** for the messages, using a payment method in its Meta business account. That cost isn't ours.
+- Patients see the clinic number they already know and trust, and their replies land on the clinic's phone as usual. **We don't build an inbox.**
+- Each clinic has its own messaging limit (new accounts start around 250 patients per 24h, which is plenty for a single branch). One clinic's quality problems can't affect another.
+
+Features:
+- Owner chooses: **timing** (one or more offsets: 24h, 3h, morning-of…), **template** (from our library), **language** (per patient, AR default), quiet hours.
+- Template has **Confirm / Cancel / Reschedule** quick-reply buttons. Taps reach us by webhook and update the appointment status automatically. This alone cuts no-shows, which is the main selling point.
+- Delivery log per message (sent / delivered / read / failed).
+- Optional messages for later: booking confirmation, follow-up ("how are you feeling?"), test result ready, payment receipt.
+
+**Manual mode (free, works from day one, always available):**
+- A "Reminders to send" list on the reception dashboard. Each row has a button that opens WhatsApp (`wa.me` link) with the message pre-filled, sent from the clinic's own phone/WhatsApp Web. No Meta approval, no cost.
+- Covers pilots before our Tech Provider approval, and clinics that never connect. Automated mode is the upgrade.
+
+What a clinic needs to connect (shown as a checklist in the wizard):
+1. The number on the **WhatsApp Business app** (v2.24.17+), not personal WhatsApp
+2. A Meta business account (created during signup if missing)
+3. A payment method added in Meta
+
+⚠️ Verify: coexistence is available for Jordanian (+962) numbers; whether Jordanian clinics' cards are accepted by Meta billing; how long Tech Provider approval takes.
+
+### 4.5 Finance
+- **Invoices** linked to visits / treatments; partial payments; patient balance and debt list.
+- Payment methods: cash, card (recorded, not processed), CliQ, bank transfer, insurance (recorded).
+- **Packages / prepaid sessions** (essential for physio: "10 sessions for 150 JD"). Track remaining sessions.
+- **Discounts** behind a permission (a common source of leakage).
+- **Expenses** with categories (rent, salaries, materials, lab fees…).
+- **Doctor commission / revenue share** per doctor (very common in dental). 🟡 Phase 2?
+- Reports: daily cash close, income vs expenses per month, revenue by doctor / service, outstanding debts.
+- ⚠️ JoFotara (national e-invoicing): see §11.
+
+### 4.6 Dashboard (per role)
+- Reception: today's appointments, arrivals, unpaid invoices, pending online bookings.
+- Doctor: my day, overdue test results, unsigned notes.
+- Owner: today + month revenue, no-show rate, new patients, reminder usage.
+
+---
+
+## 5. Specialty packs (how clinic types behave differently)
+
+✅ **Scope:** most outpatient clinic types, **except psychiatry**. Out of scope too: hospitals, labs, pharmacies and radiology centres (they aren't clinics and have different workflows).
+
+A pack is **config + widgets**, selected in the wizard. Clinics can change it later. Choosing "Other" gives the General pack.
+
+### 5.1 Generic widgets (built once, shared by every pack)
+
+Most specialties are combinations of these, so this is where the build effort goes:
+
+| Widget | Covers |
+|---|---|
+| **Form engine**: note/assessment templates as JSON schema (fields, units, validation) | Every specialty's notes and assessments |
+| **Tracked measurements**: any numeric value charted over time | Pain/ROM (physio), weight/BMI (nutrition), BP/sugar (internal), growth (pediatrics), IOP/visual acuity (eye), fetal measurements (OB/GYN) |
+| **Body / region chart**: click a region, attach findings | Dermatology, orthopedics, physio, aesthetics (face map), pain mapping |
+| **Photo series**: before/after comparison | Dermatology, aesthetics, wound care, physio posture |
+| **Session packages**: prepaid N sessions, remaining count | Physio, aesthetics/laser, nutrition, speech therapy, hijama |
+| **Vitals + diagnoses + prescriptions** | GP, pediatrics, internal, ENT, OB/GYN, cardiology… |
+| **Tests / orders** | Every type |
+| **Treatment plan**: phased items with cost estimate | Dental, aesthetics, orthopedics, fertility |
+
+### 5.2 Tier 1: deep packs (native work, flagship quality)
+
+| Pack | What's specific |
+|---|---|
+| **Dental** | **Odontogram** (tooth chart with per-tooth conditions and treatments), treatment plan per tooth, X-ray gallery per tooth, dental lab work tracking. Biggest market (~3,700 clinics, saturated, price-sensitive) and dentists won't switch without a real tooth chart |
+| **Physio** | Session packages, assessments + progress charts, home exercise sheets sent by print/WhatsApp. Underserved and cheap to build |
+
+### 5.3 Tier 2: config-only packs (seed data + generic widgets, no custom code)
+
+Each one is a services catalogue with durations and prices, note templates, tracked measurements, and the widgets enabled for it. Roughly a day each once the generic widgets exist.
+
+Dermatology · Aesthetics/laser · General practice/family · Pediatrics · Internal medicine · OB/GYN · ENT · Ophthalmology · Orthopedics · Cardiology · Urology · Nutrition/dietitian · Speech & occupational therapy · Other (General)
+
+A Tier 2 pack gets promoted to Tier 1 when paying clinics of that type ask for specific native features.
+
+❓ Psychology/counselling clinics have the same confidentiality concerns as psychiatry. Exclude them too? (Assumed **excluded** for now.)
+
+---
+
+## 6. Setup wizard (first login of a new clinic) 🟡
+
+Target: **a working clinic in under 10 minutes**, every step skippable.
+
+1. **Clinic type** → picks the specialty pack.
+2. **Identity**: name (AR/EN), logo upload, brand colour (picker + suggestions taken from the logo), with a **live preview** of the dashboard and booking page.
+3. **Branch**: address, map pin, phone, working hours.
+4. **Services & prices**: pre-filled from the pack; edit inline.
+5. **Team**: invite staff by phone/email and assign a default role.
+6. **Online booking**: on/off + basic rules.
+7. **Reminders**: pick template + timing, with a preview of the message as it'll look in WhatsApp. Then **"Connect WhatsApp"** (Embedded Signup) for automated reminders, or skip to stay in manual mode.
+8. Done → checklist on the dashboard for anything skipped.
+
+---
+
+## 7. Design direction ✅ "The day, not a dashboard"
+
+Decided 2026-11-28 after several rounds of concepts. The reference point for "what we're not" is the typical clinic admin template: a welcome banner with 👋, a live clock and date card, a grid of pastel shortcut tiles that repeat the sidebar, a dark navy sidebar, and English mixed into Arabic.
+
+### The reception home screen (approved concept)
+
+Top to bottom:
+1. **Top bar**: clinic logo + name · patient search (name or phone, opens with `/`) · today's date as quiet text. No clock.
+2. **Day summary as visuals** (✅ changed 2026-11-28, replaces the summary sentence): a **segmented bar of today's appointments** by state (done · with doctor · waiting · coming · no-show) with a legend, plus three small tiles: **longest wait** (minutes + amber meter against the 15-minute limit), **first free slot** (time + that doctor's booked-hours bar), **collected today** (amount + cash/card/CliQ split bar).
+3. **Patient flow in four columns**: قادمون (coming) → ينتظرون (waiting) → عند الطبيب (with the doctor) → للدفع (to pay).
+   - Cards: name + one line of context. Waiting cards show minutes (amber only after 15 min). With-doctor cards show room + a hairline progress bar. To-pay cards show the amount; the column header shows the total owed.
+   - **Each card's action moves the patient forward**: وصل (arrived) → استدعاء (call in) → إنهاء الجلسة (end session) → تحصيل (collect payment). Buttons appear on hover or focus. The longest-waiting patient's «استدعاء» always shows, in the clinic colour. On touch screens all buttons show.
+4. **Doctor timeline strip**: one row per doctor on a shared hour scale. Grey = done, clinic colour = current patient, outlined = upcoming, striped = free (first free slot labelled), black "now" line. Answers "do you have anything today?" on the phone at a glance.
+
+### Principles (apply to every screen)
+- **Show the clinic's actual work, never decoration.** No greetings, clocks, emoji, illustrations or shortcut-tile grids. If a block doesn't change what staff do next, cut it.
+- **Calm by default, actions on demand.** One visible primary action per area; the rest appear on hover/focus or in the patient side panel. Each screen does one job (Today = flow, Calendar = full timeline, Patient = record).
+- **Colour carries meaning, never decoration:**
+  - **Clinic colour** (from the clinic's theme): logo, the single primary action, the current patient. Never as large backgrounds.
+  - **Amber**: something is overdue (long wait, unconfirmed booking getting close).
+  - **Red**: problems only (no-show, failed payment, failed reminder).
+  - **WhatsApp green**: only on WhatsApp actions.
+  - Everything else is ink on white with hairline borders. These meanings are fixed across all clinics, so staff who move between clinics don't relearn them.
+- **Type does the work:** **IBM Plex Sans Arabic** (UI text) + **Alexandria** (numbers, tabular figures) + IBM Plex Sans for Latin. Arabic-Indic digits in the Arabic UI, Western digits in English. Arabic only on Arabic screens: no mixed-language headings.
+- **Dates are always numbers, never month names** (✅ 2026-11-28): `٢٨/١١/٢٠٢٦` (day/month/year); the year can be dropped inside the current year in dense lists (`١٢/١٠`); months as `١١/٢٠٢٦`. Weekday names are allowed next to a date where they help scheduling («السبت ٢٨/١١/٢٠٢٦»). Durations stay as words («منذ ٤٠ يومًا»).
+- **Dashboard tops are visual, not sentences** (✅ 2026-11-28): every dashboard (Today, Finance, Super-admin) opens with a row of figures. Use a segmented bar for "one whole split into states", stat tiles (value + 12-month sparkline + delta vs the previous month) for money, and meters for a value against a limit. Exceptions get amber; numbers stay in ink; every chart has a text label (`aria-label`) and a legend.
+- **The signed-in user and role are always shown** (top bar, e.g. «رهف · استقبال»), and the menu only shows what that role can use.
+- **Density with air:** hairline separators instead of boxes inside boxes; rows ~44–48px; 12–13px meta text, 13–16px names and sentences.
+- **Keyboard-first for reception:** `/` search, `N` new appointment, arrow keys + Enter to move through cards, shortcut hints in tooltips.
+- **Motion:** short (150–350 ms) and only to explain a change (a card moving to the next column). Respect `prefers-reduced-motion`.
+- **Theming = logo + one colour.** Derive scales in OKLCH, enforce WCAG contrast, and fall back to a safe ink colour if the clinic picks something unreadable.
+- Every screen is designed for its **empty, loading, error and success** states (e.g. an empty Today: «لا مواعيد اليوم» + "add appointment" + the first free slots).
+- Responsive: reception on desktop/tablet (columns stay; on a narrow tablet they become swipeable). Doctors on phones get "my day" as one list.
+- Printables (invoice, receipt, prescription, exercise sheet) follow the same type and colour rules, with the clinic logo.
+
+### Patient side panel ✅ (approved 2026-11-28)
+
+Opens from any patient card or search result. It slides in from the **end side** (left in Arabic, right in English) over a dimmed Today screen, so the flow stays in view. It must answer four questions in about two seconds: is it safe to treat, why are they here today, do they owe money, and what's their history.
+
+Top to bottom:
+1. **Header**: file number · «فتح الملف الكامل» (open full record) · close. Name (large), sex, age, phone with **call** and **WhatsApp** buttons.
+2. **Medical alert strip**: allergies in red (the only red on the panel), chronic conditions and medication beside it. Shown only when the patient has alerts. It appears in the same place on every screen that shows this patient (calendar, record, prescription).
+3. **Today's visit**: service · doctor · live state (waiting minutes in amber after 15) with the **same forward action as the Today card** (استدعاء → إنهاء الجلسة → تحصيل) plus a secondary «تأجيل» (postpone). The panel and the card stay in sync.
+4. **Balance**: amount owed and which visit it's from, with «تحصيل» (collect). Hidden when the balance is zero.
+5. **Specialty summary** (from the clinic's specialty pack, §5): dental = mini tooth chart (international numbering, treated in black, planned outlined in amber) + next planned treatment; physio = "session 3 of 8" + pain-score trend; other packs = their key tracked measurement. One compact block; never more than this on the panel.
+6. **Tabs**: السجل (history: visits, notes, ordered tests; tests without a result are flagged amber with «رفع النتيجة», upload result) · المواعيد (appointments: upcoming and past; no-shows in red; reminder status) · الملفات (files: X-rays and photos as thumbnails, PDFs, signed consents).
+
+Rules: the panel is a **quick view**, not the record. Editing, full notes, the full tooth chart and all invoices live in the full record. Opening the panel is written to the **audit log** (§3), and clinical content is hidden from roles without `clinical.view` (e.g. reception sees the alert strip, today's visit, balance and appointments, but not notes or the tooth chart).
+
+### All core screens ✅ (designed 2026-11-28)
+
+**Design canvas (source of truth for the look):** https://claude.ai/artifact/A8d6AuJsztqoav67jiypyq. It has 10 screens, all in Arabic RTL. Each clinic screen has a **brand-colour setting** to preview any clinic's theme. Private to you until shared from its Share menu.
+
+| Screen | Key decisions |
+|---|---|
+| **Calendar (day)** | One column per doctor on an hour grid (week view as a toggle). Same visual language as the Today timeline: grey = done, clinic colour = now, outlined = upcoming, dashed amber = unconfirmed, struck-through red = no-show, hatched = break / off-duty, dashed clinic colour = "+ book" on free slots. Allergy shown on the block. Drag to move time or doctor → the patient gets an automatic WhatsApp update. Black "now" line with a time tag. |
+| **New appointment** (dialog, `N`) | One screen, no wizard: patient search by phone/name (allergy shown in results; "+ new patient with this number" inline) → service chips from the specialty pack (duration + price) → **nearest free slots across all doctors** as three choices (+ "pick from calendar") → WhatsApp reminder on by default + optional note. A summary line in the footer, then «حجز» (Enter). |
+| **Collect payment** (dialog) | Invoice lines (visit + optional previous balance) → «+ خصم» only with the discount permission → big total → method: نقدًا / بطاقة / كليك / تأمين → amount received with change calculated → "pay part, record the rest as debt" → WhatsApp receipt on by default, print optional. Invoice number shown (JoFotara hook later). |
+| **Finance (month)** | Four tiles: income, expenses, net (each with a 12-month sparkline and change vs last month) + patient debts (amber, split bar of under vs over 30 days) → weekly income/expense bars → income by doctor with their share % → **today's cash box** (cash/card/CliQ totals, counted cash, difference in amber, «إغلاق الصندوق», close the cash box) → patient debts (oldest in amber) → recent expenses. Export to Excel. |
+| **Full patient record** | Header (identity, «تحصيل», «موعد جديد») + medical alert strip → tabs: overview · specialty (here الأسنان) · notes · tests (count of pending) · files · finance · appointments. Dental tab: **interactive tooth chart** (click a tooth → side card with its history and "+ add procedure") + legend + **treatment plan** in phases with status, estimate, paid and remaining; print or send by WhatsApp. Pending test card in amber. |
+| **Setup wizard** | 8 steps in a side rail (type ✓ → identity → branch and hours → services and prices → team → online booking → WhatsApp → ready). Identity step: AR/EN name, logo upload, **colours suggested from the logo** + "other colour", automatic contrast check, **live preview** of the staff app and the booking page. "Skip for now" on every step. |
+| **Public booking** (phone, `clinic.tebbak.online`) | One page: service → day strip → time grid (taken slots struck through, "any doctor" by default, the chosen doctor shown under it) → name + phone → «تأكيد الحجز · <day time>». Confirmation page: summary card, map link, "reminder the day before, confirm or cancel from the message", add to calendar, change/cancel. No patient account. |
+| **Super-admin** | Ink-only (Tebbak brand, no clinic colour). Segmented bar of clinics by status + tiles: monthly revenue after tax (sparkline, change), profit margin (meter, hosting cost), overdue amount (amber) → status filters with counts → clinics table: plan, status pill (active / trial with days left / overdue N days / read-only / suspended), practitioners used/limit, storage used/limit, WhatsApp (connected / manual / error), renewal, last activity, and the action that fits the state (open / record payment / export data). Support access needs a reason, is logged, and shows a banner inside the clinic. |
+
+| **Receptionist views** | Today and Calendar are the receptionist's home. Her menu is اليوم · التقويم · المرضى · **الصندوق** (cash box, no finance reports, no settings). Her patient record has tabs for appointments · personal details · payments and invoices · admin files only. She sees the **allergy strip** (safety), the next appointment, history with attendance and payment status, editable contact/insurance/WhatsApp consent, and the balance. A lock line says clinical notes, the tooth chart and test results are for medical staff only. |
+| **Settings › roles and permissions** | A matrix of permissions (rows grouped: appointments, patients, money, admin) × roles (owner, doctor, **receptionist** highlighted, accountant, assistant). Cells are ✓, —, or a limit chip («مواعيده», his appointments; «مرضاه», his patients; «رفع فقط», upload only; «حتى ١٠٪», up to 10%; «دخله فقط», his income only). Team list below shows each member's role and practitioner seat («ممارس ٢ من ٣», seat 2 of 3). Non-clinical staff are invited free and without limit. |
+
+### Still to design (smaller)
+Settings (clinic, branch hours, services, roles and permissions matrix, WhatsApp templates and timing) · team/invite · physio pack screens (packages, progress charts, exercise sheet) · doctor's phone view "my day" · empty/error states per screen · printables (invoice, receipt, prescription, treatment plan).
+
+---
+
+## 8. Super-admin console
+
+- **Clinics list**: plan, status, branches, users, patients, storage used, WhatsApp status (manual / connected / error) and quality rating, reminders sent this month, last activity, **cost to us this month** (so margins are visible per clinic).
+- **Lifecycle states** 🟡:
+  `trial (30 days) → active → past_due (7-day grace, banner) → read_only (can view/export, can't create) → suspended (login blocked, export on request) → archived`
+- Manually record subscription payments (CliQ / bank transfer) at first; automated billing later.
+- Plan limits & feature flags per clinic (branches, users, storage, online booking, custom roles…).
+- **Support impersonation** with a required reason, a time limit, an audit entry, and a visible banner inside the clinic. ⚠️ It must be auditable because it involves medical data.
+- Platform announcements (banner to all clinics), template management, global audit log.
+
+---
+
+## 9. Architecture & tech stack ✅ (optimised for low cost per clinic)
+
+**Principle: one boring monolith, one database, no per-clinic infrastructure.** Adding a clinic should cost us roughly nothing until it uses storage.
+
+**Builder:** you + Claude, with you knowing JS/TS. ✅ **TypeScript stack.**
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language / runtime | **TypeScript** everywhere, Node 24 LTS, **pnpm** | One language front to back |
+| App | **Next.js 16** (App Router, server components + server actions), `output: "standalone"`, one Docker image | One codebase for the staff app, public booking pages (`*.tebbak.online`) and super-admin (`admin.tebbak.online`); subdomain → clinic resolved in middleware |
+| DB | **Postgres**, single shared schema, `clinic_id` + `branch_id` on every tenant row, **Row-Level Security** as a safety net | Cheapest multi-tenancy; RLS stops a missing `WHERE` from leaking one clinic's patients to another |
+| ORM / migrations | **Drizzle** + drizzle-kit migrations | Thin, typed, plain SQL underneath, good with RLS |
+| Auth | **Better Auth** (self-hosted in our DB, not Neon's managed version, which only partly supports the organization plugin): organization plugin for clinic membership, **two-factor (TOTP)** for owners and admins | Open source, data stays in our Postgres, built for multi-tenant |
+| Staff login | Email or phone + password, optional 2FA. **No SMS/WhatsApp login codes** (each would cost money). Patients have no accounts in the MVP | Zero cost per login |
+| Validation | **Zod** at every boundary (forms, server actions, webhooks, JSON form templates) | One schema for client and server |
+| UI | **Tailwind CSS** (logical properties `ms-`/`me-`/`ps-` for RTL) + **shadcn/ui** (Radix) with our own design tokens; Lucide icons | We own the component code, so it doesn't look like a template; RTL via Radix `DirectionProvider` |
+| i18n | **next-intl**: Arabic (default, RTL) + English; per-user language; fonts IBM Plex Sans Arabic + Alexandria (numbers) + IBM Plex Sans (Latin), self-hosted via `next/font` | Built for the App Router |
+| Theming | Per-clinic brand colour → OKLCH palette generated server-side and injected as CSS variables; automatic contrast check | Fulfils §7 without per-clinic CSS files |
+| Forms | React Hook Form + Zod; **our own renderer** for specialty JSON templates (§5.1) | The form engine is core IP; no heavy form-builder library |
+| Calendar | **Build our own** day/week view (one column per doctor, CSS grid, drag to move). Fallback: DayPilot Lite (Apache-2.0) | The most-used screen, so it needs full RTL and design control; FullCalendar's per-doctor view is a paid licence (from $480) |
+| Charts | Recharts (progress measures, finance reports) | Light, enough for line and bar charts |
+| Odontogram | Hand-built SVG component | No good open-source option; it's the dental flagship feature |
+| Printing | **Print CSS** for invoices, receipts, prescriptions and exercise sheets (browser "Save as PDF") | No server-side PDF engine to run |
+| Files | **Cloudflare R2** (EU jurisdiction, no egress fees) via the S3 API, signed URLs, browser-side image compression before upload | X-rays/photos are the biggest storage cost driver |
+| Jobs | **pg-boss** (Postgres-backed queue) running inside the web app process: reminders, exports, reports | No Redis and no second service to pay for or operate |
+| Email | **Resend** (free tier at start) behind an interface, SPF/DKIM/DMARC on `tebbak.online` | Staff invites, password resets, receipts; easy to swap for SES |
+| WhatsApp | Meta **Cloud API** directly, as a Tech Provider: Embedded Signup + coexistence, per-clinic credentials stored encrypted | No BSP markup; clinics pay Meta themselves (§4.4) |
+| Edge | Cloudflare: DNS, wildcard subdomains, TLS, Turnstile | Mostly free tier |
+| Hosting | ✅ **Fully managed, EU / Frankfurt**, if the lawyer confirms it's allowed: app on **Render** (one web service built from our Dockerfile), **Neon** Postgres `aws-eu-central-1`, **R2** with EU jurisdiction. Nothing to patch, restart or back up by hand. Fallback: a Jordanian provider (Zain / Orange / Batelco cloud) plus someone to manage it | You don't run servers; a self-managed VPS would save ~$10–15/month but put security updates and backups of medical data on you. Hetzner also raised prices twice in 2026 and restricted new servers. ~60 ms from Amman is fine |
+| TLS / routing | Render custom domains for `tebbak.online`, `*.tebbak.online` and `admin.`; Render issues and renews the certificates (wildcard included). Cloudflare for DNS (root domain DNS-only) | Wildcard HTTPS for every clinic subdomain with no certificate work |
+| Deploys | GitHub Actions (lint → typecheck → tests → build); Render auto-deploys `main` after CI passes and runs migrations before switching traffic | Push to deploy; a failed deploy keeps the old version running |
+| Errors | Sentry (free tier at start) | |
+| Testing | **Vitest** (unit tests and RLS/permission tests against a real Postgres), **Playwright** (booking, check-in, payment and reminder flows, in Arabic RTL and English) | Tenant isolation and permissions are the highest-risk code, so they get automated tests |
+| Mobile | Responsive web + installable PWA. **No native apps in the MVP** | Doctors check schedules on phones; one codebase |
+
+**Deliberately not using:** a self-managed server, a separate worker service, Vercel (cost per seat, not portable), Redis, microservices, GraphQL, a separate API server, Kubernetes, paid UI kits, and per-clinic databases. Each one can be added if a real need shows up.
+
+Must-haves regardless of host: automated **daily backups + point-in-time restore**, encryption at rest, per-clinic data export (CSV + files ZIP).
+
+### Portability rules ✅ (so moving to Jordan later is a migration, not a rewrite)
+- Plain Postgres only: no Neon-specific features in the app. A `pg_dump` / restore must be all it takes to move the database.
+- Files go through the **S3 API** only (R2 today; MinIO or a local provider's S3-compatible storage tomorrow).
+- The app ships as one Docker image, configured entirely through environment variables. No host-specific services (no Vercel/Workers-only APIs).
+- Jobs run in Postgres (pg-boss), so there's no extra hosted queue to move.
+- Rehearse a full restore onto a fresh host before the first paying clinic. That tests the backups and the Jordan fallback at the same time.
+
+### Rough data model
+`clinics` · `branches` · `users` · `memberships(user, clinic, role)` · `roles` · `permissions` · `patients` · `appointments` · `services` · `visits` · `clinical_notes` · `form_templates` · `form_responses` · `orders(tests)` · `attachments` · `treatment_plans` · `packages` · `invoices` · `invoice_items` · `payments` · `expenses` · `reminder_rules` · `messages(log)` · `subscriptions` · `plan_limits` · `audit_log`
+
+`branch_id` exists from day one even though Basic has one branch, so upgrading to multi-branch needs no migration.
+
+---
+
+## 10. Pricing & margin model ✅
+
+**Pricing basis:** per clinic, with a cap on **practitioners** (doctors / therapists / anyone who writes clinical records). **Non-clinical staff (reception, accountant, assistants) are unlimited and free**, so clinics never share logins to save money. Shared logins would break the audit log on medical records.
+
+**All prices include 16% sales tax.** ⚠️ Confirm with an accountant that software subscriptions fall under the standard rate and how to invoice it (likely through JoFotara).
+
+| | **Basic** | **Pro** | **Custom** |
+|---|---|---|---|
+| Price (incl. tax) | **20 JD / mo** · 200 JD / yr | **39 JD / mo** · 390 JD / yr | quote |
+| We keep (after 16% tax) | ~17.24 JD | ~33.62 JD | — |
+| Branches | 1 | up to 3 (+12 JD per extra) | 4+, medical centres |
+| Practitioners included | 3 | 8 | custom |
+| Extra practitioner | +5 JD / mo | +5 JD / mo | — |
+| Non-clinical staff | unlimited | unlimited | unlimited |
+| File storage | 25 GB | 100 GB | custom |
+| All clinical features, specialty packs, online booking, WhatsApp reminders, finance, reports | ✅ | ✅ | ✅ |
+| Custom roles, doctor commissions, cross-branch reports, custom WhatsApp templates | — | ✅ | ✅ |
+
+Rules:
+- **Basic is never stripped down clinically.** Plans differ by size (branches, practitioners, storage) and by multi-branch/admin features. A solo dentist gets the full product.
+- **Annual = 10× monthly** (2 months free).
+- **30-day free trial**, no card (billing is manual at first anyway). Pilot clinics get the same standard trial. ✅ **No founding or launch discounts.**
+- Add-ons: extra storage packs, **paid data import** (one-time fee, for moving from Excel or other software).
+- Competitive check (Nov 2026 listings, unverified): Modirify ~50/mo flat, Dentiflow from ~$35/mo, ClinicOne from $25, Mindcat (Gulf) ~AED 89 per practitioner. 20 JD (~$28) incl. tax for a full clinic sits at the low end.
+
+**Cost per Basic clinic (rough estimate):**
+- Infrastructure, shared (prices checked 2026-11-29):
+
+  | Item | Monthly |
+  |---|---|
+  | Render web service (Starter $7 for pilots → Standard $25, 2 GB) | $7–25 |
+  | Neon Postgres ($0.106/compute-hour, max 1 CU, sleeps when idle; storage $0.35/GB) | ~$10–20 |
+  | R2 files (10 GB free, then $0.015/GB; 150 GB ≈ $2) | ~$2 |
+  | tebbak.online renewal (check the price) | ~$2–3 |
+  | Email (Resend), errors (Sentry), Cloudflare, CI | $0 on free tiers |
+  | **Total at ~50 clinics** | **~$20–50 → ~0.3–0.7 JD per clinic** |
+
+  Storage is cheap: 25 GB on R2 ≈ $0.40/month, even when a clinic is full.
+- WhatsApp: **0 JD to us**. Tell clinics upfront what Meta charges them, roughly cents per reminder. ⚠️ Get the exact Jordan rate from Meta's rate card for the sales page.
+- **Estimated gross margin on Basic: ~96% of the 17.24 JD we keep** at 50 clinics, rising with scale.
+- One-off costs (lawyer, accountant, company registration, domain) will exceed a year of hosting.
+- Example revenue: 100 Basic clinics ≈ 1,724 JD/month after tax; 100 mixed (70 Basic + 30 Pro) ≈ 2,215 JD/month after tax, before extras.
+
+Levers that protect margin:
+- Annual billing upfront (cash flow, less churn).
+- Collect subscription payments by CliQ / bank transfer at first, so we don't pay card processing fees.
+- Storage limits plus image compression on upload (X-rays/photos).
+- Optional one-time onboarding/setup fee (e.g. data import from Excel).
+
+---
+
+## 11. Legal / compliance ⚠️ (verify with a Jordanian lawyer / accountant)
+
+- **Personal Data Protection Law No. 24 of 2023** (in force since March 2024, full compliance from March 2025; implementing regulations issued in 2025). Health data is *sensitive data*: it needs explicit consent and possibly a Data Protection Officer.
+- **Data residency, which decides the hosting** (✅ hosting choice made in §9, pending the lawyer's answer):
+  - The law reportedly restricts transfers abroad (Art. 15) unless the destination gives adequate protection or the patient explicitly consents after being told. Secondary sources disagree on how strict this is.
+  - A **2025 Cloud Computing Policy** from the National Cybersecurity Center reportedly requires cloud providers operating in Jordan to store *sensitive* data inside the country. Only one news source found; its scope for private SaaS is unknown.
+  - **Deadline: before the first real patient record is entered** (the pilot). Until then we only use fake data, so nothing is blocked.
+  - **Questions for the lawyer:**
+    1. Does the 2025 NCSC cloud policy apply to a private company hosting clinics' patient records?
+    2. Under Art. 15, can we host in the EU (Frankfurt)? Is the EU treated as adequate, or is patient consent required, and what form must it take?
+    3. Are we (the platform) required to appoint a DPO, or only the clinics?
+    4. Any Ministry of Health rules on electronic medical records: hosting, retention period, access logging?
+    5. What must our clinic contract and Data Processing Agreement contain?
+- Interim safeguard: patient registration captures explicit consent to data processing, including storage outside Jordan, so we're covered if the consent route is what the law requires.
+- We are the **processor**, each clinic is the **controller** → we need a Data Processing Agreement in our terms.
+- **JoFotara e-invoicing**: mandatory for most sellers since April 2025. It's unclear whether medical services are covered (health services are sales-tax exempt, but that doesn't automatically exempt them from e-invoicing). If clinics need it, **JoFotara integration becomes a strong selling point** over Excel and paper. ❓
+- Medical record retention periods (how long a clinic must keep records) → affects the archive/delete policy. ❓
+- WhatsApp: patient opt-in must be recorded; templates must follow Meta policy (utility, not marketing).
+- **No registered company yet.** Meta business verification and the Tech Provider program both need company documents, so registering a company in Jordan is the first blocker for automated WhatsApp. It's also needed for contracts with clinics and probably for JoFotara invoicing. ❓ Company type and timeline.
+
+---
+
+## 11b. Name & domain
+
+### ✅ Name: **Tebbak (طبّك)**, "your medicine / your care"
+
+Your pick. Checked 2026-11-28:
+- **tebbak.com is taken**: registered since 2021, no visible website (probably parked). Possibly buyable from the owner later; not needed to launch.
+- **Free:** tebbak.app, tebbak.health, tebbak.co, tebbak.net, tebbak.io, gettebbak.com. The spelling variant tibbak.app / .co / .health / .net is free too and worth grabbing so people who type it that way still find us.
+- **No product called Tebbak found.** The space is crowded with similar health names: **Tebcan طبكان** (MENA health platform), **Tabibak طبيبك**, **Tabeebak Qatar**, TabeebNet. The logo, colours and tagline must look clearly different from them.
+- ✅ **Primary domain: `tebbak.online`** (free to register on 2026-11-28). Clinic pages: `smile.tebbak.online`, super-admin at `admin.tebbak.online`. Add `tebbak.jo` after the company is registered.
+  - ⚠️ `.online` domains are often discounted in the first year and cost more to renew. Check the renewal price before buying.
+  - ⚠️ Spam filters trust `.online` less than older endings. Send email (staff invites, invoices) with SPF, DKIM and DMARC set up from day one. If deliverability still suffers, send from `tebbak.jo` later.
+- ⚠️ Run the trademark search before printing anything. "طبك" may count as a descriptive word, which makes the trademark harder to protect.
+
+### How we got here
+
+**What the name must do:**
+- Easy to say and spell in **Arabic and English**
+- Fit **every clinic type**, not just dental
+- Not clash with existing health/clinic software in the region
+- Short enough for clinic booking addresses: `clinicname.<domain>`
+
+**Domain strategy (✅ agreed direction):**
+- Real Arabic words have no `.com` left, so don't chase one. Launch on a short **`.health` or `.app`** domain.
+- Add **`<name>.jo`** once the company is registered: local trust, and .jo needs a registered entity anyway.
+- Before buying: trademark search at the Ministry of Industry, Trade and Supply (Industrial Property Protection Directorate).
+
+**Checked 2026-11-28 (domain status can change any time):**
+
+| Name | Meaning | Free domains | Verdict |
+|---|---|---|---|
+| Eyadati عيادتي | my clinic | .co, .health, .clinic | ❌ "Eyadti عيادتي" medical booking app exists |
+| Daftar دفتر | appointment book | .health, .clinic | ❌ too close to **Daftra** (Arabic business software with a clinic module) |
+| Kashf كشف | doctor visit (colloquial) | .health, .clinic | not picked |
+| Sijilli سجلّي | my record | .app | not picked |
+| Nabdah نبضة | a pulse | .co | not picked |
+| Miaad ميعاد | appointment | .health, miaadi.app | not picked |
+| Ziyara زيارة | visit | .health, ziyarati.app | not picked |
+| Tiryaq ترياق | remedy | .health, tiryaqi.com | not picked |
+| Eyadah عيادة | clinic | .app, .co, .health | not picked (generic; close to "Eyadat" directory) |
+| Tadbeer تدبير | management | .health | ❌ UAE government "Tadbeer" brand |
+| Rawaq, Wasl | — | .health | ❌ well-known brands (Rawaq learning platform, wasl properties) |
+| Shifena, Eyadora, Tibbena, Eyadoo | invented (round 3) | .com free | not picked; good backups if Tebbak fails the trademark search |
+
+## 12. Roadmap 🟡
+
+**Phase 0: validate (before heavy coding)**
+- **Find 2–3 pilot clinics** (none yet): ideally one dental, one physio, one Tier 2 type (e.g. dermatology or GP) to stress-test the generic widgets. They get the standard 30-day trial (no discounts); ask for weekly feedback in return.
+- Talk to 5–10 clinic owners across types: what do they use today (paper, Excel, a competitor)? What would make them switch? Would they pay 20 JD?
+- Check competitors and pricing. Known Arabic dental tools: Modirify, Dentiflow (cloud), Dentronix (desktop). Physio and the others: not researched yet.
+- **One lawyer engagement for everything legal:** company registration + the data-residency and compliance questions in §11 + clinic contract/DPA template. The data-residency answer is needed before the first pilot clinic enters real patients.
+- **WhatsApp critical path (start early, it's the slowest part):** register the company → Meta business verification → create the Meta app → apply for **Tech Provider** (app review for WhatsApp permissions) → build a test integration on our own number.
+
+**Phase 1: MVP (1 branch)**
+- Build order: core → generic widgets → Tier 1 packs → Tier 2 packs as config. The core comes first because every clinic type needs it, so no pilot is required to start.
+- Auth, clinics, roles/permissions, audit log
+- Setup wizard + theming
+- Patients, files, notes, tests/orders
+- Generic widgets (§5.1), Dental + Physio deep packs, Tier 2 packs as seed config
+- Appointments + calendar
+- Finance: invoices, payments, packages, expenses, basic reports
+- WhatsApp reminders: **manual mode first** (works without Meta approval), then automated mode via Embedded Signup + coexistence with confirm/cancel buttons once we're an approved Tech Provider
+- Online booking page
+- Super-admin: clinics, lifecycle states, manual payments, limits
+- AR/EN + RTL
+
+**Phase 2**
+- Doctor commissions, insurance claims, JoFotara (if required)
+- Promote Tier 2 packs to Tier 1 based on demand
+- Multi-branch (Pro), custom roles
+- Custom per-clinic WhatsApp templates (submitted to Meta for approval from our UI)
+- Automated subscription billing
+
+**Phase 3**
+- Patient portal (view appointments, invoices, exercise sheets)
+- Inventory (dental materials)
+- Analytics / benchmarks across clinics (anonymised)
+
+---
+
+## 13. Open questions for you ❓
+
+1. **Market:** Jordan only at launch, or also KSA/Gulf? (Affects language, currency, invoicing laws, hosting.)
+2. ~~Launch specialties~~ → decided 2026-11-28 (§5). Remaining: exclude psychology/counselling too?
+3. ~~WhatsApp sender~~ → decided 2026-11-28: clinic's own number only (§4.4). Remaining: **register a company** (needed for Meta verification).
+4. ~~Hosting~~ → decided 2026-11-28: EU/Frankfurt if legally allowed, Jordan otherwise; built portable (§9). Remaining: the lawyer's answer (§11).
+5. ~~Who builds it~~ → you + Claude, with you knowing JS/TS; TypeScript stack (§9).
+6. ~~Pilot clinic~~ → none yet; finding 2–3 is now a Phase 0 task.
+7. ~~Name~~ → decided 2026-11-28: **Tebbak (طبّك)**. Domain: **tebbak.online**. Remaining: trademark search and buying the domain (§11b).
+8. **Patients' own accounts:** needed at launch, or is booking with name + phone enough? (I recommend the latter.)
+
+---
+
+## 14. Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-28 | Draft created | — |
+| 2026-11-28 | Support most clinic types except psychiatry, in two tiers: Dental + Physio deep, the rest config-only on shared generic widgets | Wide market reach without custom code per type; dental = biggest market, physio = underserved and cheap |
+| 2026-11-28 | No pilot clinic yet → build the core first; finding pilots is a Phase 0 task | The core is needed by every type, so starting doesn't wait on a pilot |
+| 2026-11-28 | WhatsApp: clinic's own number only, via Tech Provider + Embedded Signup + coexistence; clinic pays Meta. Free manual `wa.me` mode until connected. No shared platform number | Zero message cost to us, patients see a number they trust, replies go to the clinic's phone (no inbox to build), no shared-number risk. Manual mode covers the approval wait |
+| 2026-11-28 | Hosting: EU/Frankfurt (Neon + R2 EU + Docker host) if the lawyer confirms it's allowed, otherwise a Jordanian provider. App built to the portability rules in §9 | Cheapest option with managed backups; Jordan's data rules are unclear (possible 2025 localisation policy), so the move must stay cheap. Deadline: legal answer before the first real patient record |
+| 2026-11-28 | Pricing: Basic 20 JD / Pro 39 JD per month **incl. 16% tax**, capped by practitioners (+5 JD each extra), non-clinical staff free and unlimited, annual = 10× monthly, 30-day trial, no launch discounts | Big clinics pay more without hurting solo ones; free reception logins prevent shared accounts; tax-inclusive prices are simpler for clinics (we keep ~17.24 JD) |
+| 2026-11-28 | Name: **Tebbak (طبّك)** | Your pick: short, Arabic, "your care". tebbak.com is taken, but .app/.health/.co are free; no exact-name competitor found |
+| 2026-11-28 | Primary domain: **tebbak.online**; tebbak.jo once the company exists | Your pick; free to register. Email authentication set up from the start to offset `.online`'s weaker spam reputation |
+| 2026-11-28 | Stack: TypeScript · Next.js 16 · Postgres + Drizzle + RLS · Better Auth · Tailwind + shadcn/ui · next-intl · pg-boss · R2 · Docker on Hetzner + Neon (EU) · Cloudflare *(hosting superseded 2026-11-29: Render)* | You know JS/TS and build with Claude; one portable monolith; full design and RTL control; near-zero cost per clinic |
+| 2026-11-28 | Design direction: "the day, not a dashboard": summary sentence + four-column patient flow with forward actions + doctor timeline; colour only for meaning; Plex Sans Arabic + Alexandria (§7) | Generic clinic templates (banners, clocks, icon tiles) tell reception nothing; the busier v2 felt overcrowded, and the fully minimal list was too plain. This concept balances them |
+| 2026-11-28 | Patient side panel: header → allergy strip → today's visit with forward action → balance → specialty summary → history/appointments/files tabs (§7) | Answers "safe to treat? why here? owes money? history?" at a glance; deeper work stays in the full record; respects clinical permissions and the audit log |
+| 2026-11-29 | Hosting: fully managed (Render Frankfurt + Neon + R2), no self-managed server; background jobs run inside the web process; Neon capped at 1 CU with scale-to-zero. Cost estimate revised to ~$20–50/month at 50 clinics | You don't manage servers, so security updates and backups must not depend on you. Costs ~$10–15/month more than a VPS but still under 1 JD per clinic. Hetzner raised prices twice in 2026 and restricted new servers |
+| 2026-11-28 | Project scaffolded: Next.js 16.4 (Cache Components, `proxy.ts`), next-intl (Arabic default, no auto-detect), Tailwind 4 tokens, Drizzle + postgres.js with RLS policies and app_user grants, permissions matrix, formatting, host parsing, Vitest, CI, Dockerfile. Auth, files, jobs, WhatsApp come next | Foundation first so every feature inherits tenant isolation, permissions and formatting |
+| 2026-11-28 | Build guides written: `CLAUDE.md`, `docs/DOMAIN.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`. Money stored as integer fils, times in UTC shown in Asia/Amman, phones as E.164, IDs UUIDv7, soft-delete for medical/financial records | So every coding session follows the same rules without re-deriving them |
+| 2026-11-28 | Dates always numeric (٢٨/١١/٢٠٢٦); dashboard tops are visuals (segmented bars, stat tiles with sparklines, meters) instead of summary sentences; receptionist role shown explicitly (own menu, restricted record, roles matrix) | Your feedback on the screens |
+| 2026-11-28 | Core screens designed on the design canvas: calendar, new appointment, collect payment, finance, full patient record, setup wizard, public booking, super-admin (§7) | You asked me to design the rest in the approved direction; one canvas is the visual source of truth for building |

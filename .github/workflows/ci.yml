@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tebbak_migrator
+          POSTGRES_PASSWORD: migrator_ci
+          POSTGRES_DB: tebbak_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tebbak_migrator -d tebbak_test"
+          --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/tebbak_test
+      TEST_DATABASE_URL_MIGRATOR: postgres://tebbak_migrator:migrator_ci@localhost:5432/tebbak_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create app role
+        run: PGPASSWORD=migrator_ci psql -h localhost -U tebbak_migrator -d tebbak_test -c "CREATE ROLE app_user LOGIN PASSWORD 'app_user_ci';"
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/tebbak_test

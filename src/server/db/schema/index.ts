@@ -1,0 +1,4 @@
+// Core tenancy tables. Feature tables (appointments, invoices, …) are added with their features,
+// each with clinic_id + tenantIsolation() and an isolation test (CLAUDE.md › Non-negotiables).
+export * from "./clinics";
+export * from "./audit";

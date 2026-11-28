@@ -1,0 +1,22 @@
+{
+  "App": {
+    "name": "Tebbak",
+    "tagline": "Clinic management"
+  },
+  "Nav": {
+    "today": "Today",
+    "calendar": "Calendar",
+    "patients": "Patients",
+    "cashbox": "Cash box",
+    "finance": "Finance",
+    "settings": "Settings"
+  },
+  "Home": {
+    "title": "The project is ready to build",
+    "body": "A temporary page to check fonts, direction and colours. Real screens are built from docs/DESIGN.md.",
+    "sampleDate": "Date",
+    "sampleMoney": "Amount",
+    "samplePhone": "Phone",
+    "newAppointment": "New appointment"
+  }
+}

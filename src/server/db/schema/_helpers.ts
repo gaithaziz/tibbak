@@ -1,0 +1,37 @@
+import { sql } from "drizzle-orm";
+import { pgPolicy, pgRole, timestamp, uuid } from "drizzle-orm/pg-core";
+import { uuidv7 } from "../uuid";
+
+/**
+ * The role the app connects as. It does not own the tables, so row-level security applies to it.
+ * Created outside migrations (docker/postgres-init.sql locally, the Neon console in prod).
+ */
+export const appUser = pgRole("app_user").existing();
+
+/** The clinic set by withTenant() for the current transaction (NULL when unset → no rows). */
+export const currentClinicId = sql`nullif(current_setting('app.clinic_id', true), '')::uuid`;
+
+/** Standard tenant isolation: rows are visible and writable only for the current clinic. */
+export const tenantIsolation = () =>
+  pgPolicy("tenant_isolation", {
+    as: "permissive",
+    to: appUser,
+    for: "all",
+    using: sql`clinic_id = ${currentClinicId}`,
+    withCheck: sql`clinic_id = ${currentClinicId}`,
+  });
+
+export const id = () =>
+  uuid("id")
+    .primaryKey()
+    .$defaultFn(() => uuidv7());
+
+export const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export const deletedAt = () => timestamp("deleted_at", { withTimezone: true });

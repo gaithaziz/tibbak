@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+/* Design tokens: docs/DESIGN.md › Tokens. Never hard-code these hex values in components. */
+:root {
+  --ink: #161616;
+  --ink-2: #4a4741;
+  --muted: #6f6b63;
+  --faint: #8a867e;
+  --line: #eceae5;
+  --line-soft: #f1efeb;
+  --line-strong: #d4d0c8;
+  --surface: #ffffff;
+  --surface-2: #f4f3ef;
+  --surface-3: #faf9f7;
+  --done: #d9d6cf;
+  --amber-text: #9a5b00;
+  --amber-fill: #c98a1a;
+  --amber-segment: #e9a93a;
+  --amber-bg: #fffcf5;
+  --amber-line: #f3d9a4;
+  --red-text: #8f1d14;
+  --red-text-2: #b42318;
+  --red-fill: #d64535;
+  --red-bg: #fdecea;
+  --good-text: #1c6b3a;
+  --wa-bg: #eef8f2;
+  --wa-text: #14532d;
+  --wa-line: #cfe7d8;
+  /* Per-clinic brand colour, injected on <html> for the active clinic (contrast-checked server-side). */
+  --brand: #0f5e58;
+  --brand-hover: #0a4540;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-done: var(--done);
+  --color-amber-text: var(--amber-text);
+  --color-amber-fill: var(--amber-fill);
+  --color-amber-segment: var(--amber-segment);
+  --color-amber-bg: var(--amber-bg);
+  --color-amber-line: var(--amber-line);
+  --color-red-text: var(--red-text);
+  --color-red-text-2: var(--red-text-2);
+  --color-red-fill: var(--red-fill);
+  --color-red-bg: var(--red-bg);
+  --color-good-text: var(--good-text);
+  --color-wa-bg: var(--wa-bg);
+  --color-wa-text: var(--wa-text);
+  --color-wa-line: var(--wa-line);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+
+  --font-sans: var(--font-plex-arabic), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-alexandria), var(--font-plex-arabic), ui-sans-serif, sans-serif;
+
+  --radius-chip: 5px;
+  --radius-control: 8px;
+  --radius-button: 10px;
+  --radius-card: 14px;
+  --radius-dialog: 16px;
+}
+
+/* All numbers (times, amounts, counts, dates) use Alexandria with tabular figures. */
+@utility num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+html {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,143 @@
+# Design system
+
+**Visual source of truth:** the design canvas, https://claude.ai/artifact/A8d6AuJsztqoav67jiypyq (12 screens, Arabic RTL; each clinic screen has a brand-colour setting). When code and canvas disagree, match the canvas unless this file says otherwise. Rationale for each decision is in `PLAN.md` §7.
+
+## Direction: "the day, not a dashboard"
+
+Tebbak shows the clinic's actual work: who's coming, who's waiting, who's with the doctor, who owes money. The anti-reference is the typical clinic admin template: a welcome banner with 👋, a live clock card, pastel shortcut-tile grids that repeat the sidebar, a dark navy sidebar, and English mixed into Arabic.
+
+## Principles
+
+1. **No decoration.** No greetings, clocks, emoji, illustrations or icon-tile grids. If a block doesn't change what staff do next, cut it.
+2. **Calm by default, actions on demand.** One visible primary action per area. The rest appear on hover/focus, in the patient side panel or in the full record. Each screen does one job.
+3. **Colour carries meaning, never decoration** (see Colour roles). Everything else is ink on white with hairlines.
+4. **Dashboards open with visuals, not sentences**: segmented bars, stat tiles with sparklines, meters.
+5. **Type does the work.** Clear hierarchy from size and weight, tabular numbers, no boxes inside boxes.
+6. **Role-aware.** The signed-in user and role are always visible in the top bar («رهف · استقبال»), and menus show only what the role can use (DOMAIN › Roles).
+7. **Arabic RTL first**, English second. Arabic screens are fully Arabic.
+
+## Tokens
+
+Define these as CSS variables in `globals.css` and map them in the Tailwind theme. Never hard-code hex values in components.
+
+### Colour
+
+| Token | Value | Use |
+|---|---|---|
+| `--ink` | `#161616` | Text, primary numbers, black buttons (money actions), the "now" line |
+| `--ink-2` | `#4A4741` | Secondary text on light fills |
+| `--muted` | `#6F6B63` | Meta text, labels (≥ 4.5:1 on white) |
+| `--faint` | `#8A867E` | Axis labels, hints (large or non-essential text only) |
+| `--line` | `#ECEAE5` | Section hairlines, card borders |
+| `--line-soft` | `#F1EFEB` | Row separators |
+| `--line-strong` | `#D4D0C8` | Input/secondary button borders, outlined "upcoming" blocks |
+| `--surface` | `#FFFFFF` | Page and cards |
+| `--surface-2` | `#F4F3EF` | Selected nav item, segmented controls, empty tracks |
+| `--surface-3` | `#FAF9F7` | Dialog footers, side rails |
+| `--done` | `#D9D6CF` (block) / `#E6E3DD` (timeline) | Finished appointments |
+| `--amber-text` | `#9A5B00` | Overdue/exception text |
+| `--amber-fill` | `#C98A1A` (meters) / `#E9A93A` (segments) | Overdue marks |
+| `--amber-bg` / `--amber-line` | `#FFFCF5` / `#F3D9A4` | Exception cards, waiting column tint (`#FFFBF2`) |
+| `--red-text` | `#8F1D14` (on tint) / `#B42318` (on white) | Allergies, no-shows, errors |
+| `--red-fill` / `--red-bg` | `#D64535` / `#FDECEA` | No-show segments, decay, alert strip |
+| `--good-text` | `#1C6B3A` | Positive deltas |
+| `--wa-bg` / `--wa-text` / `--wa-line` | `#EEF8F2` / `#14532D` / `#CFE7D8` | WhatsApp actions only |
+| `--brand` | per clinic (default `#0F5E58`) | See below |
+
+### Colour roles (fixed across all clinics)
+
+- **Clinic brand colour**: logo mark, the single primary action, the current patient (in session), the "now"/next marker, focus rings, chart highlight point. Never large backgrounds or decoration.
+- **Amber**: something is overdue (long wait > 15 min, unconfirmed within 24h, test without result, old debt, overdue subscription).
+- **Red**: problems only (allergy, no-show, failed payment/reminder, WhatsApp error, read-only clinic).
+- **Black (ink)**: money actions («تحصيل», collect payment) and finished/neutral data.
+- **WhatsApp green**: only on WhatsApp actions.
+
+### Brand colour per clinic
+
+The owner picks one colour (suggested from the logo in the wizard). The server derives a scale in OKLCH and checks contrast: white text on `--brand` must be ≥ 4.5:1. If it fails, darken the colour until it passes; if it's still unusable, fall back to `--ink`. Inject it as `--brand`, `--brand-hover` and `--brand-tint` on `<html>` for the clinic.
+
+### Type
+
+- Fonts (self-hosted with `next/font`): **IBM Plex Sans Arabic** (UI text, 400/500/600), **Alexandria** (all numbers: times, amounts, counts, dates; `font-variant-numeric: tabular-nums`), **IBM Plex Sans** (Latin).
+- Scale: 12 meta · 13 secondary · 14 body · 15 names in lists · 16–17 dialog titles and emphasis · 20–22 page titles · 24–26 stat values · 34 payment total.
+- Weights: 400 body, 500 names and buttons, 600 titles and key numbers, 700 only for the payment total.
+
+### Shape and space
+
+- Radius: 4–5 (bars, chips inside dense UI) · 8 (buttons, inputs, small cards) · 10 (primary buttons, inputs in dialogs) · 14 (cards, tiles) · 16 (dialogs, panels) · full for pills only.
+- Spacing on a 4px grid. Page gutters 32px desktop / 16px phone. List rows 44–48px high.
+- Borders: 1px hairlines. Shadows only on dialogs and popovers (`0 24px 60px rgba(0,0,0,.18)` for dialogs).
+
+## Formatting
+
+| Thing | Rule | Example |
+|---|---|---|
+| Digits | Arabic-Indic in the Arabic UI, Western in English | ١٨ / 18 |
+| Dates | **Always numeric, never month names.** Day/month/year. Drop the year inside the current year in dense lists. Weekday allowed beside a date for scheduling | ٢٨/١١/٢٠٢٦ · ١٢/١٠ · السبت ٢٨/١١/٢٠٢٦ |
+| Months | month/year | ١١/٢٠٢٦ |
+| Times | 12-hour, no suffix inside the clinic day; add ص/م on public booking and in WhatsApp messages | ١٠:٣٠ · ١٠:٣٠ ص |
+| Durations | words, rounded | منذ ٤٠ يومًا · ١٨ د |
+| Money | JD with «د.أ», fils only when non-zero, thousands separator «٬» | ٣٥ د.أ · ٤٬٢٥٠ · ٣٥٫٥٠٠ د.أ |
+| Phones | local format with `dir="ltr"` | 0791 234 567 |
+| Teeth | FDI numbering | ٣٦ · ٤٦ |
+
+Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` / `en-JO` and timezone `Asia/Amman`. Never format inline.
+
+## Layout
+
+- **Top bar** (every staff screen): clinic mark + name · role-based nav · (search where relevant) · date · primary action · user chip (name + role).
+- Navs by role: receptionist اليوم · التقويم · المرضى · الصندوق · doctor اليوم · التقويم · المرضى · owner adds المالية · الإعدادات.
+- Patient side panel slides in from the **end side** (left in Arabic) over a dimmed page.
+- Dialogs centre on desktop and become bottom sheets on phones.
+- Responsive: reception desktop/tablet (the four flow columns stay; they swipe on narrow tablets); doctors on phones get "my day" as one list.
+
+## Components (build once, reuse)
+
+| Component | Notes |
+|---|---|
+| `TopBar`, `RoleNav`, `UserChip` | Nav items come from permissions |
+| `PatientSearch` | `/` shortcut, name or phone (last 9 digits), shows allergy chip in results, "+ new patient with this number" |
+| `FlowColumn`, `PatientCard` | Today columns. The card's forward action follows the appointment state (DOMAIN); hidden until hover/focus except the longest-waiting patient |
+| `SegmentedBar` | One whole split into ≤ 6 states; 28px tall, 2px gaps, 4px radius, count printed inside when it fits, legend below, `role="img"` + `aria-label` with all values |
+| `StatTile` | label · value (Alexandria 24–26/600) · optional delta (▲/▼ + % vs the previous period, green when good) · optional 12-point sparkline (grey line, last point in brand/ink) |
+| `Meter` | 6px bar, same-family track; amber when over a limit |
+| `TimelineStrip` | Doctor rows on an hour scale: done grey, current brand, upcoming outlined, free dashed/striped, black now-line |
+| `CalendarDay` / `CalendarWeek` | Column per doctor; block styles as the timeline + dashed amber = unconfirmed, struck-through red = no-show, hatched = break/off; drag to move |
+| `AllergyStrip` | Red tint, icon + text; appears in the same place on every patient view; visible to all roles |
+| `ChipSelect`, `SlotPicker` | Services, nearest slots, booking day/time grids |
+| `PaymentDialog` | Lines → discount (permission) → total → method segmented → received/change → partial → WhatsApp receipt |
+| `ToothChart` | FDI layout (patient's right on viewer's left), legend: healthy, filling, crown, decay, missing, planned |
+| `Tabs`, `DataTable`, `Dialog`, `Sheet`, `Toast`, `EmptyState` | shadcn based, restyled |
+
+## Interaction
+
+- Keyboard: `/` search · `N` new appointment · arrow keys + Enter move through cards · Esc closes panels and dialogs · Enter confirms dialogs. Show hints in tooltips and as `kbd` on primary buttons.
+- Motion: 150–350 ms, only to explain a change (a card moving to the next column, a panel sliding in). Respect `prefers-reduced-motion`.
+- Optimistic updates for flow actions (call in, end session) with undo in a toast.
+
+## States (design every one)
+
+Empty (an invitation with the next action, e.g. «لا مواعيد اليوم» + "add appointment" + the first free slots) · loading (skeletons shaped like the content, no spinners on full pages) · error (what happened + what to do, translated) · success (quiet toast, no "successfully") · disabled (prefer enabled + explanation) · read-only clinic (banner + disabled mutations).
+
+## Accessibility
+
+Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text contrast ≥ 4.5:1 (use `--muted`, not `--faint`, for meaningful small text). Colour is never the only signal: states also have text, position or icon. Charts have an `aria-label` and a table view where they carry data. Touch targets ≥ 44px on phone layouts.
+
+## Screen index
+
+| Screen | Canvas artboard | Who |
+|---|---|---|
+| Today (flow + visual summary + doctor timeline) | `#artboard-Main` | receptionist (home), owner |
+| Calendar day/week | `#artboard-Calendar` | receptionist, doctor, owner |
+| New appointment dialog | `#artboard-NewAppointment` | receptionist, owner |
+| Collect payment dialog | `#artboard-CollectPayment` | receptionist, accountant, owner |
+| Full patient record (dental) | `#artboard-PatientRecord` | doctor, owner |
+| Patient record, receptionist view | `#artboard-ReceptionRecord` | receptionist |
+| Finance month | `#artboard-Finance` | owner, accountant |
+| Settings › roles and permissions | `#artboard-Roles` | owner |
+| Setup wizard (identity step) | `#artboard-Wizard` | owner |
+| Public booking + confirmation | `#artboard-BookingPick`, `#artboard-BookingDone` | patients |
+| Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
+| Patient side panel | drawn in chat; spec in `PLAN.md` §7 | all staff (content by role) |
+
+Still to design: settings (clinic, hours, services, WhatsApp templates and timing), team invite, physio pack screens, the doctor's phone view "my day", printables (invoice, receipt, prescription, treatment plan).

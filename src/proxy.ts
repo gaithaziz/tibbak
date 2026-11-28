@@ -1,0 +1,11 @@
+import createMiddleware from "next-intl/middleware";
+import { routing } from "./i18n/routing";
+
+// Locale routing only. The clinic (tenant) is resolved from the Host header on
+// the server (src/server/tenant.ts), never trusted from the client.
+export default createMiddleware(routing);
+
+export const config = {
+  // Everything except API routes, Next internals and files with an extension.
+  matcher: "/((?!api|_next|_vercel|.*\\..*).*)",
+};

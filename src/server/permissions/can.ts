@@ -1,0 +1,62 @@
+import { DEFAULT_MATRIX, type Grant, type PermissionKey, type RoleKey } from "./matrix";
+
+export type MemberForPermissions = {
+  id: string;
+  role: RoleKey;
+  /** Per-member discount limit; overrides the role default. */
+  discountLimitPct?: number | null;
+};
+
+export type PermissionContext = {
+  /** What the caller wants to do. Defaults to "read". */
+  mode?: "read" | "write" | "upload";
+  /** For "own" grants: the caller has checked the resource belongs to this member. */
+  ownedByMember?: boolean;
+  /** For discount limits: the discount being applied, in percent. */
+  percent?: number;
+};
+
+/** The member's grant for a permission, or undefined. Use it to scope list queries ("own" → filter). */
+export function grantOf(member: MemberForPermissions, key: PermissionKey): Grant | undefined {
+  return DEFAULT_MATRIX[member.role]?.[key];
+}
+
+/**
+ * Server-side permission check. Call it in every server action and route handler
+ * (CLAUDE.md › Non-negotiables). Hiding UI is not enough.
+ */
+export function can(member: MemberForPermissions, key: PermissionKey, ctx: PermissionContext = {}): boolean {
+  const grant = grantOf(member, key);
+  if (!grant) return false;
+  const mode = ctx.mode ?? "read";
+
+  switch (grant.level) {
+    case "full":
+      return true;
+    case "own":
+      return ctx.ownedByMember === true;
+    case "read":
+      return mode === "read";
+    case "upload_only":
+      return mode === "upload";
+    case "limit": {
+      if (ctx.percent === undefined) return true; // may open the discount control
+      const limit = member.discountLimitPct ?? grant.maxPct;
+      return ctx.percent >= 0 && ctx.percent <= limit;
+    }
+  }
+}
+
+/** Top-bar navigation per role (docs/DESIGN.md › Layout). */
+export type NavKey = "today" | "calendar" | "patients" | "cashbox" | "finance" | "settings";
+
+export function navFor(member: MemberForPermissions): NavKey[] {
+  const nav: NavKey[] = [];
+  if (can(member, "appointments.view_book", { ownedByMember: true })) nav.push("today", "calendar");
+  if (can(member, "patients.manage")) nav.push("patients");
+  const fullFinance = grantOf(member, "finance.view")?.level === "full";
+  if (can(member, "cashbox.manage") && !fullFinance) nav.push("cashbox");
+  if (fullFinance) nav.push("finance");
+  if (can(member, "settings.manage")) nav.push("settings");
+  return nav;
+}

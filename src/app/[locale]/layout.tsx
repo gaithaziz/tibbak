@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { Alexandria, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
+import { dirOf, routing, type Locale } from "@/i18n/routing";
+import "../globals.css";
+
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-arabic",
+  display: "swap",
+});
+
+const plex = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex",
+  display: "swap",
+});
+
+const alexandria = Alexandria({
+  subsets: ["arabic", "latin"],
+  variable: "--font-alexandria",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "طبّك · Tebbak", template: "%s · طبّك" },
+  robots: { index: false, follow: false },
+};
+
+export function generateStaticParams() {
+  return routing.locales.map((locale) => ({ locale }));
+}
+
+export default async function LocaleLayout({ children }: LayoutProps<"/[locale]">) {
+  const locale = (await getLocale()) as Locale;
+
+  return (
+    <html
+      lang={locale}
+      dir={dirOf(locale)}
+      className={`${plexArabic.variable} ${plex.variable} ${alexandria.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-surface text-ink">
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}

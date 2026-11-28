@@ -1,0 +1,30 @@
+/**
+ * Which part of Tebbak a request is for, from its Host header (docs/ARCHITECTURE.md › Multi-tenancy).
+ *   smile.tebbak.online  → clinic "smile"
+ *   admin.tebbak.online  → super-admin
+ *   tebbak.online / www  → root (marketing / sign-in)
+ * Locally, *.localhost works in browsers: smile.localhost:3000.
+ */
+export type HostTarget =
+  { kind: "clinic"; slug: string } | { kind: "admin" } | { kind: "root" } | { kind: "unknown" };
+
+const RESERVED = new Set(["www", "admin", "api", "app", "mail", "staging", "static", "book"]);
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
+const stripPort = (h: string) => h.trim().toLowerCase().replace(/:\d+$/, "");
+
+export function isValidClinicSlug(slug: string): boolean {
+  return SLUG_RE.test(slug) && !RESERVED.has(slug);
+}
+
+export function parseHost(host: string | null | undefined, baseDomain: string): HostTarget {
+  if (!host) return { kind: "unknown" };
+  const h = stripPort(host);
+  const base = stripPort(baseDomain);
+  if (h === base || h === `www.${base}`) return { kind: "root" };
+  if (!h.endsWith(`.${base}`)) return { kind: "unknown" };
+  const sub = h.slice(0, -(base.length + 1));
+  if (sub === "admin") return { kind: "admin" };
+  if (sub.includes(".") || !isValidClinicSlug(sub)) return { kind: "unknown" };
+  return { kind: "clinic", slug: sub };
+}

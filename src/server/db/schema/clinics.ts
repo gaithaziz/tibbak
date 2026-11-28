@@ -1,0 +1,137 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { RoleKey } from "@/server/permissions/matrix";
+import { appUser, currentClinicId, deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+
+/** docs/DOMAIN.md › Clinic lifecycle */
+export type ClinicStatus = "trial" | "active" | "past_due" | "read_only" | "suspended" | "archived";
+export type Plan = "basic" | "pro" | "custom";
+export type SpecialtyPack = "dental" | "physio" | "general" | (string & {});
+
+export const clinics = pgTable(
+  "clinics",
+  {
+    id: id(),
+    slug: text("slug").notNull().unique(),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en"),
+    specialtyPack: text("specialty_pack").$type<SpecialtyPack>().notNull().default("general"),
+    brandColor: text("brand_color").notNull().default("#0F5E58"),
+    logoKey: text("logo_key"),
+    plan: text("plan").$type<Plan>().notNull().default("basic"),
+    status: text("status").$type<ClinicStatus>().notNull().default("trial"),
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    paidUntil: timestamp("paid_until", { withTimezone: true }),
+    settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+    ...timestamps,
+  },
+  () => [
+    // Clinic identity (name, slug, colour, status) is not patient data: the app may look any clinic
+    // up by slug to resolve the tenant from the Host header. Edits only for the current clinic.
+    pgPolicy("clinics_read", { as: "permissive", to: appUser, for: "select", using: sql`true` }),
+    pgPolicy("clinics_update_own", {
+      as: "permissive",
+      to: appUser,
+      for: "update",
+      using: sql`id = ${currentClinicId}`,
+      withCheck: sql`id = ${currentClinicId}`,
+    }),
+  ],
+);
+
+export const branches = pgTable(
+  "branches",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    name: text("name").notNull(),
+    address: text("address"),
+    mapUrl: text("map_url"),
+    phone: text("phone"),
+    /** { sat: [["09:00","13:00"],["14:00","18:00"]], … } in local wall-clock time */
+    workingHours: jsonb("working_hours").$type<Record<string, [string, string][]>>().notNull().default({}),
+    timezone: text("timezone").notNull().default("Asia/Amman"),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [index("branches_clinic_idx").on(t.clinicId), tenantIsolation()],
+);
+
+export type MemberStatus = "invited" | "active" | "disabled";
+
+export const members = pgTable(
+  "members",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    /** Better Auth user id (added with the auth module). */
+    userId: text("user_id").notNull(),
+    role: text("role").$type<RoleKey>().notNull(),
+    isPractitioner: boolean("is_practitioner").notNull().default(false),
+    branchIds: uuid("branch_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Overrides the role's default discount limit (docs/DOMAIN.md › Roles and permissions). */
+    discountLimitPct: integer("discount_limit_pct"),
+    status: text("status").$type<MemberStatus>().notNull().default("invited"),
+    ...timestamps,
+  },
+  (t) => [unique("members_clinic_user_uq").on(t.clinicId, t.userId), tenantIsolation()],
+);
+
+export type PatientAlerts = { allergies: string[]; conditions: string[]; medications: string[] };
+
+export const patients = pgTable(
+  "patients",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    /** Per-clinic file number shown to staff («ملف ١٠٤٢»). */
+    fileNo: integer("file_no").notNull(),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en"),
+    /** E.164, e.g. +962791234567 */
+    phone: text("phone").notNull(),
+    /** Last 9 digits, for search (src/lib/format.ts › phoneSearchKey). */
+    phoneKey: text("phone_key").notNull(),
+    nationalId: text("national_id"),
+    dob: date("dob"),
+    sex: text("sex").$type<"male" | "female">(),
+    emergencyContact: jsonb("emergency_contact").$type<{ name: string; phone: string; relation?: string }>(),
+    insurance: text("insurance"),
+    alerts: jsonb("alerts")
+      .$type<PatientAlerts>()
+      .notNull()
+      .default({ allergies: [], conditions: [], medications: [] }),
+    whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
+    dataConsentAt: timestamp("data_consent_at", { withTimezone: true }),
+    source: text("source").$type<"staff" | "online">().notNull().default("staff"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    unique("patients_clinic_file_no_uq").on(t.clinicId, t.fileNo),
+    index("patients_clinic_phone_key_idx").on(t.clinicId, t.phoneKey),
+    tenantIsolation(),
+  ],
+);
