@@ -6,10 +6,10 @@ import { useRouter } from "@/i18n/navigation";
 import { saveHoursAction, type SettingsResult } from "./actions";
 import { WEEKDAYS, type WorkingHours } from "./hours";
 
-const time = "rounded-control border border-line-strong px-2 py-1.5 num focus:border-brand";
+const time = "w-32 rounded-control border border-line-strong px-2 py-1.5 num text-[15px] focus:border-brand";
 
 /** Seven rows, each closed or up to two ranges (times are the branch's local wall-clock). */
-export function HoursEditor({ initial, branchName }: { initial: WorkingHours; branchName: string }) {
+export function HoursEditor({ initial }: { initial: WorkingHours }) {
   const t = useTranslations("Settings.hours");
   const router = useRouter();
   const [hours, setHours] = useState<WorkingHours>(initial);
@@ -48,14 +48,16 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
 
   return (
     <div>
-      <p className="mt-1 text-[14px] text-muted">{branchName}</p>
-      <ul className="mt-5 divide-y divide-line-soft border-y border-line">
+      <ul className="divide-y divide-line-soft rounded-card border border-line">
         {WEEKDAYS.map((day) => {
           const ranges = hours[day];
           const open = ranges.length > 0;
           return (
-            <li key={day} className="flex min-h-14 flex-wrap items-center gap-4 px-2 py-2">
-              <label className="flex w-36 items-center gap-2">
+            <li
+              key={day}
+              className="grid min-h-16 items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"
+            >
+              <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
                   checked={open}
@@ -68,56 +70,63 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
                 <span className="text-[16px] font-medium">{t(`days.${day}`)}</span>
               </label>
               {open ? (
-                <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2">
-                  {ranges.map((r, i) => (
-                    <div key={i} className="flex items-center gap-2" dir="ltr">
-                      <input
-                        type="time"
-                        aria-label={`${t(`days.${day}`)} ${t("from")}`}
-                        value={r[0]}
-                        onChange={(e) => setRange(day, i, 0, e.target.value)}
-                        className={time}
-                      />
-                      <span aria-hidden className="text-muted">
-                        –
-                      </span>
-                      <input
-                        type="time"
-                        aria-label={`${t(`days.${day}`)} ${t("to")}`}
-                        value={r[1]}
-                        onChange={(e) => setRange(day, i, 1, e.target.value)}
-                        className={time}
-                      />
-                      {i === 1 && (
-                        <button
-                          type="button"
-                          aria-label={t("removeRange")}
-                          onClick={() => {
-                            setSaved(false);
-                            setHours((h) => ({ ...h, [day]: h[day].slice(0, 1) }));
-                          }}
-                          className="px-1 text-muted hover:text-ink"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {ranges.length < 2 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSaved(false);
-                        setHours((h) => ({ ...h, [day]: [...h[day], ["17:00", "20:00"]] }));
-                      }}
-                      className="text-[14px] text-muted hover:text-ink"
-                    >
-                      + {t("addRange")}
-                    </button>
-                  )}
-                </div>
+                <>
+                  {[0, 1].map((i) => {
+                    const r = ranges[i];
+                    if (!r) {
+                      return (
+                        <div key={i}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSaved(false);
+                              setHours((h) => ({ ...h, [day]: [...h[day], ["17:00", "20:00"]] }));
+                            }}
+                            className="text-[14px] text-muted hover:text-ink"
+                          >
+                            + {t("addRange")}
+                          </button>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={i} className="flex items-center gap-2" dir="ltr">
+                        <input
+                          type="time"
+                          aria-label={`${t(`days.${day}`)} ${t("from")}`}
+                          value={r[0]}
+                          onChange={(e) => setRange(day, i, 0, e.target.value)}
+                          className={time}
+                        />
+                        <span aria-hidden className="text-muted">
+                          –
+                        </span>
+                        <input
+                          type="time"
+                          aria-label={`${t(`days.${day}`)} ${t("to")}`}
+                          value={r[1]}
+                          onChange={(e) => setRange(day, i, 1, e.target.value)}
+                          className={time}
+                        />
+                        {i === 1 && (
+                          <button
+                            type="button"
+                            aria-label={t("removeRange")}
+                            onClick={() => {
+                              setSaved(false);
+                              setHours((h) => ({ ...h, [day]: h[day].slice(0, 1) }));
+                            }}
+                            className="px-1 text-muted hover:text-ink"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
               ) : (
-                <span className="text-[14px] text-muted">{t("closed")}</span>
+                <span className="text-[14px] text-muted sm:col-span-2">{t("closed")}</span>
               )}
             </li>
           );

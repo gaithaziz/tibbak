@@ -80,6 +80,9 @@ async function livePatient(tx: Tx, patientId: string) {
       nameEn: patients.nameEn,
       fileNo: patients.fileNo,
       alerts: patients.alerts,
+      phone: patients.phone,
+      dob: patients.dob,
+      sex: patients.sex,
     })
     .from(patients)
     .where(and(eq(patients.id, patientId), isNull(patients.deletedAt)));

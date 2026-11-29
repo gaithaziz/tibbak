@@ -27,13 +27,13 @@ export default function HoursPage() {
           };
           const branch = await withTenant(ctx.clinic.id, (tx) => getBranchHours(tx, actor));
           return (
-            <Page narrow="md">
+            <Page narrow="lg">
               <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
                 ‹ {t("back")}
               </Link>
               <PageHeader title={t("title")} meta={branch?.name} />
               {branch ? (
-                <HoursEditor initial={branch.hours} branchName={branch.name} />
+                <HoursEditor initial={branch.hours} />
               ) : (
                 <p className="mt-10 text-muted">{t("noBranch")}</p>
               )}

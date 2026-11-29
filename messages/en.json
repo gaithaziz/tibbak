@@ -206,7 +206,8 @@
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
     "openRecord": "Open full record",
-    "nameCol": "Name"
+    "nameCol": "Name",
+    "age": "Age"
   },
   "Settings": {
     "title": "Settings",
@@ -369,7 +370,9 @@
       "invalid": "Check the details and try again.",
       "unknown": "Couldn't complete that. Try again.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-    }
+    },
+    "dayEmpty": "No appointments.",
+    "unconfirmed": "Unconfirmed"
   },
   "Calendar": {
     "title": "Calendar",
@@ -539,7 +542,8 @@
       "invalid_state": "That isn't possible in the current state.",
       "unknown": "Couldn't save. Try again.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-    }
+    },
+    "details": "Details"
   },
   "Reminders": {
     "title": "Reminders to send",

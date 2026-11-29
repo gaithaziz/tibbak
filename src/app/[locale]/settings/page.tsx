@@ -14,24 +14,24 @@ export default function SettingsPage() {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
-        {async () => {
+        {async (_ctx, locale) => {
           const t = await getTranslations("Settings");
           return (
-            <Page narrow="md">
+            <Page>
               <PageHeader title={t("title")} />
-              <ul className=" divide-y divide-line-soft border-y border-line">
+              <ul className="grid gap-4 sm:grid-cols-2">
                 {(["services", "hours"] as const).map((key) => (
                   <li key={key}>
                     <Link
                       href={`/settings/${key}`}
-                      className="flex min-h-14 items-center justify-between px-2 hover:bg-surface-3"
+                      className="flex min-h-24 items-center justify-between gap-4 rounded-card border border-line px-5 py-4 hover:bg-surface-3"
                     >
                       <span>
-                        <span className="block text-[16px] font-medium">{t(`${key}.title`)}</span>
-                        <span className="block text-[14px] text-muted">{t(`${key}.hint`)}</span>
+                        <span className="block text-[17px] font-medium">{t(`${key}.title`)}</span>
+                        <span className="mt-1 block text-[14px] text-muted">{t(`${key}.hint`)}</span>
                       </span>
-                      <span aria-hidden className="text-muted">
-                        ‹
+                      <span aria-hidden className="text-[18px] text-muted">
+                        {locale === "ar" ? "‹" : "›"}
                       </span>
                     </Link>
                   </li>
