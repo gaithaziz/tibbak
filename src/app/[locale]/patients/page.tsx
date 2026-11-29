@@ -1,0 +1,104 @@
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { PatientList, PatientPanel } from "@/features/patients/patients-view";
+import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
+import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
+import { redirect } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { withTenant } from "@/server/db";
+import { can } from "@/server/permissions/can";
+import { getStaffContext } from "@/server/session";
+import { getHostTarget } from "@/server/tenant";
+
+export async function generateMetadata() {
+  const t = await getTranslations("Patients");
+  return { title: t("title") };
+}
+
+export default function PatientsPage({ searchParams }: PageProps<"/[locale]/patients">) {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <Patients searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+const param = z.object({
+  q: z.string().max(100).catch(""),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  p: z.uuid().optional().catch(undefined),
+});
+
+async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/patients">["searchParams"] }) {
+  const locale = (await getLocale()) as Locale;
+  const target = await getHostTarget();
+  if (target.kind !== "clinic") notFound();
+
+  const ctx = await getStaffContext();
+  switch (ctx.kind) {
+    case "no_clinic":
+      notFound();
+    case "signed_out":
+      return redirect({ href: "/login", locale });
+    case "needs_two_factor":
+      return redirect({ href: "/account/security", locale });
+    case "not_member":
+    case "clinic_closed":
+      return <AccessMessage reason={ctx.kind} />;
+  }
+
+  // Server-side permission check; the menu hides the link too, but that is only UX.
+  if (!can(ctx.member, "patients.manage")) {
+    const t = await getTranslations("Patients");
+    return (
+      <StaffShell ctx={ctx} locale={locale} active="patients">
+        <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
+          <h1 className="text-[20px] font-semibold">{t("noAccess.title")}</h1>
+          <p className="mt-1 text-muted">{t("noAccess.body")}</p>
+        </main>
+      </StaffShell>
+    );
+  }
+
+  const { q, page, p } = param.parse(await searchParams);
+  const actor: Actor = {
+    clinicId: ctx.clinic.id,
+    userId: ctx.user.id,
+    memberId: ctx.member.id,
+    role: ctx.member.role,
+    discountLimitPct: ctx.member.discountLimitPct,
+  };
+
+  let data;
+  try {
+    data = await withTenant(ctx.clinic.id, async (tx) => ({
+      list: await listPatients(tx, actor, { q, page }),
+      open: p ? await openPatient(tx, actor, p) : null,
+    }));
+  } catch (error) {
+    if (error instanceof ForbiddenError) notFound();
+    throw error;
+  }
+  const { list, open } = data;
+  const closeParams = new URLSearchParams();
+  if (q) closeParams.set("q", q);
+  if (page > 1) closeParams.set("page", String(page));
+  const closeHref = closeParams.size ? `/patients?${closeParams}` : "/patients";
+
+  return (
+    <StaffShell ctx={ctx} locale={locale} active="patients">
+      <PatientList rows={list.rows} q={q} page={list.page} hasNext={list.hasNext} locale={locale} />
+      {open && (
+        <PatientPanel
+          patient={open}
+          role={ctx.member.role}
+          memberId={ctx.member.id}
+          closeHref={closeHref}
+          locale={locale}
+        />
+      )}
+    </StaffShell>
+  );
+}

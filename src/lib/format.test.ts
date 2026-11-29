@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAge,
   formatDate,
   formatMoney,
   formatMonth,
@@ -93,5 +94,17 @@ describe("Jordanian phone numbers", () => {
   it("builds a search key from the last 9 digits", () => {
     expect(phoneSearchKey("0791 234 567")).toBe("791234567");
     expect(phoneSearchKey("+962791234567")).toBe("791234567");
+  });
+});
+
+describe("formatAge", () => {
+  const now = new Date("2026-11-29T09:00:00Z");
+  it("counts whole years, not yet reached birthday", () => {
+    expect(formatAge("1992-12-01", now, "en")).toBe("33 y");
+    expect(formatAge("1992-11-29", now, "en")).toBe("34 y");
+  });
+  it("shows months under a year, in Arabic digits", () => {
+    expect(formatAge("2026-03-15", now, "ar")).toBe("٨ أشهر");
+    expect(formatAge("1992-11-29", now, "ar")).toBe("٣٤ سنة");
   });
 });

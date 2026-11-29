@@ -90,5 +90,80 @@
       "rateLimited": "Too many attempts. Wait a moment, then try again.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "Patients": {
+    "title": "Patients",
+    "new": "New patient",
+    "newTitle": "New patient",
+    "edit": "Edit",
+    "editTitle": "Edit patient details",
+    "searchLabel": "Search patients",
+    "searchPlaceholder": "Search by name or phone",
+    "fileNo": "File",
+    "nameAr": "Name in Arabic",
+    "nameEn": "Name in English (optional)",
+    "phone": "Phone",
+    "sex": "Sex",
+    "female": "Female",
+    "male": "Male",
+    "dob": "Date of birth",
+    "nationalId": "National ID",
+    "allergies": "Allergies",
+    "conditions": "Chronic conditions",
+    "medications": "Medications",
+    "tagsHint": "Type an item and press Enter to add it.",
+    "remove": "Remove",
+    "whatsappOptIn": "Agrees to receive WhatsApp messages from the clinic",
+    "consent": "The patient agreed to the clinic keeping their health data",
+    "cancel": "Cancel",
+    "create": "Save patient",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "close": "Close",
+    "duplicate": {
+      "title": "This number belongs to another patient",
+      "open": "Open file"
+    },
+    "empty": {
+      "title": "No patients yet",
+      "body": "Add the first patient and they will show here."
+    },
+    "noResults": {
+      "title": "No results",
+      "body": "Try another name or the last 9 digits of the phone."
+    },
+    "allergyChip": "Allergy: {list}",
+    "pagination": "Pages",
+    "prev": "Previous",
+    "next": "Next",
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "alerts": "Medical alerts",
+    "allergiesLabel": "Allergies",
+    "appointments": "Appointments",
+    "appointmentsEmpty": "No appointments yet.",
+    "history": "History",
+    "historyEmpty": "No visits recorded yet.",
+    "delete": {
+      "start": "Delete patient",
+      "title": "Delete this patient?",
+      "body": "The file is hidden from lists and kept in the record.",
+      "confirm": "Delete"
+    },
+    "noAccess": {
+      "title": "You can't open patients",
+      "body": "This screen is for reception and doctors. Ask the clinic owner to change your access."
+    },
+    "errors": {
+      "nameRequired": "Enter the patient's name.",
+      "phoneInvalid": "The phone number isn't valid. Example: 0791234567.",
+      "dobInvalid": "The date of birth isn't valid.",
+      "consentRequired": "The patient's consent is required before saving.",
+      "invalid": "This value isn't valid.",
+      "forbidden": "You don't have permission for this action.",
+      "signed_out": "Your session ended. Sign in again.",
+      "unknown": "Couldn't save. Try again.",
+      "nationalIdInvalid": "The ID number isn't valid."
+    }
   }
 }

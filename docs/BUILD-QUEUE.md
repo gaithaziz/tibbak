@@ -134,3 +134,15 @@ Append to the log after every task. Stop when the queue is finished or everythin
 - Decisions made (and why):
 - Skipped / questions for the owner:
 -->
+
+### T1 · patients · branch feat/t1-patients
+- Status: done
+- Built: `/patients` list (search by name or last-9-digit phone, newest first, 30 per page, allergy chip), new/edit patient dialog (tag inputs, consent, WhatsApp opt-in, duplicate-phone card with "open file"), side panel from the end side (header with call/WhatsApp, allergy strip, appointments placeholder, history section only with `clinical.view_edit`), owner-only soft delete. Logic in `src/features/patients/service.ts` (permission-checked, takes a tenant transaction), thin server actions, Zod schemas, `src/server/audit.ts` (`patient.view/create/update/delete`). `formatAge` and `formatFileNo` added to `format.ts`. Tests: service tests on real Postgres (file numbers incl. concurrent creates, duplicate phone with Arabic digits, search, pagination, accountant refused, owner-only delete, cross-clinic isolation, audit rows) and schema tests. No new table, so no new RLS case (existing `patients` cases still apply).
+- Decisions made (and why):
+  - File number = `max + 1` under `pg_advisory_xact_lock(hashtext(clinic_id))` so concurrent creates can't collide.
+  - Duplicate phone blocks creation (no override), offers "open file". Soft-deleted patients don't count as duplicates.
+  - Soft delete uses `settings.manage` (owner only) because DOMAIN has no patient-delete key. Add a key if the owner wants it separate.
+  - Panel is `?p=<id>` on `/patients`; opening it writes the audit row during render (so a prefetch or refresh logs another view).
+  - National ID accepts 5–20 letters/digits (passports included); the docs don't say. Balance block is hidden while there is no billing (DESIGN: hidden at zero).
+  - Doctors see all patients on the list (`patients.manage` is full for doctors); "own patients" scoping applies to clinical data only.
+- Skipped / questions for the owner: browser check done as receptionist in Arabic and once in `/en`; doctor and accountant paths covered by service tests only. Another session's dev server was on port 3000, so I used it. A leftover local fake patient «مريض اختبار» (file ١٠٤٤) exists in the dev DB.

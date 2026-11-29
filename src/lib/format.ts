@@ -72,6 +72,11 @@ export function formatTime(date: Date, locale: Locale, options: { suffix?: boole
   return `${core} ${suffix}`;
 }
 
+/** File numbers are identifiers, not quantities: no thousands separator (١٠٤٢). */
+export function formatFileNo(n: number, locale: Locale): string {
+  return digits(n, locale);
+}
+
 /** Plain number with grouping: ٤٬٢٥٠ */
 export function formatNumber(n: number, locale: Locale): string {
   return new Intl.NumberFormat(NUMBER_LOCALE[locale]).format(n);
@@ -140,4 +145,16 @@ export function formatPhone(e164: string): string {
 /** Search key for patients: the last 9 digits, so "0791…" and "+962791…" match. */
 export function phoneSearchKey(input: string): string {
   return toAsciiDigits(input).replace(/\D/g, "").slice(-9);
+}
+
+/** Age in whole years from a `YYYY-MM-DD` date of birth: ٣٤ سنة · 34 y. Under a year: ٨ أشهر · 8 mo. */
+export function formatAge(dob: string, now: Date, locale: Locale): string {
+  const [by, bm, bd] = dob.split("-").map(Number);
+  const p = zonedParts(now);
+  let months = (p.year - by) * 12 + (p.month - bm);
+  if (p.day < bd) months -= 1;
+  months = Math.max(0, months);
+  if (months < 12) return locale === "ar" ? `${digits(months, locale)} أشهر` : `${months} mo`;
+  const years = Math.floor(months / 12);
+  return locale === "ar" ? `${digits(years, locale)} سنة` : `${years} y`;
 }
