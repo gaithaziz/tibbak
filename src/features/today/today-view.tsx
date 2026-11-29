@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import type { AppointmentView, PractitionerOption } from "@/features/appointments/service";
 import { Link } from "@/i18n/navigation";
@@ -24,6 +25,8 @@ type Props = {
   /** Collected today; null for roles that may not see money. */
   collected: number | null;
   canCollect: boolean;
+  /** «تذكيرات للإرسال», rendered between the flow and the timeline. */
+  reminders?: ReactNode;
   locale: Locale;
 };
 
@@ -40,6 +43,7 @@ export async function TodayView({
   unpaid,
   collected,
   canCollect,
+  reminders,
   locale,
 }: Props) {
   const t = await getTranslations("Today");
@@ -210,6 +214,8 @@ export async function TodayView({
           ))}
         </section>
       )}
+
+      {reminders}
 
       <Timeline
         dateKey={dateKey}

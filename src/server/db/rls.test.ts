@@ -14,6 +14,7 @@ import {
   invoiceItems,
   invoices,
   members,
+  messages,
   orders,
   patients,
   payments,
@@ -233,6 +234,24 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     await owner.execute(sql`delete from files where clinic_id = ${clinicA}`);
     await owner.execute(sql`delete from clinical_notes where clinic_id = ${clinicA}`);
     await owner.execute(sql`delete from visits where clinic_id = ${clinicA}`);
+  });
+
+  it("isolates reminder messages per clinic", async () => {
+    await owner
+      .insert(messages)
+      .values({ clinicId: clinicA, patientId: patientA, templateKey: "appointment_reminder_24h" });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(messages))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(messages))).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(messages).values({ clinicId: clinicA, patientId: patientA, templateKey: "x" }),
+      ),
+    ).rejects.toThrow();
+    const none = await runAsTenant(app, clinicB, (tx) =>
+      tx.update(messages).set({ status: "failed" }).returning(),
+    );
+    expect(none).toEqual([]);
+    await owner.execute(sql`delete from messages where clinic_id = ${clinicA}`);
   });
 
   it("shows a clinic only its own patients", async () => {

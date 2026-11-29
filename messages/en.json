@@ -528,5 +528,18 @@
       "invalid_state": "That isn't possible in the current state.",
       "unknown": "Couldn't save. Try again."
     }
+  },
+  "Reminders": {
+    "title": "Reminders to send",
+    "empty": "No reminders for tomorrow.",
+    "send": "Send on WhatsApp",
+    "sent": "Sent",
+    "unconfirmed": "Unconfirmed",
+    "confirmed": "Confirmed",
+    "tomorrow": "Tomorrow's appointments",
+    "template": "Hello {patient}, a reminder of your appointment at {clinic} on {date} at {time} with {doctor}. Reply to this message to confirm or cancel.",
+    "errors": {
+      "unknown": "Couldn't record the send."
+    }
   }
 }

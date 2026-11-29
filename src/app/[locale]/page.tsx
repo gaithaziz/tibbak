@@ -11,7 +11,9 @@ import {
 } from "@/features/appointments/service";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { TodayView } from "@/features/today/today-view";
-import { dateKeyOf, weekdayOf } from "@/lib/tz";
+import { RemindersToSend } from "@/features/reminders/reminders-view";
+import { ensureReminders, listReminders } from "@/features/reminders/service";
+import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 import { getHostTarget } from "@/server/tenant";
@@ -57,6 +59,12 @@ async function Home() {
             dateKey,
           ),
         }));
+        // Tomorrow's reminders (manual mode). Built here as well as by the daily job, so the list is
+        // right even if the job hasn't run; idempotent.
+        const reminderRows = await withTenant(ctx.clinic.id, async (tx) => {
+          await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
+          return listReminders(tx, actor, addDays(dateKey, 1));
+        });
         const canFlow: Record<string, boolean> = {};
         for (const p of data.options.practitioners) {
           canFlow[p.memberId] = can(ctx.member, "appointments.view_book", {
@@ -73,6 +81,9 @@ async function Home() {
             ranges={data.hours[weekdayOf(dateKey)] ?? []}
             firstFree={data.firstFree}
             canFlow={canFlow}
+            reminders={
+              <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
+            }
             unpaid={billing.unpaid}
             collected={billing.collected}
             canCollect={can(ctx.member, "payments.collect", { mode: "write" })}

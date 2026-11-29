@@ -1,0 +1,42 @@
+import PgBoss from "pg-boss";
+import { buildRemindersForAllClinics } from "@/features/reminders/service";
+import { addDays, dateKeyOf } from "@/lib/tz";
+import { db } from "@/server/db";
+import { getEnv } from "@/server/env";
+
+/**
+ * Background jobs run inside the web process (docs/ARCHITECTURE.md › Jobs): pg-boss on the same
+ * Postgres. Its tables are created by a migration (0012_pgboss.sql), so the app role needs no
+ * schema-creation rights. Jobs carry no patient data, only clinic or record ids.
+ */
+
+export const QUEUES = { dailyReminders: "reminders.daily" } as const;
+
+const g = globalThis as unknown as { __tebbakBoss?: Promise<PgBoss> };
+
+/** Starts pg-boss once per process (dev reloads reuse it). Failures are logged, never thrown into the web app. */
+export function startJobs(): Promise<PgBoss> {
+  g.__tebbakBoss ??= (async () => {
+    const boss = new PgBoss({
+      connectionString: getEnv().DATABASE_URL,
+      schema: "pgboss",
+      migrate: false, // schema comes from drizzle/0012_pgboss.sql
+      max: 2,
+    });
+    boss.on("error", (error) => console.error("pg-boss error:", error.name));
+    await boss.start();
+
+    await boss.createQueue(QUEUES.dailyReminders);
+    // Tomorrow's reminder list is built every day at 16:00 Amman time.
+    await boss.schedule(QUEUES.dailyReminders, "0 16 * * *", {}, { tz: "Asia/Amman" });
+    await boss.work(QUEUES.dailyReminders, async () => {
+      const tomorrow = addDays(dateKeyOf(new Date()), 1);
+      await buildRemindersForAllClinics(db(), tomorrow);
+    });
+    return boss;
+  })().catch((error) => {
+    g.__tebbakBoss = undefined;
+    throw error;
+  });
+  return g.__tebbakBoss;
+}
