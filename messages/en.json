@@ -62,8 +62,42 @@
     }
   },
   "Today": {
-    "emptyTitle": "The Today screen is being built",
-    "emptyBody": "Today's appointments and patient flow will appear here once appointments are built."
+    "title": "Today",
+    "summary": "Today's summary",
+    "done": "Done",
+    "longestWait": "Longest wait",
+    "minutesShort": "{n} min",
+    "firstFree": "First free slot",
+    "collectedToday": "Collected today",
+    "flow": "Patient flow",
+    "timeline": "Doctors through the day",
+    "columnEmpty": "Nobody",
+    "waiting": "Waiting {n} min",
+    "unconfirmed": "Unconfirmed",
+    "openCalendar": "Open calendar",
+    "collectSoon": "Collecting is enabled with invoices",
+    "emptyTitle": "No appointments today",
+    "emptyBody": "Book one with the «New appointment» button or from the calendar.",
+    "columns": {
+      "coming": "Coming",
+      "waiting": "Waiting",
+      "withDoctor": "With the doctor",
+      "toPay": "To pay"
+    },
+    "actions": {
+      "arrive": "Arrived",
+      "call_in": "Call in",
+      "end_session": "End session",
+      "collect": "Collect"
+    },
+    "errors": {
+      "forbidden": "You don't have permission for this action.",
+      "not_found": "We couldn't find the appointment.",
+      "invalid_state": "The appointment changed. Refresh the page.",
+      "signed_out": "Your session ended. Sign in again.",
+      "invalid": "Couldn't do that.",
+      "unknown": "Couldn't do that. Try again."
+    }
   },
   "Security": {
     "title": "Security",

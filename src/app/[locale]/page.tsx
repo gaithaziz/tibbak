@@ -1,9 +1,18 @@
 import { notFound } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
-import { redirect } from "@/i18n/navigation";
-import { getStaffContext } from "@/server/session";
+import {
+  getBookingOptions,
+  firstFreeSlot,
+  getWorkingHours,
+  listDay,
+  type Actor,
+} from "@/features/appointments/service";
+import { StaffGate } from "@/features/staff/staff-gate";
+import { TodayView } from "@/features/today/today-view";
+import { dateKeyOf, weekdayOf } from "@/lib/tz";
+import { withTenant } from "@/server/db";
+import { can } from "@/server/permissions/can";
 import { getHostTarget } from "@/server/tenant";
 
 export default function HomePage() {
@@ -15,39 +24,51 @@ export default function HomePage() {
 }
 
 async function Home() {
-  const locale = await getLocale();
   const target = await getHostTarget();
   if (target.kind === "root") return <Landing />;
   if (target.kind !== "clinic") notFound();
 
-  const ctx = await getStaffContext();
-  switch (ctx.kind) {
-    case "no_clinic":
-      notFound();
-    case "signed_out":
-      return redirect({ href: "/login", locale });
-    case "needs_two_factor":
-      return redirect({ href: "/account/security", locale });
-    case "not_member":
-    case "clinic_closed":
-      return <AccessMessage reason={ctx.kind} />;
-    case "ok":
-      return (
-        <StaffShell ctx={ctx} locale={locale} active="today">
-          <TodayPlaceholder />
-        </StaffShell>
-      );
-  }
-}
-
-/** Replaced by the Today screen (docs/DESIGN.md › Screen index). */
-async function TodayPlaceholder() {
-  const t = await getTranslations("Today");
   return (
-    <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
-      <h1 className="text-[20px] font-semibold">{t("emptyTitle")}</h1>
-      <p className="mt-1 text-muted">{t("emptyBody")}</p>
-    </main>
+    <StaffGate
+      active="today"
+      allowed={(ctx) => can(ctx.member, "appointments.view_book", { ownedByMember: true })}
+    >
+      {async (ctx, locale) => {
+        const now = new Date();
+        const dateKey = dateKeyOf(now);
+        const actor: Actor = {
+          clinicId: ctx.clinic.id,
+          userId: ctx.user.id,
+          memberId: ctx.member.id,
+          role: ctx.member.role,
+        };
+        const data = await withTenant(ctx.clinic.id, async (tx) => ({
+          options: await getBookingOptions(tx, actor),
+          hours: await getWorkingHours(tx, actor),
+          appointments: await listDay(tx, actor, dateKey),
+          firstFree: await firstFreeSlot(tx, actor, now),
+        }));
+        const canFlow: Record<string, boolean> = {};
+        for (const p of data.options.practitioners) {
+          canFlow[p.memberId] = can(ctx.member, "appointments.view_book", {
+            mode: "write",
+            ownedByMember: p.memberId === ctx.member.id,
+          });
+        }
+        return (
+          <TodayView
+            dateKey={dateKey}
+            now={now}
+            appointments={data.appointments}
+            practitioners={data.options.practitioners}
+            ranges={data.hours[weekdayOf(dateKey)] ?? []}
+            firstFree={data.firstFree}
+            canFlow={canFlow}
+            locale={locale}
+          />
+        );
+      }}
+    </StaffGate>
   );
 }
 

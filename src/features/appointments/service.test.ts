@@ -19,6 +19,7 @@ import {
   cancelAppointment,
   createAppointment,
   findSlots,
+  flowAppointment,
   ForbiddenError,
   listDay,
   markNoShow,
@@ -292,6 +293,25 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
         );
       expect(clash).toEqual([]);
     }
+  });
+
+  it("walks arrive → call in → end session, stamping times, and refuses skipping steps", async () => {
+    const r = await book(rec, memberIds.docB, "10:00");
+    if (!r.ok) throw new Error("setup");
+    const flow = (a: Actor, action: "arrive" | "call_in" | "end_session") =>
+      as(clinicA, (tx) => flowAppointment(tx, a, r.id, action));
+    expect(await flow(rec, "call_in")).toEqual({ ok: false, error: "invalid_state" });
+    expect(await flow(rec, "arrive")).toEqual({ ok: true });
+    await expect(flow(docA, "call_in")).rejects.toBeInstanceOf(ForbiddenError); // not docA's patient
+    expect(await flow(actor("docB", "doctor"), "call_in")).toEqual({ ok: true });
+    expect(await flow(rec, "end_session")).toEqual({ ok: true });
+    const [row] = await owner
+      .select()
+      .from(appointments)
+      .where(sql`id = ${r.id}`);
+    expect(row.status).toBe("completed");
+    expect(row.arrivedAt && row.startedAt && row.endedAt).toBeTruthy();
+    await expect(flow(actor("acc", "accountant"), "arrive")).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("searches patients for booking by name and phone", async () => {

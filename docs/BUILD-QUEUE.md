@@ -169,3 +169,14 @@ Append to the log after every task. Stop when the queue is finished or everythin
   - Doctors (`own`) can only book, move and cancel for themselves and see only their column.
   - Uses the oldest branch (Basic = one branch). Buffer between appointments is a parameter of the finder; no setting or UI yet.
 - Skipped / questions for the owner: drag-to-move not built; the block dialog has a "Move" action (date, time, doctor). Confirm/arrive/call-in/end-session actions arrive with T4 (the state machine is ready). The week view is a list, per the queue.
+
+### T4 · Today screen · branch feat/t4-today
+- Status: done
+- Built: `/` for staff replaced the placeholder: segmented bar by state (قادمون / ينتظرون / عند الطبيب / انتهوا / لم يحضر), longest wait (amber over 15 min, from `arrived_at`), first free slot (shortest active service), collected today (0 until T5), four flow columns, forward actions وصل → استدعاء → إنهاء الجلسة (server actions + `router.refresh()`, stamping `arrived_at/started_at/ended_at`), doctor timeline strip with now-line, auto-refresh every minute while the tab is visible. Doctors see only their own day (same own-scope as the calendar). Pure `buildToday()`/`waitingMinutes()` unit-tested; flow transitions and role checks tested on real Postgres. `SegmentedBar` added to `components/ui`.
+- Decisions made (and why):
+  - Flow actions need `appointments.view_book` for write (doctors: own appointments); the matrix has no separate key.
+  - Card actions are hidden until hover/focus except for the longest-waiting patient, and always visible on touch.
+  - Until T5, completed visits are listed in للدفع with a disabled «تحصيل» and a tooltip.
+  - No optimistic updates or undo toast (DESIGN mentions them); the queue asked for refresh only.
+  - Accountants have no `view_book`, so their home shows the "no access" page until the cash box screen exists.
+- Skipped / questions: none blocking.

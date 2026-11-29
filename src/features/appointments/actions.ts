@@ -7,6 +7,7 @@ import {
   cancelAppointment,
   createAppointment,
   findSlots,
+  flowAppointment,
   ForbiddenError,
   getBookingOptions,
   markNoShow,
@@ -138,4 +139,14 @@ export async function markNoShowAction(id: unknown) {
   const parsed = z.uuid().safeParse(id);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
   return run((a) => withTenant(a.clinicId, (tx) => markNoShow(tx, a, parsed.data)));
+}
+
+export async function flowAction(id: unknown, action: unknown) {
+  const parsed = z
+    .object({ id: z.uuid(), action: z.enum(["arrive", "call_in", "end_session"]) })
+    .safeParse({ id, action });
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) =>
+    withTenant(a.clinicId, (tx) => flowAppointment(tx, a, parsed.data.id, parsed.data.action)),
+  );
 }

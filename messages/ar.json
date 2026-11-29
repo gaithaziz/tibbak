@@ -62,8 +62,42 @@
     }
   },
   "Today": {
-    "emptyTitle": "شاشة اليوم قيد البناء",
-    "emptyBody": "ستظهر هنا مواعيد اليوم ومسار المرضى عند بناء المواعيد."
+    "title": "اليوم",
+    "summary": "ملخص اليوم",
+    "done": "انتهوا",
+    "longestWait": "أطول انتظار",
+    "minutesShort": "{n} د",
+    "firstFree": "أول وقت فارغ",
+    "collectedToday": "المحصّل اليوم",
+    "flow": "مسار المرضى",
+    "timeline": "الأطباء خلال اليوم",
+    "columnEmpty": "لا أحد",
+    "waiting": "ينتظر {n} د",
+    "unconfirmed": "غير مؤكد",
+    "openCalendar": "فتح التقويم",
+    "collectSoon": "التحصيل يُفعَّل مع الفواتير",
+    "emptyTitle": "لا مواعيد اليوم",
+    "emptyBody": "احجز موعدًا من زر «موعد جديد» أو من التقويم.",
+    "columns": {
+      "coming": "قادمون",
+      "waiting": "ينتظرون",
+      "withDoctor": "عند الطبيب",
+      "toPay": "للدفع"
+    },
+    "actions": {
+      "arrive": "وصل",
+      "call_in": "استدعاء",
+      "end_session": "إنهاء الجلسة",
+      "collect": "تحصيل"
+    },
+    "errors": {
+      "forbidden": "لا تملك صلاحية لهذا الإجراء.",
+      "not_found": "لم نجد الموعد.",
+      "invalid_state": "تغيّرت حالة الموعد. حدّث الصفحة.",
+      "signed_out": "انتهت الجلسة. سجّل الدخول مجددًا.",
+      "invalid": "تعذّر التنفيذ.",
+      "unknown": "تعذّر التنفيذ. حاول مجددًا."
+    }
   },
   "Security": {
     "title": "الأمان",

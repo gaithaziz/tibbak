@@ -459,3 +459,50 @@ export async function findSlots(
     count: input.count ?? 3,
   });
 }
+
+export type FlowAction = "arrive" | "call_in" | "end_session";
+
+const FLOW_STAMP = { arrive: "arrivedAt", call_in: "startedAt", end_session: "endedAt" } as const;
+
+/**
+ * Reception flow (Today screen): arrived → called in → session ended. Needs `appointments.view_book`
+ * for write (doctors: only their own appointments). Stamps arrived_at / started_at / ended_at.
+ */
+export async function flowAppointment(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  action: FlowAction,
+  now = new Date(),
+): Promise<ChangeResult> {
+  const appt = await load(tx, id);
+  if (!appt) return { ok: false, error: "not_found" };
+  assertCanBook(a, appt.practitionerId);
+  const next = nextStatus(appt.status, action);
+  if (!next) return { ok: false, error: "invalid_state" };
+  await tx
+    .update(appointments)
+    .set({ status: next, [FLOW_STAMP[action]]: now })
+    .where(eq(appointments.id, id));
+  await audit(tx, {
+    ...base(a),
+    action: `appointment.${action}`,
+    entity: "appointment",
+    entityId: id,
+    patientId: appt.patientId,
+  });
+  return { ok: true };
+}
+
+/** The first free slot for the shortest active service, for the Today summary. */
+export async function firstFreeSlot(tx: Tx, a: Actor, from = new Date()): Promise<Slot | null> {
+  requireView(a);
+  const [shortest] = await tx
+    .select({ id: services.id })
+    .from(services)
+    .where(eq(services.active, true))
+    .orderBy(asc(services.durationMin))
+    .limit(1);
+  if (!shortest) return null;
+  return (await findSlots(tx, a, { serviceId: shortest.id, from, count: 1 }))[0] ?? null;
+}
