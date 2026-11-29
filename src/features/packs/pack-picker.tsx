@@ -1,0 +1,60 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { applyPackAction } from "./actions";
+
+export function PackPicker({ current, keys }: { current: string; keys: string[] }) {
+  const t = useTranslations("Packs");
+  const router = useRouter();
+  const [value, setValue] = useState(keys.includes(current) ? current : "general");
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <form
+      className="flex flex-col gap-3 p-5 sm:p-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setMessage(null);
+        start(async () => {
+          const res = await applyPackAction(value);
+          if (res.ok && "added" in res) {
+            setMessage(res.added > 0 ? t("added", { n: res.added }) : t("nothingToAdd"));
+            router.refresh();
+          } else setMessage(t("error"));
+        });
+      }}
+    >
+      <p className="text-[14px] text-muted">{t("hint")}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {keys.map((k) => (
+          <label
+            key={k}
+            className="flex cursor-pointer flex-col gap-1 rounded-card border border-line p-4 has-[:checked]:border-brand has-[:checked]:bg-brand-tint"
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <input type="radio" name="pack" value={k} checked={value === k} onChange={() => setValue(k)} />
+              {t(`names.${k}`)}
+            </span>
+            <span className="text-[13px] text-muted">{t(`descriptions.${k}`)}</span>
+          </label>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+        >
+          {t("apply")}
+        </button>
+        {message && (
+          <span role="status" className="text-[14px] text-good-text">
+            {message}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}

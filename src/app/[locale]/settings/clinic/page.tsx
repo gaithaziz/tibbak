@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
+import { PACK_KEYS } from "@/features/packs";
+import { PackPicker } from "@/features/packs/pack-picker";
 import { ClinicForm } from "@/features/settings/clinic-form";
 import { getIdentity } from "@/features/settings/clinic";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -20,6 +22,7 @@ export default function ClinicSettingsPage() {
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
         {async (ctx) => {
           const t = await getTranslations("Settings.clinic");
+          const tp = await getTranslations("Packs");
           const actor = {
             clinicId: ctx.clinic.id,
             userId: ctx.user.id,
@@ -37,9 +40,14 @@ export default function ClinicSettingsPage() {
                   </Link>
                 }
               />
-              <Card bodyClassName="p-5 sm:p-6">
-                <ClinicForm initial={initial} />
-              </Card>
+              <div className="flex flex-col gap-4">
+                <Card bodyClassName="p-5 sm:p-6">
+                  <ClinicForm initial={initial} />
+                </Card>
+                <Card title={tp("title")}>
+                  <PackPicker current={ctx.clinic.specialtyPack} keys={PACK_KEYS} />
+                </Card>
+              </div>
             </Page>
           );
         }}

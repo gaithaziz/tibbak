@@ -886,5 +886,23 @@
       "email_unavailable": "This email can't be added. Try another one or contact the Tebbak team.",
       "too_many": "Too many attempts. Try again later."
     }
+  },
+  "Packs": {
+    "title": "Specialty",
+    "hint": "Choosing a specialty adds the suggested services you don't have yet. It never deletes or changes anything that exists.",
+    "apply": "Apply",
+    "added": "{n} suggested services added",
+    "nothingToAdd": "No new services to add",
+    "error": "Couldn't apply it. Try again.",
+    "names": {
+      "general": "General practice",
+      "dental": "Dental",
+      "physio": "Physiotherapy"
+    },
+    "descriptions": {
+      "general": "Consultation, follow-up and minor procedures",
+      "dental": "Common dental services; the tooth chart comes later",
+      "physio": "Assessment and sessions; session packages come later"
+    }
   }
 }

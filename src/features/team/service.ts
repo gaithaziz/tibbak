@@ -108,16 +108,14 @@ export async function addMember(
   }
   const password = generateOneTimePassword();
   const userId = uuidv7();
-  await tx
-    .insert(users)
-    .values({
-      id: userId,
-      email,
-      name: input.name.trim(),
-      emailVerified: true,
-      mustChangePassword: true,
-      managedByClinicId: actor.clinicId,
-    });
+  await tx.insert(users).values({
+    id: userId,
+    email,
+    name: input.name.trim(),
+    emailVerified: true,
+    mustChangePassword: true,
+    managedByClinicId: actor.clinicId,
+  });
   await tx.insert(accounts).values({
     id: uuidv7(),
     userId,
