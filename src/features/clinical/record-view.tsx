@@ -4,6 +4,9 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { getPack } from "@/features/packs";
+import { PlansTab } from "@/features/plans/plans-tab";
+import type { PlanView } from "@/features/plans/service";
 import { ProgressTab } from "@/features/measurements/progress-tab";
 import type { Point } from "@/features/measurements/service";
 import { FormsTab } from "@/features/forms/forms-tab";
@@ -28,17 +31,23 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  plans,
+  canChart,
+  pack,
   progress,
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms" | "progress";
+  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  plans: PlanView[] | null;
+  canChart: boolean;
+  pack: string;
   progress: { series: { [key: string]: Point[] }; pack: string } | null;
   now: Date;
 }) {
@@ -48,11 +57,13 @@ export async function RecordView({
   const alerts = patient.alerts;
   const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
   const base = `/patients/${patient.id}`;
+  const hasPlans = getPack(pack).widgets.includes("treatment_plan") || (plans?.length ?? 0) > 0;
   const tabs = [
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
     ["forms", t("tabs.forms")],
     ["progress", t("tabs.progress")],
+    ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
   ] as const;
   const pendingTests = record.orders.filter(
@@ -142,6 +153,16 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "plan" && plans && (
+            <PlansTab
+              patientId={patient.id}
+              plans={plans}
+              canWrite={canChart}
+              dental={pack === "dental"}
+              locale={locale}
+            />
+          )}
 
           {tab === "progress" && progress && (
             <ProgressTab

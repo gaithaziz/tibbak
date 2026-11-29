@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
 import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
+import { listPlans } from "@/features/plans/service";
 import { RecordView } from "@/features/clinical/record-view";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
@@ -32,7 +33,7 @@ async function Record({
   const patientId = z.uuid().safeParse(id);
   if (!patientId.success) notFound();
   const { tab } = z
-    .object({ tab: z.enum(["notes", "tests", "files", "forms", "progress"]).catch("notes") })
+    .object({ tab: z.enum(["notes", "tests", "files", "forms", "progress", "plan"]).catch("notes") })
     .parse(await searchParams);
 
   return (
@@ -52,6 +53,7 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            plans: tab === "plan" ? await listPlans(tx, actor, patientId.data) : null,
             series: tab === "progress" ? await listSeries(tx, actor, patientId.data) : null,
             forms:
               tab === "forms"
@@ -79,6 +81,9 @@ async function Record({
             memberId={ctx.member.id}
             canWrite={data.canWrite}
             forms={data.forms}
+            plans={data.plans}
+            pack={ctx.clinic.specialtyPack}
+            canChart={can(ctx.member, "chart.view_edit", { mode: "write" })}
             progress={data.series ? { series: data.series, pack: ctx.clinic.specialtyPack } : null}
             canUpload={can(ctx.member, "orders.results", { mode: "upload" })}
             canSeeResults={can(ctx.member, "orders.results", { mode: "read" })}

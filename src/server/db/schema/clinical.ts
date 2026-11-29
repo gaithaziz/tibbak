@@ -128,6 +128,53 @@ export const trackedMeasurements = pgTable(
   ],
 );
 
+export type PlanItemStatus = "planned" | "booked" | "done" | "cancelled";
+
+/** A patient's treatment plan: phases of priced items, optionally per tooth (FDI). Items are cancelled, never deleted. */
+export const treatmentPlans = pgTable(
+  "treatment_plans",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    title: text("title").notNull(),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("treatment_plans_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);
+
+export const planItems = pgTable(
+  "plan_items",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => treatmentPlans.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    phase: integer("phase").notNull().default(1),
+    description: text("description").notNull(),
+    /** FDI number as text ("16"), or null for the whole mouth / non-dental items. */
+    tooth: text("tooth"),
+    priceFils: bigint("price_fils", { mode: "number" }).notNull(),
+    status: text("status").$type<PlanItemStatus>().notNull().default("planned"),
+    appointmentId: uuid("appointment_id").references(() => appointments.id),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("plan_items_plan_idx").on(t.clinicId, t.planId), tenantIsolation()],
+);
+
 export type FileKind = "xray" | "photo" | "pdf" | "consent" | "other";
 
 /** Metadata for a file in object storage. `uploadedAt` stays null until the upload is confirmed. */

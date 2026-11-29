@@ -567,7 +567,8 @@
       "tests": "Tests",
       "files": "Files",
       "forms": "Forms",
-      "progress": "Progress"
+      "progress": "Progress",
+      "plan": "Plan"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -969,6 +970,40 @@
       "invalid": "Check the details entered.",
       "not_found": "Patient or service not found.",
       "forbidden": "You can't sell packages.",
+      "read_only": "The clinic is in read-only mode.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
+  "Plans": {
+    "none": "No treatment plans yet.",
+    "planTitle": "Plan title",
+    "newPlan": "New plan",
+    "addItem": "Add an item",
+    "description": "Description",
+    "phase": "Phase",
+    "price": "Price (JD)",
+    "tooth": "Tooth",
+    "add": "Add",
+    "close": "Close",
+    "phaseN": "Phase {n}",
+    "markDone": "Done",
+    "cancelItem": "Cancel item",
+    "restore": "Restore",
+    "print": "Print",
+    "total": "Total",
+    "doneTotal": "Done",
+    "remaining": "Remaining",
+    "status": {
+      "planned": "Planned",
+      "booked": "Booked",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "errors": {
+      "invalid": "Check the details entered.",
+      "not_found": "Not found.",
+      "invalid_state": "That change isn't allowed.",
+      "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."
     }
