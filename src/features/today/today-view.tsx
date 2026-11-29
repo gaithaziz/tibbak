@@ -10,6 +10,7 @@ import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format"
 import { dayBounds, parseHm } from "@/lib/tz";
 import { AutoRefresh } from "./auto-refresh";
 import { CollectDialog } from "@/features/billing/collect-dialog";
+import { ConfirmButton } from "./confirm-button";
 import { FlowButton } from "./flow-button";
 import { DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
 
@@ -168,7 +169,10 @@ export async function TodayView({
                         </p>
                       </div>
                       {canFlow[a.practitionerId] && (
-                        <FlowButton id={a.id} kind="arrive" className={primary} />
+                        <div className="flex items-center gap-2">
+                          {a.status === "booked" && <ConfirmButton id={a.id} className={secondary} />}
+                          <FlowButton id={a.id} kind="arrive" className={primary} />
+                        </div>
                       )}
                     </li>
                   );
@@ -365,7 +369,7 @@ async function Schedule({
       </ul>
       <div aria-hidden className="flex flex-col gap-2">
         <div className="flex items-end gap-4">
-          <span className="w-40 shrink-0" />
+          <span className="hidden w-40 shrink-0 sm:block" />
           <div className="relative h-5 flex-1">
             {hours.slice(0, -1).map((h) => (
               <span
@@ -381,12 +385,12 @@ async function Schedule({
         {practitioners.map((p) => {
           const mine = appointments.filter((a) => a.practitionerId === p.memberId);
           return (
-            <div key={p.memberId} className="flex items-center gap-4">
-              <div className="w-40 shrink-0">
+            <div key={p.memberId} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+              <div className="sm:w-40 sm:shrink-0">
                 <p className="truncate text-[14px] font-medium">{p.name}</p>
                 <p className="truncate text-[13px] text-muted">{statusLine(mine)}</p>
               </div>
-              <div className="relative h-14 flex-1 rounded-control bg-surface-3">
+              <div className="relative h-14 w-full rounded-control bg-surface-3 sm:flex-1">
                 {hours.slice(1, -1).map((h) => (
                   <span
                     key={h}

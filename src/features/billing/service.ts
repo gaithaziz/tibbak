@@ -6,9 +6,11 @@ import {
   cashBoxes,
   invoiceItems,
   invoices,
+  members,
   patients,
   payments,
   services,
+  users,
   type PaymentMethod,
 } from "@/server/db/schema";
 import { can, grantOf } from "@/server/permissions/can";
@@ -243,7 +245,7 @@ export type CollectInput = {
 };
 
 export type CollectResult =
-  | { ok: true; paidFils: number; remainingFils: number }
+  | { ok: true; paidFils: number; remainingFils: number; receiptPaymentId: string }
   | {
       ok: false;
       error:
@@ -325,6 +327,7 @@ export async function collectPayment(
   const allocations = allocate(targets, input.amountFils);
   if (!allocations) return { ok: false, error: "invalid_amount" };
 
+  let lastPaymentId = "";
   for (const al of allocations) {
     const inv = list.find((i) => i.id === al.id)!;
     const paid = inv.paidFils + al.amountFils;
@@ -340,6 +343,7 @@ export async function collectPayment(
         cashBoxId: box.id,
       })
       .returning({ id: payments.id });
+    lastPaymentId = p.id;
     await tx
       .update(invoices)
       .set({ paidFils: paid, status: statusAfterPayment(inv.totalFils, paid) })
@@ -354,7 +358,12 @@ export async function collectPayment(
   }
   const remaining = targets.reduce((s, t) => s + t.outstandingFils, 0) - input.amountFils;
   const stillOwed = await patientBalance(tx, input.patientId);
-  return { ok: true, paidFils: input.amountFils, remainingFils: stillOwed || Math.max(0, remaining) };
+  return {
+    ok: true,
+    paidFils: input.amountFils,
+    remainingFils: stillOwed || Math.max(0, remaining),
+    receiptPaymentId: lastPaymentId,
+  };
 }
 
 export type CashBoxView = {
@@ -450,4 +459,107 @@ export async function closeCashBox(
     reason: `difference ${difference} fils (expected ${expected}, counted ${countedFils})`,
   });
   return { ok: true, differenceFils: difference };
+}
+
+export type VoidResult =
+  { ok: true } | { ok: false; error: "not_found" | "invalid_state" | "reason_required" };
+
+/** Owner only (`settings.manage`): voids an unpaid or part-paid invoice. The reason is required and audited. */
+export async function voidInvoice(tx: Tx, a: Actor, invoiceId: string, reason: string): Promise<VoidResult> {
+  if (!can(asMember(a), "settings.manage", { mode: "write" })) throw new ForbiddenError();
+  const why = reason.trim();
+  if (!why) return { ok: false, error: "reason_required" };
+  const [inv] = await tx
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), isNull(invoices.deletedAt)));
+  if (!inv) return { ok: false, error: "not_found" };
+  if (inv.status !== "issued" && inv.status !== "partially_paid")
+    return { ok: false, error: "invalid_state" };
+  await tx.update(invoices).set({ status: "void" }).where(eq(invoices.id, invoiceId));
+  await audit(tx, {
+    ...base(a),
+    action: "invoice.void",
+    entity: "invoice",
+    entityId: invoiceId,
+    patientId: inv.patientId,
+    reason: `paid ${inv.paidFils} of ${inv.totalFils} fils: ${why.slice(0, 200)}`,
+  });
+  return { ok: true };
+}
+
+/** The patient's open invoices, for the owner's "void" control. */
+export async function listOpenInvoices(tx: Tx, a: Actor, patientId: string) {
+  if (!can(asMember(a), "settings.manage", { mode: "read" })) throw new ForbiddenError();
+  return (await openInvoices(tx, patientId)).map((i) => ({
+    id: i.id,
+    number: i.number,
+    outstandingFils: i.outstandingFils,
+  }));
+}
+
+export type Receipt = {
+  paymentId: string;
+  amountFils: number;
+  method: PaymentMethod;
+  receivedAt: Date;
+  invoiceNumber: number;
+  invoiceTotalFils: number;
+  invoiceDiscountFils: number;
+  invoicePaidFils: number;
+  invoiceStatus: (typeof invoices.$inferSelect)["status"];
+  patient: { id: string; nameAr: string; nameEn: string | null; phone: string; whatsappOptIn: boolean };
+  receivedByName: string;
+  items: { description: string; qty: number; unitPriceFils: number }[];
+};
+
+/** What the printed or WhatsApp receipt shows for one payment. Needs `payments.collect`; the view is audited. */
+export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<Receipt | null> {
+  if (!can(asMember(a), "payments.collect", { mode: "read" })) throw new ForbiddenError();
+  const [row] = await tx
+    .select({
+      payment: payments,
+      invoice: invoices,
+      patient: patients,
+      receivedByName: users.name,
+    })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .innerJoin(patients, eq(patients.id, payments.patientId))
+    .innerJoin(members, eq(members.id, payments.receivedBy))
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(eq(payments.id, paymentId));
+  if (!row) return null;
+  const items = await tx
+    .select()
+    .from(invoiceItems)
+    .where(eq(invoiceItems.invoiceId, row.invoice.id))
+    .orderBy(asc(invoiceItems.createdAt));
+  await audit(tx, {
+    ...base(a),
+    action: "payment.receipt.view",
+    entity: "payment",
+    entityId: paymentId,
+    patientId: row.patient.id,
+  });
+  return {
+    paymentId,
+    amountFils: row.payment.amountFils,
+    method: row.payment.method,
+    receivedAt: row.payment.receivedAt,
+    invoiceNumber: row.invoice.number,
+    invoiceTotalFils: row.invoice.totalFils,
+    invoiceDiscountFils: row.invoice.discountFils,
+    invoicePaidFils: row.invoice.paidFils,
+    invoiceStatus: row.invoice.status,
+    patient: {
+      id: row.patient.id,
+      nameAr: row.patient.nameAr,
+      nameEn: row.patient.nameEn,
+      phone: row.patient.phone,
+      whatsappOptIn: row.patient.whatsappOptIn,
+    },
+    receivedByName: row.receivedByName,
+    items: items.map((i) => ({ description: i.description, qty: i.qty, unitPriceFils: i.unitPriceFils })),
+  };
 }

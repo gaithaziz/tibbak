@@ -5,6 +5,7 @@ import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import {
   cancelAppointment,
+  confirmAppointment,
   createAppointment,
   findSlots,
   flowAppointment,
@@ -130,4 +131,10 @@ export async function flowAction(id: unknown, action: unknown) {
   return run((a) =>
     withTenant(a.clinicId, (tx) => flowAppointment(tx, a, parsed.data.id, parsed.data.action)),
   );
+}
+
+export async function confirmAppointmentAction(id: unknown) {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => confirmAppointment(tx, a, parsed.data)));
 }

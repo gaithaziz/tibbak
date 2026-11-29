@@ -85,8 +85,12 @@ export function CollectDialog({
         method,
         amount: filsToInput(amountFils),
       });
-      if (res.ok) {
+      if (res.ok && "receiptPaymentId" in res) {
         setDone({ paid: res.paidFils, remaining: res.remainingFils });
+        dialog.current?.close();
+        // The receipt page is the confirmation: print it, send it on WhatsApp, or tap "done".
+        router.push(`/receipts/${res.receiptPaymentId}`);
+      } else if (res.ok) {
         router.refresh();
       } else setError(t(`errors.${res.error}`));
     });

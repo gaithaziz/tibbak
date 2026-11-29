@@ -88,7 +88,8 @@
       "arrive": "Arrived",
       "call_in": "Call in",
       "end_session": "End session",
-      "collect": "Collect"
+      "collect": "Collect",
+      "confirm": "Confirm"
     },
     "errors": {
       "forbidden": "You don't have permission for this action.",
@@ -380,7 +381,8 @@
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
     "dayEmpty": "No appointments.",
-    "unconfirmed": "Unconfirmed"
+    "unconfirmed": "Unconfirmed",
+    "confirm": "Confirm"
   },
   "Calendar": {
     "title": "Calendar",
@@ -433,6 +435,23 @@
       "cash_box_closed": "Today's cash box is closed. Payments can't be taken after closing.",
       "no_branch": "There is no branch.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+    },
+    "void": {
+      "start": "Void invoice {n}",
+      "title": "Void invoice {n}? Still owed {amount}",
+      "body": "The invoice leaves the patient's balance and stays in the record. This can't be undone.",
+      "reason": "Reason for voiding",
+      "confirm": "Void invoice",
+      "cancel": "Back",
+      "errors": {
+        "reason_required": "Enter the reason.",
+        "forbidden": "Owner only.",
+        "not_found": "We couldn't find the invoice.",
+        "invalid_state": "This invoice can't be voided.",
+        "read_only": "The clinic is read-only.",
+        "signed_out": "Your session ended.",
+        "unknown": "Couldn't void it. Try again."
+      }
     }
   },
   "Cashbox": {
@@ -537,7 +556,8 @@
         "invalid_state": "A result was already uploaded for this test.",
         "size_mismatch": "The upload didn't complete. Try again.",
         "unknown": "Couldn't upload. Try again.",
-        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+        "quota_exceeded": "Your plan's storage is full. Contact the Tebbak team to upgrade."
       }
     },
     "errors": {
@@ -565,5 +585,25 @@
     "errors": {
       "unknown": "Couldn't record the send."
     }
+  },
+  "Receipt": {
+    "title": "Payment receipt",
+    "invoice": "Invoice no.",
+    "date": "Date",
+    "patient": "Patient",
+    "phone": "Phone",
+    "discount": "Discount",
+    "paid": "Paid",
+    "remaining": "Still owed",
+    "receivedBy": "Received by {name}",
+    "print": "Print receipt",
+    "sendWhatsapp": "Send on WhatsApp",
+    "done": "Done",
+    "whatsapp": "Hello {patient}, we received {amount} at {clinic} on {date} (invoice {invoice}). Thank you."
+  },
+  "QuickSearch": {
+    "placeholder": "Find a patient",
+    "label": "Quick patient search",
+    "none": "No results"
   }
 }

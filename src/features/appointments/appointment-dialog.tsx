@@ -6,7 +6,12 @@ import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
-import { cancelAppointmentAction, markNoShowAction, moveAppointmentAction } from "./actions";
+import {
+  cancelAppointmentAction,
+  confirmAppointmentAction,
+  markNoShowAction,
+  moveAppointmentAction,
+} from "./actions";
 import { canMove } from "./state";
 import type { AppointmentView } from "./service";
 
@@ -17,12 +22,15 @@ export function AppointmentDetails({
   appt,
   practitioners,
   canManage,
+  canConfirm,
   onClose,
 }: {
   appt: AppointmentView;
   practitioners: { memberId: string; name: string }[];
   /** The server's verdict for this appointment's practitioner (own-scope roles can only manage their own). */
   canManage: boolean;
+  /** May confirm by hand (booking permission for this practitioner). */
+  canConfirm: boolean;
   onClose: () => void;
 }) {
   const t = useTranslations("Appointments");
@@ -222,6 +230,16 @@ export function AppointmentDetails({
                   className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
                 >
                   {t("cancelAppt.button")}
+                </button>
+              )}
+              {canConfirm && appt.status === "booked" && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => startTransition(async () => finish(await confirmAppointmentAction(appt.id)))}
+                  className="rounded-button bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand-hover"
+                >
+                  {t("confirm")}
                 </button>
               )}
               {noShowAllowed && (

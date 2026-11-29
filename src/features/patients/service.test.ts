@@ -189,4 +189,32 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
     expect(views).toHaveLength(1);
     expect(views[0]).toMatchObject({ actorRole: "doctor", patientId: p.id });
   });
+
+  it("audits a patient view once per person per 10 minutes, then again after", async () => {
+    const a = actor(clinicA, "doctor");
+    const [p] = (await as(clinicA, (tx) => listPatients(tx, a, {}))).rows;
+    const t0 = new Date(); // audit rows are stamped by the database clock
+    const count = async () =>
+      (
+        await owner
+          .select()
+          .from(auditLog)
+          .where(sql`action = 'patient.view' and entity_id = ${p.id} and actor_user_id = 'dedupe-user'`)
+      ).length;
+    const who = { ...a, userId: "dedupe-user" };
+    await as(clinicA, (tx) => openPatient(tx, who, p.id, t0));
+    await as(clinicA, (tx) => openPatient(tx, who, p.id, new Date(t0.getTime() + 60_000)));
+    expect(await count()).toBe(1);
+    await as(clinicA, (tx) => openPatient(tx, who, p.id, new Date(t0.getTime() + 11 * 60_000)));
+    expect(await count()).toBe(2);
+  });
+
+  it("finds a patient from a partial local number typed with the leading 0, or in Arabic digits", async () => {
+    const a = actor(clinicA, "receptionist");
+    await as(clinicA, (tx) => createPatient(tx, a, input({ nameAr: "بحث جزئي", phone: "0773456789" })));
+    for (const q of ["07734", "٠٧٧٣٤٥", "+962 77 34", "773456789"]) {
+      const found = await as(clinicA, (tx) => listPatients(tx, a, { q }));
+      expect(found.rows.map((r) => r.nameAr)).toContain("بحث جزئي");
+    }
+  });
 });

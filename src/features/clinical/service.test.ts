@@ -387,4 +387,27 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
       ),
     ).rejects.toThrow();
   });
+
+  it("refuses an upload that would pass the Basic plan's 25 GB, and keeps what is there", async () => {
+    const GB = 1024 ** 3;
+    await owner.insert(files).values({
+      clinicId: clinicA,
+      patientId: p1,
+      kind: "other",
+      storageKey: `quota-${clinicA}`,
+      mime: "application/pdf",
+      sizeBytes: 25 * GB - 1_000_000,
+      uploadedBy: ids.own,
+      uploadedAt: new Date(),
+    });
+    const small = await as(clinicA, (tx) =>
+      requestUpload(tx, own, { patientId: p1, kind: "pdf", mime: "application/pdf", sizeBytes: 900 }),
+    );
+    expect(small.ok).toBe(true);
+    const over = await as(clinicA, (tx) =>
+      requestUpload(tx, own, { patientId: p1, kind: "pdf", mime: "application/pdf", sizeBytes: 5_000_000 }),
+    );
+    expect(over).toEqual({ ok: false, error: "quota_exceeded" });
+    await owner.execute(sql`delete from files where storage_key = ${`quota-${clinicA}`}`);
+  });
 });

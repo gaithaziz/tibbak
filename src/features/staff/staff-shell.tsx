@@ -2,12 +2,15 @@ import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
 import { Icon } from "@/components/ui/icons";
+import { QuickSearch } from "@/features/patients/quick-search";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
 
 type Ok = Extract<StaffContext, { kind: "ok" }>;
+
+const BUILT = new Set<NavKey>(["today", "calendar", "patients", "cashbox", "settings"]);
 
 const NAV_HREF: Record<NavKey, string> = {
   today: "/",
@@ -38,7 +41,8 @@ export async function StaffShell({
   const tNav = await getTranslations("Nav");
   const tRoles = await getTranslations("Roles");
   const tNew = await getTranslations("Appointments.new");
-  const nav = navFor(ctx.member);
+  // The finance screen isn't built yet: no menu entry that leads to a 404.
+  const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const initial = ctx.clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0);
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
@@ -55,7 +59,7 @@ export async function StaffShell({
       style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
     >
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-line bg-surface md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 print:hidden shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">
           {mark}
           <span className="min-w-0 text-[16px] font-semibold leading-snug">{clinicName}</span>
@@ -67,6 +71,11 @@ export async function StaffShell({
               {tNew("button")}
               <kbd className="ms-1 rounded-chip bg-white/20 px-1.5 text-[12px]">N</kbd>
             </NewAppointment>
+          </div>
+        )}
+        {canBook && (
+          <div className="px-4 pb-3">
+            <QuickSearch />
           </div>
         )}
         <nav aria-label={t("navLabel")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
@@ -115,7 +124,7 @@ export async function StaffShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
-        <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 py-2.5 md:hidden">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 py-2.5 md:hidden print:hidden">
           <div className="flex items-center gap-3">
             {mark}
             <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{clinicName}</span>
@@ -158,7 +167,7 @@ export async function StaffShell({
         {/* Phone tab bar */}
         <nav
           aria-label={t("navLabel")}
-          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
           style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
         >
           {nav.map((key) => (

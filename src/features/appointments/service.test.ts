@@ -17,11 +17,13 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import { localToUtc } from "@/lib/tz";
 import {
   cancelAppointment,
+  confirmAppointment,
   createAppointment,
   findSlots,
   flowAppointment,
   ForbiddenError,
   listDay,
+  listPatientAppointments,
   markNoShow,
   moveAppointment,
   searchPatientsForBooking,
@@ -363,5 +365,48 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
       expect(actions.has(x)).toBe(true);
     }
     expect(rows.find((r) => r.action === "appointment.create")?.patientId).toBe(patientId);
+  });
+
+  it("confirms by hand (booked → confirmed) and a move resets it to booked for reconfirmation", async () => {
+    const r = await book(rec, memberIds.docA, "12:00");
+    if (!r.ok) throw new Error("setup");
+    expect(await as(clinicA, (tx) => confirmAppointment(tx, rec, r.id))).toEqual({ ok: true });
+    const [confirmed] = await owner
+      .select()
+      .from(appointments)
+      .where(sql`id = ${r.id}`);
+    expect(confirmed.status).toBe("confirmed");
+    expect(confirmed.confirmedAt).not.toBeNull();
+    expect(await as(clinicA, (tx) => confirmAppointment(tx, rec, r.id))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+    expect(await as(clinicA, (tx) => moveAppointment(tx, rec, r.id, { startsAt: at("12:15") }))).toEqual({
+      ok: true,
+    });
+    const [moved] = await owner
+      .select()
+      .from(appointments)
+      .where(sql`id = ${r.id}`);
+    expect(moved.status).toBe("booked");
+    expect(moved.confirmedAt).toBeNull();
+    await expect(
+      as(clinicA, (tx) => confirmAppointment(tx, actor("acc", "accountant"), r.id)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("lists a patient's appointments newest first for the panel; doctors see only their own; cancelled are hidden", async () => {
+    const all = await as(clinicA, (tx) => listPatientAppointments(tx, rec, patientId));
+    expect(all.length).toBeGreaterThan(2);
+    expect(all.map((x) => x.startsAt.getTime())).toEqual(
+      [...all].map((x) => x.startsAt.getTime()).sort((a, b) => b - a),
+    );
+    expect(all.every((x) => x.status !== "cancelled")).toBe(true);
+    const mine = await as(clinicA, (tx) => listPatientAppointments(tx, docA, patientId));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.length).toBeLessThan(all.length);
+    await expect(
+      as(clinicA, (tx) => listPatientAppointments(tx, actor("acc", "accountant"), patientId)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

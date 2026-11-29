@@ -1,8 +1,8 @@
-import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
-import { phoneSearchKey, toAsciiDigits } from "@/lib/format";
+import { and, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
+import { phoneQueryKey, phoneSearchKey, toAsciiDigits } from "@/lib/format";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
-import { patients } from "@/server/db/schema";
+import { auditLog, patients } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import type { ValidPatient } from "./schemas";
@@ -43,7 +43,7 @@ export function patientSearchCondition(q: string) {
   );
   // Only treat the query as a phone when it's mostly digits (so "Omar 2" still searches names).
   const isPhone = digits.length >= 3 && digits.length >= q.replace(/[\s+()-]/g, "").length;
-  return isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneSearchKey(q))}%`}` : byName!;
+  return isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneQueryKey(q))}%`}` : byName!;
 }
 
 /** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits. */
@@ -157,7 +157,9 @@ export async function updatePatient(
 }
 
 /** Opening the panel is a view of the patient's record, so it is audited (DOMAIN › Audit events). */
-export async function openPatient(tx: Tx, actor: Actor, id: string) {
+export const VIEW_AUDIT_WINDOW_MS = 10 * 60 * 1000;
+
+export async function openPatient(tx: Tx, actor: Actor, id: string, now = new Date()) {
   assertCan(actor, "read");
   const [patient] = await tx
     .select()
@@ -165,6 +167,21 @@ export async function openPatient(tx: Tx, actor: Actor, id: string) {
     .where(and(eq(patients.id, id), isNull(patients.deletedAt)))
     .limit(1);
   if (!patient) return null;
+  // One audit row per person and patient per 10 minutes: a refresh after an edit is the same viewing.
+  const since = new Date(now.getTime() - VIEW_AUDIT_WINDOW_MS);
+  const [recent] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.action, "patient.view"),
+        eq(auditLog.patientId, id),
+        eq(auditLog.actorUserId, actor.userId),
+        gte(auditLog.at, since),
+      ),
+    )
+    .limit(1);
+  if (recent) return patient;
   await audit(tx, {
     ...auditBase(actor),
     action: "patient.view",

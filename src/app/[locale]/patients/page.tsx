@@ -4,7 +4,8 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { pendingOrdersForUpload } from "@/features/clinical/service";
-import { patientBalance } from "@/features/billing/service";
+import { listPatientAppointments } from "@/features/appointments/service";
+import { listOpenInvoices, patientBalance } from "@/features/billing/service";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
 import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
@@ -74,19 +75,31 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     discountLimitPct: ctx.member.discountLimitPct,
   };
 
+  const apptActor = {
+    clinicId: actor.clinicId,
+    userId: actor.userId,
+    memberId: actor.memberId,
+    role: actor.role,
+  };
   let data;
   try {
     data = await withTenant(ctx.clinic.id, async (tx) => ({
       list: await listPatients(tx, actor, { q, page }),
       open: p ? await openPatient(tx, actor, p) : null,
       balance: p ? await patientBalance(tx, p) : 0,
+      appointments:
+        p && can(ctx.member, "appointments.view_book", { ownedByMember: true })
+          ? await listPatientAppointments(tx, apptActor, p)
+          : [],
+      openInvoices:
+        p && can(ctx.member, "settings.manage", { mode: "read" }) ? await listOpenInvoices(tx, actor, p) : [],
       pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
     }));
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;
   }
-  const { list, open, balance, pending } = data;
+  const { list, open, balance, pending, openInvoices, appointments: patientAppointments } = data;
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -101,6 +114,8 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           role={ctx.member.role}
           memberId={ctx.member.id}
           balanceFils={balance}
+          appointments={patientAppointments}
+          openInvoices={openInvoices}
           pendingOrders={pending}
           closeHref={closeHref}
           locale={locale}

@@ -17,6 +17,7 @@ import {
 import { uuidv7 } from "@/server/db/uuid";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { localToUtc } from "@/lib/tz";
+import { moveAppointment } from "@/features/appointments/service";
 import {
   buildRemindersForAllClinics,
   ensureReminders,
@@ -278,4 +279,21 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
     expect(await done).toBe("ids-only");
     await boss.stop({ graceful: false, wait: false });
   }, 20_000);
+
+  it("moving an appointment makes a sent reminder pending again (the time changed)", async () => {
+    const [m] = await owner
+      .select()
+      .from(messages)
+      .where(sql`appointment_id = ${appt.booked}`);
+    expect(m.status).toBe("sent_manual"); // sent in the earlier test
+    const res = await as(clinicA, (tx) =>
+      moveAppointment(tx, actor("rec", "receptionist"), appt.booked, { startsAt: at("12:30") }),
+    );
+    expect(res).toEqual({ ok: true });
+    const [after] = await owner
+      .select()
+      .from(messages)
+      .where(sql`id = ${m.id}`);
+    expect(after).toMatchObject({ status: "pending_manual", sentAt: null, sentBy: null });
+  });
 });

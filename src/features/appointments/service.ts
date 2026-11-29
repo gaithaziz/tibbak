@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
-import { appointments, members, patients, services, users } from "@/server/db/schema";
+import { appointments, members, messages, patients, services, users } from "@/server/db/schema";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
@@ -327,13 +327,18 @@ export async function moveAppointment(
     await tx.transaction((sp) =>
       sp
         .update(appointments)
-        .set({ startsAt: to.startsAt, endsAt, practitionerId })
+        // A moved appointment needs the patient to reconfirm the new time, and any reminder already sent is stale.
+        .set({ startsAt: to.startsAt, endsAt, practitionerId, status: "booked", confirmedAt: null })
         .where(eq(appointments.id, id)),
     );
   } catch (error) {
     if (isOverlapViolation(error)) return { ok: false, error: "overlap" };
     throw error;
   }
+  await tx
+    .update(messages)
+    .set({ status: "pending_manual", sentAt: null, sentBy: null })
+    .where(and(eq(messages.appointmentId, id), eq(messages.status, "sent_manual")));
   await audit(tx, {
     ...base(a),
     action: "appointment.move",
@@ -502,4 +507,68 @@ export async function firstFreeSlot(tx: Tx, a: Actor, from = new Date()): Promis
     .limit(1);
   if (!shortest) return null;
   return (await findSlots(tx, a, { serviceId: shortest.id, from, count: 1 }))[0] ?? null;
+}
+
+/** Staff confirm an appointment by hand (the patient replied or phoned): booked → confirmed. */
+export async function confirmAppointment(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  now = new Date(),
+): Promise<ChangeResult> {
+  const appt = await load(tx, id);
+  if (!appt) return { ok: false, error: "not_found" };
+  assertCanBook(a, appt.practitionerId);
+  const next = nextStatus(appt.status, "confirm");
+  if (!next) return { ok: false, error: "invalid_state" };
+  await tx.update(appointments).set({ status: next, confirmedAt: now }).where(eq(appointments.id, id));
+  await audit(tx, {
+    ...base(a),
+    action: "appointment.confirm",
+    entity: "appointment",
+    entityId: id,
+    patientId: appt.patientId,
+  });
+  return { ok: true };
+}
+
+export type PatientAppointment = {
+  id: string;
+  startsAt: Date;
+  status: (typeof appointments.$inferSelect)["status"];
+  serviceName: string;
+  doctorName: string;
+};
+
+/** A patient's appointments, newest first, for the side panel. Doctors (own scope) only see their own. */
+export async function listPatientAppointments(
+  tx: Tx,
+  a: Actor,
+  patientId: string,
+  limit = 8,
+): Promise<PatientAppointment[]> {
+  const scope = requireView(a);
+  const rows = await tx
+    .select({
+      id: appointments.id,
+      startsAt: appointments.startsAt,
+      status: appointments.status,
+      serviceName: services.nameAr,
+      doctorName: users.name,
+    })
+    .from(appointments)
+    .innerJoin(services, eq(services.id, appointments.serviceId))
+    .innerJoin(members, eq(members.id, appointments.practitionerId))
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(
+      and(
+        eq(appointments.patientId, patientId),
+        isNull(appointments.deletedAt),
+        ne(appointments.status, "cancelled"),
+        scope === "own" ? eq(appointments.practitionerId, a.memberId) : undefined,
+      ),
+    )
+    .orderBy(desc(appointments.startsAt))
+    .limit(limit);
+  return rows;
 }

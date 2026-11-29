@@ -158,3 +158,15 @@ export function formatAge(dob: string, now: Date, locale: Locale): string {
   const years = Math.floor(months / 12);
   return locale === "ar" ? `${digits(years, locale)} سنة` : `${years} y`;
 }
+
+/**
+ * The part of a typed phone query to match against stored keys (last 9 digits of E.164). Staff type
+ * "0795…", "+962795…" or "٠٧٩٥…" and a prefix of it: drop the country code and the national 0 first.
+ */
+export function phoneQueryKey(input: string): string {
+  let d = toAsciiDigits(input).replace(/\D/g, "");
+  if (d.startsWith("00962")) d = d.slice(5);
+  else if (d.startsWith("962")) d = d.slice(3);
+  else if (d.startsWith("0")) d = d.slice(1);
+  return d.slice(-9);
+}

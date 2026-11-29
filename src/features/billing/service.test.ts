@@ -26,7 +26,10 @@ import {
   ForbiddenError,
   getCashBox,
   getCollection,
+  getReceipt,
+  listOpenInvoices,
   patientBalance,
+  voidInvoice,
   type Actor,
   type CollectInput,
 } from "./service";
@@ -183,7 +186,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
 
   it("a partial payment leaves the right balance, the rest closes the invoice", async () => {
     const res = await collect(rec, input({ includePrevious: true, amountFils: 20_000 }));
-    expect(res).toEqual({ ok: true, paidFils: 20_000, remainingFils: 50_000 });
+    expect(res).toMatchObject({ ok: true, paidFils: 20_000, remainingFils: 50_000 });
     const [inv] = await owner
       .select()
       .from(invoices)
@@ -224,7 +227,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
       rec,
       input({ discountPct: 10, discountReason: "عميل دائم", amountFils: 31_500 }),
     );
-    expect(ok).toEqual({ ok: true, paidFils: 31_500, remainingFils: 0 });
+    expect(ok).toMatchObject({ ok: true, paidFils: 31_500, remainingFils: 0 });
     const [inv] = await owner
       .select()
       .from(invoices)
@@ -327,5 +330,63 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
           .values({ clinicId: clinicA, number: 99, patientId, subtotalFils: 0, totalFils: 0 }),
       ),
     ).rejects.toThrow();
+  });
+
+  it("voids an open invoice only as the owner, with a reason, and it leaves the balance", async () => {
+    const p3 = uuidv7();
+    await owner.insert(patients).values({
+      id: p3,
+      clinicId: clinicA,
+      fileNo: 3,
+      nameAr: "للإلغاء",
+      phone: "+962791000303",
+      phoneKey: "791000303",
+    });
+    await visit(p3);
+    expect(await as(clinicA, (tx) => patientBalance(tx, p3))).toBe(35_000);
+    const [open] = await as(clinicA, (tx) => listOpenInvoices(tx, own, p3));
+    await expect(as(clinicA, (tx) => voidInvoice(tx, rec, open.id, "x"))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(as(clinicA, (tx) => listOpenInvoices(tx, rec, p3))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await as(clinicA, (tx) => voidInvoice(tx, own, open.id, "  "))).toEqual({
+      ok: false,
+      error: "reason_required",
+    });
+    expect(await as(clinicA, (tx) => voidInvoice(tx, own, open.id, "خطأ في الإدخال"))).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => patientBalance(tx, p3))).toBe(0);
+    expect(await as(clinicA, (tx) => voidInvoice(tx, own, open.id, "again"))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+    const [log] = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`action = 'invoice.void' and entity_id = ${open.id}`);
+    expect(log.reason).toContain("خطأ في الإدخال");
+  });
+
+  it("builds a receipt for a payment (collectors only) and audits the view", async () => {
+    await visit(patientId);
+    const paid = await collect(rec, input({ amountFils: 12_000 }));
+    if (!paid.ok) throw new Error("setup");
+    const receipt = await as(clinicA, (tx) => getReceipt(tx, rec, paid.receiptPaymentId));
+    expect(receipt).toMatchObject({
+      amountFils: 12_000,
+      method: "cash",
+    });
+    expect(receipt!.invoicePaidFils).toBeGreaterThanOrEqual(12_000);
+    expect(receipt?.items.length).toBeGreaterThan(0);
+    await expect(
+      as(clinicA, (tx) => getReceipt(tx, actor("doc", "doctor"), paid.receiptPaymentId)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(
+      await as(clinicB, (tx) => getReceipt(tx, actor("own", "owner", clinicB), paid.receiptPaymentId)),
+    ).toBeNull();
+    const views = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`action = 'payment.receipt.view' and entity_id = ${paid.receiptPaymentId}`);
+    expect(views).toHaveLength(1);
   });
 });

@@ -83,11 +83,12 @@ booked|confirmed ──(not arrived N min after start, staff marks it)──▶ 
 - "Unconfirmed" means `booked` and less than 24h before start. It shows amber in the UI.
 - Waiting minutes = now − `arrived_at`. Amber after **15 min** (clinic setting).
 - Completing a visit creates or extends the patient's open invoice from the service price, and uses a package session if the patient has an active package for that service.
+- Moving a `confirmed` appointment resets it to `booked` (the patient reconfirms the new time) and makes any reminder already sent pending again. Staff can also confirm by hand (booked → confirmed).
 - Moving or cancelling an appointment reschedules or cancels its pending reminder jobs and, if WhatsApp is connected, sends the patient an update.
 
 ### Invoice
 
-`draft → issued → partially_paid → paid`, or `issued|partially_paid → void` (owner only, with a reason, audited). The patient's balance = the sum of `total − paid` over issued and partially paid invoices.
+`draft → issued → partially_paid → paid`, or `issued|partially_paid → void` (owner only, with a reason, audited; built: the owner voids from the patient panel). A receipt page per payment can be printed or sent on WhatsApp. The patient's balance = the sum of `total − paid` over issued and partially paid invoices.
 
 ### Order / test
 

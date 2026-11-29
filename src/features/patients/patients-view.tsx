@@ -3,8 +3,17 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { Link } from "@/i18n/navigation";
 import { isOverdue } from "@/features/clinical/rules";
 import { UploadButton } from "@/features/clinical/upload-button";
+import { VoidInvoiceButton } from "@/features/billing/void-button";
 import { CollectDialog } from "@/features/billing/collect-dialog";
-import { formatAge, formatDate, formatFileNo, formatMoney, formatNumber, formatPhone } from "@/lib/format";
+import {
+  formatAge,
+  formatDate,
+  formatFileNo,
+  formatMoney,
+  formatNumber,
+  formatPhone,
+  formatTime,
+} from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type { patients } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
@@ -162,6 +171,8 @@ export async function PatientPanel({
   role,
   memberId,
   balanceFils,
+  appointments,
+  openInvoices,
   pendingOrders,
   closeHref,
   locale,
@@ -170,12 +181,15 @@ export async function PatientPanel({
   role: RoleKey;
   memberId: string;
   balanceFils: number;
+  appointments: { id: string; startsAt: Date; status: string; serviceName: string; doctorName: string }[];
+  openInvoices: { id: string; number: number; outstandingFils: number }[];
   pendingOrders: { id: string; name: string; dueAt: Date | null; status: string }[];
   closeHref: string;
   locale: Locale;
 }) {
   const t = await getTranslations("Patients");
   const tb = await getTranslations("Billing");
+  const tAppt = await getTranslations("Appointments");
   const tc = await getTranslations("Clinical");
   const member = { id: memberId, role };
   const canEdit = can(member, "patients.manage", { mode: "write" });
@@ -316,10 +330,43 @@ export async function PatientPanel({
             )}
           </section>
         )}
+        {openInvoices.length > 0 && (
+          <div className="flex flex-col gap-1 border-b border-line px-6 py-3">
+            {openInvoices.map((inv) => (
+              <VoidInvoiceButton
+                key={inv.id}
+                id={inv.id}
+                number={inv.number}
+                outstandingFils={inv.outstandingFils}
+              />
+            ))}
+          </div>
+        )}
 
         <section className="border-b border-line px-6 py-4">
           <h3 className="text-[14px] font-semibold text-muted">{t("appointments")}</h3>
-          <p className="mt-1.5 text-muted">{t("appointmentsEmpty")}</p>
+          {appointments.length === 0 ? (
+            <p className="mt-1.5 text-muted">{t("appointmentsEmpty")}</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line-soft">
+              {appointments.map((a) => (
+                <li key={a.id} className="flex items-center gap-3 py-2.5">
+                  <span className="num w-32 shrink-0 text-[14px]">
+                    {formatDate(a.startsAt, locale, { withYear: false })} · {formatTime(a.startsAt, locale)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[15px]">
+                    {a.serviceName}
+                    <span className="text-muted"> · {a.doctorName}</span>
+                  </span>
+                  <span
+                    className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+                  >
+                    {tAppt(`status.${a.status}`)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {clinical && (

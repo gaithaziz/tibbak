@@ -5,7 +5,7 @@ import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import { parseMoneyToFils } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
-import { closeCashBox, collectPayment, getCollection } from "./service";
+import { closeCashBox, collectPayment, getCollection, voidInvoice } from "./service";
 
 const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn);
 const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn, { write: false });
@@ -49,4 +49,10 @@ export async function closeCashBoxAction(counted: unknown) {
   const fils = parsed.success ? parseMoneyToFils(parsed.data) : null;
   if (fils === null) return { ok: false as const, error: "invalid_amount" as const };
   return run((a) => withTenant(a.clinicId, (tx) => closeCashBox(tx, a, dateKeyOf(new Date()), fils)));
+}
+
+export async function voidInvoiceAction(input: unknown) {
+  const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(1).max(200) }).safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "reason_required" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => voidInvoice(tx, a, parsed.data.id, parsed.data.reason)));
 }

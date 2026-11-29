@@ -4,6 +4,7 @@ import type { Tx } from "@/server/db";
 import {
   appointments,
   clinicalNotes,
+  clinics,
   files,
   members,
   orders,
@@ -18,6 +19,7 @@ import { ALLOWED_MIME, patientFileKey } from "@/server/storage";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { uuidv7 } from "@/server/db/uuid";
+import { exceedsQuota } from "./quota";
 import { maxBytesFor } from "./rules";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
@@ -304,7 +306,7 @@ export type UploadRequest = {
 
 export type UploadResult =
   | { ok: true; fileId: string; storageKey: string }
-  | { ok: false; error: "unsupported_type" | "too_large" | "not_found" | "invalid_state" };
+  | { ok: false; error: "unsupported_type" | "too_large" | "quota_exceeded" | "not_found" | "invalid_state" };
 
 /** Creates the file record (pending until confirmed) and its storage key. Checks the permission first. */
 export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Promise<UploadResult> {
@@ -333,6 +335,15 @@ export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Pro
     await assertClinical(tx, a, input.patientId, "write");
   }
   if (!(await livePatient(tx, input.patientId))) return { ok: false, error: "not_found" };
+
+  // Plan storage (Basic 25 GB, Pro 100 GB). Exceeding it never deletes anything; it only refuses new uploads.
+  const [clinic] = await tx.select({ plan: clinics.plan }).from(clinics).where(eq(clinics.id, a.clinicId));
+  const [{ used }] = await tx
+    .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
+    .from(files)
+    .where(isNull(files.deletedAt));
+  if (clinic && exceedsQuota(clinic.plan, Number(used), input.sizeBytes))
+    return { ok: false, error: "quota_exceeded" };
 
   const fileId = uuidv7();
   const storageKey = patientFileKey(a.clinicId, input.patientId, fileId, input.mime);

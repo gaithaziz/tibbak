@@ -269,6 +269,7 @@ export function CalendarDay({
           appt={selected}
           practitioners={practitioners}
           canManage={canManage[selected.practitionerId] ?? false}
+          canConfirm={canBook[selected.practitionerId] ?? false}
           onClose={() => setSelected(null)}
         />
       )}

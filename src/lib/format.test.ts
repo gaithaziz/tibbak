@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatAge,
+  phoneQueryKey,
   formatDate,
   formatMoney,
   formatMonth,
@@ -106,5 +107,15 @@ describe("formatAge", () => {
   it("shows months under a year, in Arabic digits", () => {
     expect(formatAge("2026-03-15", now, "ar")).toBe("٨ أشهر");
     expect(formatAge("1992-11-29", now, "ar")).toBe("٣٤ سنة");
+  });
+});
+
+describe("phoneQueryKey", () => {
+  it("drops the national 0 and the country code so partial local numbers match the stored key", () => {
+    expect(phoneQueryKey("0795331")).toBe("795331");
+    expect(phoneQueryKey("٠٧٩٥٣٣")).toBe("79533");
+    expect(phoneQueryKey("+962 79 533")).toBe("79533");
+    expect(phoneQueryKey("00962795331204")).toBe("795331204");
+    expect(phoneQueryKey("795331204")).toBe("795331204");
   });
 });
