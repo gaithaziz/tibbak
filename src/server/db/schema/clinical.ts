@@ -71,6 +71,37 @@ export const clinicalNotes = pgTable(
   (t) => [index("clinical_notes_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
 
+/**
+ * A filled-in form (docs/MVP-COMPLETION-PLAN.md › M2.2): one row per form on a visit, values validated against the
+ * template at write time. Signing locks it like a note; a correction is a new signed row that points at the original.
+ * (Replaces the idea of one `visits.form_responses` blob, so each form can be signed, amended and audited separately.)
+ */
+export const formEntries = pgTable(
+  "form_entries",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => visits.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => members.id),
+    templateKey: text("template_key").notNull(),
+    templateVersion: integer("template_version").notNull(),
+    values: jsonb("values").$type<Record<string, unknown>>().notNull().default({}),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    amendsEntryId: uuid("amends_entry_id"),
+    ...timestamps,
+  },
+  (t) => [index("form_entries_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);
+
 export type FileKind = "xray" | "photo" | "pdf" | "consent" | "other";
 
 /** Metadata for a file in object storage. `uploadedAt` stays null until the upload is confirmed. */

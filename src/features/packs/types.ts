@@ -30,5 +30,7 @@ export type PackConfig = {
   status: "reviewed" | "draft";
   services: SeedService[];
   widgets: WidgetKey[];
+  /** Form templates (src/features/forms/templates.ts) this pack offers on the patient record. */
+  forms: string[];
   summary: SummaryKind;
 };

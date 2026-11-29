@@ -4,6 +4,9 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { FormsTab } from "@/features/forms/forms-tab";
+import type { EntryRow } from "@/features/forms/service";
+import type { FormTemplate } from "@/features/forms/template";
 import { OpenFileButton } from "./open-file-button";
 import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
 import { isOverdue } from "./rules";
@@ -22,15 +25,17 @@ export async function RecordView({
   canWrite,
   canUpload,
   canSeeResults,
+  forms,
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files";
+  tab: "notes" | "tests" | "files" | "forms";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
+  forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
   now: Date;
 }) {
   const t = await getTranslations("Clinical");
@@ -42,6 +47,7 @@ export async function RecordView({
   const tabs = [
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
+    ["forms", t("tabs.forms")],
     ["files", t("tabs.files")],
   ] as const;
   const pendingTests = record.orders.filter(
@@ -131,6 +137,16 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "forms" && forms && (
+            <FormsTab
+              patientId={patient.id}
+              forms={forms}
+              memberId={memberId}
+              canWrite={canWrite}
+              locale={locale}
+            />
+          )}
 
           {tab === "notes" && (
             <section className="mt-5 flex flex-col gap-6">

@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
+import { availableTemplates, listEntries } from "@/features/forms/service";
 import { RecordView } from "@/features/clinical/record-view";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
@@ -30,7 +31,7 @@ async function Record({
   const patientId = z.uuid().safeParse(id);
   if (!patientId.success) notFound();
   const { tab } = z
-    .object({ tab: z.enum(["notes", "tests", "files"]).catch("notes") })
+    .object({ tab: z.enum(["notes", "tests", "files", "forms"]).catch("notes") })
     .parse(await searchParams);
 
   return (
@@ -50,6 +51,13 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            forms:
+              tab === "forms"
+                ? {
+                    entries: await listEntries(tx, actor, patientId.data),
+                    templates: await availableTemplates(tx, ctx.clinic.id),
+                  }
+                : null,
           };
         });
         if (data === "forbidden") {
@@ -68,6 +76,7 @@ async function Record({
             locale={locale}
             memberId={ctx.member.id}
             canWrite={data.canWrite}
+            forms={data.forms}
             canUpload={can(ctx.member, "orders.results", { mode: "upload" })}
             canSeeResults={can(ctx.member, "orders.results", { mode: "read" })}
             now={new Date()}

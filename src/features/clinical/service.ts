@@ -70,11 +70,11 @@ export async function clinicalAccess(
   return false;
 }
 
-async function assertClinical(tx: Tx, a: Actor, patientId: string, mode: "read" | "write") {
+export async function assertClinical(tx: Tx, a: Actor, patientId: string, mode: "read" | "write") {
   if (!(await clinicalAccess(tx, a, patientId, mode))) throw new ForbiddenError();
 }
 
-async function livePatient(tx: Tx, patientId: string) {
+export async function livePatient(tx: Tx, patientId: string) {
   const [p] = await tx
     .select({
       id: patients.id,
@@ -93,7 +93,7 @@ async function livePatient(tx: Tx, patientId: string) {
 
 // ───────────────────────── notes ─────────────────────────
 
-async function todaysVisit(tx: Tx, a: Actor, patientId: string, now: Date): Promise<string> {
+export async function todaysVisit(tx: Tx, a: Actor, patientId: string, now: Date): Promise<string> {
   const date = dateKeyOf(now);
   await tx
     .insert(visits)

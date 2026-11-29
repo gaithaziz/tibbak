@@ -49,7 +49,8 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?`, `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online) |
 | `services` | `name_ar`, `name_en`, `duration_min`, `price_fils`, `is_bookable_online`, `pack_key?` |
 | `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room?`, `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
-| `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `form_responses` (specialty templates), `signed_at?` |
+| `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `signed_at?` (`form_responses` is unused: forms live in `form_entries`) |
+| `form_entries` | `visit_id`, `patient_id`, `author_id`, `template_key`, `template_version`, `values` (jsonb, validated against the template), `signed_at?` (locked by trigger), `amends_entry_id?` |
 | `clinical_notes` | `visit_id`, `body`, `template_key?`, `signed_at?`, amendments as new rows linked to the original |
 | `tracked_measurements` | `patient_id`, `key` (e.g. `pain_vas`, `rom_knee_flex`, `weight`), `value`, `unit`, `measured_at` |
 | `dental_chart_entries` | `patient_id`, `tooth` (FDI 11–48), `surface?`, `condition` (healthy/decay/filling/crown/root_canal/missing/implant), `status` (existing/planned/done), `visit_id?` |

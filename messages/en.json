@@ -565,7 +565,8 @@
     "tabs": {
       "notes": "Notes",
       "tests": "Tests",
-      "files": "Files"
+      "files": "Files",
+      "forms": "Forms"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -903,6 +904,32 @@
       "general": "Consultation, follow-up and minor procedures",
       "dental": "Common dental services; the tooth chart comes later",
       "physio": "Assessment and sessions; session packages come later"
+    }
+  },
+  "Forms": {
+    "empty": "No forms yet. Start one from the list.",
+    "emptyForm": "No fields were filled in.",
+    "template": "Form",
+    "new": "New form",
+    "draft": "Draft",
+    "amendment": "Correction",
+    "signedAt": "Signed {time}",
+    "saveDraft": "Save draft",
+    "sign": "Sign and lock",
+    "saved": "Saved",
+    "amend": "Correct",
+    "saveAmendment": "Save correction",
+    "cancel": "Cancel",
+    "yes": "Yes",
+    "no": "No",
+    "errors": {
+      "unknown": "Something went wrong. Try again.",
+      "invalid": "Invalid value in:",
+      "incomplete": "Complete the required fields:",
+      "signed": "The form is signed and locked.",
+      "not_author": "Only the author can edit the form.",
+      "forbidden": "You can't do this.",
+      "read_only": "The clinic is in read-only mode."
     }
   }
 }

@@ -11,6 +11,7 @@ export const GENERAL: PackConfig = {
     { nameAr: "إجراء صغير", nameEn: "Minor procedure", durationMin: 30, priceJd: 25 },
   ],
   widgets: ["forms", "measurements"],
+  forms: ["vitals"],
   summary: "measurement",
 };
 
@@ -26,6 +27,7 @@ export const DENTAL: PackConfig = {
     { nameAr: "تلبيس (تاج)", nameEn: "Crown", durationMin: 60, priceJd: 150 },
   ],
   widgets: ["tooth_chart", "treatment_plan", "photo_series", "forms"],
+  forms: ["dental_history", "vitals"],
   summary: "tooth_chart",
 };
 
@@ -38,5 +40,6 @@ export const PHYSIO: PackConfig = {
     { nameAr: "جلسة تأهيل", nameEn: "Rehabilitation session", durationMin: 60, priceJd: 25 },
   ],
   widgets: ["packages", "measurements", "forms", "body_chart", "exercises"],
+  forms: ["physio_initial", "physio_followup", "vitals"],
   summary: "package_progress",
 };
