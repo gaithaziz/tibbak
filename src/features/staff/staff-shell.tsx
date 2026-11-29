@@ -7,6 +7,11 @@ import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
+import { and, gt, isNull, max } from "drizzle-orm";
+import type { Locale } from "@/i18n/routing";
+import { formatTime } from "@/lib/format";
+import { withTenant } from "@/server/db";
+import { supportGrants } from "@/server/db/schema";
 
 type Ok = Extract<StaffContext, { kind: "ok" }>;
 
@@ -43,6 +48,16 @@ export async function StaffShell({
   const tNew = await getTranslations("Appointments.new");
   // The finance screen isn't built yet: no menu entry that leads to a 404.
   const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
+  // Support access is never silent: the viewer sees a read-only notice, everyone else sees who's looking.
+  const supportUntil = ctx.support
+    ? ctx.support.expiresAt
+    : await withTenant(ctx.clinic.id, async (tx) => {
+        const [row] = await tx
+          .select({ until: max(supportGrants.expiresAt) })
+          .from(supportGrants)
+          .where(and(isNull(supportGrants.endedAt), gt(supportGrants.expiresAt, new Date())));
+        return row?.until ?? null;
+      });
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const initial = ctx.clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0);
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
@@ -154,6 +169,14 @@ export async function StaffShell({
           </div>
         </header>
 
+        {supportUntil && (
+          <p
+            role="status"
+            className="border-b border-amber-line bg-amber-bg px-4 py-2 text-[14px] text-amber-text sm:px-8"
+          >
+            {t(ctx.support ? "viewing" : "banner", { time: formatTime(supportUntil, locale as Locale) })}
+          </p>
+        )}
         {ctx.clinic.status === "read_only" && (
           <p
             role="status"

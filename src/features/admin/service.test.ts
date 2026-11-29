@@ -1,0 +1,219 @@
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, runAsTenant, type Db } from "@/server/db";
+import {
+  accounts,
+  clinics,
+  members,
+  sessions,
+  subscriptionPayments,
+  supportGrants,
+  twoFactors,
+  users,
+} from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
+import {
+  createClinic,
+  endSupport,
+  getClinic,
+  issueOneTimePassword,
+  listClinics,
+  recordPayment,
+  resetTwoFactor,
+  runLifecycle,
+  setStatus,
+  startSupport,
+} from "./service";
+
+const appUrl = process.env.TEST_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
+const platformUrl = process.env.TEST_DATABASE_URL_PLATFORM;
+
+describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real Postgres)", () => {
+  let owner: Db;
+  let app: Db;
+  let platform: Db;
+  const admin = { userId: uuidv7() };
+  const tag = uuidv7().slice(-8);
+  const slug = `adm-${tag}`;
+  const email = `owner-${tag}@test.test`;
+  let clinicId = "";
+  let ownerUserId = "";
+
+  beforeAll(async () => {
+    owner = createDb(ownerUrl!, { max: 1 });
+    app = createDb(appUrl!, { max: 1 });
+    platform = createDb(platformUrl!, { max: 1 });
+    await migrate(owner, { migrationsFolder: "./drizzle" });
+    await owner.insert(users).values({ id: admin.userId, name: "مدير", email: `adm-${tag}@test.test` });
+  });
+
+  afterAll(async () => {
+    if (!owner) return;
+    if (clinicId) {
+      await owner.execute(sql`delete from audit_log where clinic_id = ${clinicId}`);
+      await owner.delete(supportGrants).where(eq(supportGrants.clinicId, clinicId));
+      await owner.delete(subscriptionPayments).where(eq(subscriptionPayments.clinicId, clinicId));
+      await owner.execute(sql`delete from branches where clinic_id = ${clinicId}`);
+      await owner.delete(members).where(eq(members.clinicId, clinicId));
+      await owner.delete(clinics).where(eq(clinics.id, clinicId));
+    }
+    await owner.delete(users).where(eq(users.id, admin.userId));
+    if (ownerUserId) {
+      await owner.delete(sessions).where(eq(sessions.userId, ownerUserId));
+      await owner.delete(twoFactors).where(eq(twoFactors.userId, ownerUserId));
+      await owner.delete(accounts).where(eq(accounts.userId, ownerUserId));
+      await owner.delete(users).where(eq(users.id, ownerUserId));
+    }
+    await Promise.all([owner.$client.end(), app.$client.end(), platform.$client.end()]);
+  });
+
+  it("creates a clinic on a 30-day trial with an owner who must change a one-time password", async () => {
+    const now = new Date("2026-12-01T09:00:00Z");
+    const res = await createClinic(
+      platform,
+      admin,
+      {
+        slug,
+        nameAr: "عيادة اختبار",
+        specialtyPack: "general",
+        plan: "basic",
+        branchName: "الفرع الرئيسي",
+        owner: { name: "المالك", email, isPractitioner: true },
+      },
+      now,
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    clinicId = res.clinicId;
+    expect(res.oneTimePassword).toHaveLength(12);
+    const [user] = await owner.select().from(users).where(eq(users.email, email));
+    ownerUserId = user.id;
+    expect(user.mustChangePassword).toBe(true);
+    const [clinic] = await owner.select().from(clinics).where(eq(clinics.id, clinicId));
+    expect(clinic.status).toBe("trial");
+    expect(clinic.trialEndsAt?.toISOString()).toBe("2026-12-31T09:00:00.000Z");
+    const [member] = await owner.select().from(members).where(eq(members.clinicId, clinicId));
+    expect(member.role).toBe("owner");
+  });
+
+  it("refuses a taken or invalid address", async () => {
+    const base = {
+      nameAr: "x",
+      specialtyPack: "general",
+      plan: "basic" as const,
+      branchName: "b",
+      owner: { name: "y", email, isPractitioner: false },
+    };
+    expect(await createClinic(platform, admin, { ...base, slug })).toEqual({
+      ok: false,
+      error: "slug_taken",
+    });
+    expect(await createClinic(platform, admin, { ...base, slug: "Bad Slug!" })).toEqual({
+      ok: false,
+      error: "slug_invalid",
+    });
+  });
+
+  it("lists the clinic with seat counts", async () => {
+    const row = (await listClinics(platform)).find((c) => c.id === clinicId);
+    expect(row?.practitioners).toBe(1);
+    expect(row?.practitionerLimit).toBe(3);
+    expect(row?.patients).toBe(0);
+  });
+
+  it("a payment extends the period and activates the clinic; the clinic can read it but not write one", async () => {
+    const res = await recordPayment(
+      platform,
+      admin,
+      { clinicId, amountFils: 20_000, method: "cliq", months: 1 },
+      new Date("2026-12-10T09:00:00Z"),
+    );
+    expect(res.ok).toBe(true);
+    const data = await getClinic(platform, clinicId);
+    expect(data?.clinic.status).toBe("active");
+    expect(data?.payments).toHaveLength(1);
+    const seen = await runAsTenant(app, clinicId, (tx) => tx.select().from(subscriptionPayments));
+    expect(seen).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicId, (tx) =>
+        tx.insert(subscriptionPayments).values({
+          clinicId,
+          amountFils: 1,
+          method: "cash",
+          months: 1,
+          periodStart: "2026-12-01",
+          periodEnd: "2026-12-31",
+          recordedBy: ownerUserId,
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("a manual status change needs a reason", async () => {
+    expect(await setStatus(platform, admin, { clinicId, status: "suspended", reason: " " })).toEqual({
+      ok: false,
+      error: "reason_required",
+    });
+    expect((await setStatus(platform, admin, { clinicId, status: "read_only", reason: "test" })).ok).toBe(
+      true,
+    );
+  });
+
+  it("the daily pass moves an unpaid clinic forward and leaves archived ones alone", async () => {
+    await owner
+      .update(clinics)
+      .set({ status: "active", paidUntil: new Date("2026-01-01T00:00:00Z") })
+      .where(eq(clinics.id, clinicId));
+    await runLifecycle(platform, new Date("2026-01-05T00:00:00Z"));
+    expect((await getClinic(platform, clinicId))?.clinic.status).toBe("past_due");
+    await runLifecycle(platform, new Date("2026-03-01T00:00:00Z"));
+    expect((await getClinic(platform, clinicId))?.clinic.status).toBe("suspended");
+  });
+
+  it("support access: reason required, visible to the clinic, ends on request, can't be forged by the clinic", async () => {
+    expect((await startSupport(platform, admin, { clinicId, reason: "" })).ok).toBe(false);
+    const now = new Date();
+    const started = await startSupport(platform, admin, { clinicId, reason: "help with invoices" }, now);
+    expect(started.ok).toBe(true);
+    const seen = await runAsTenant(app, clinicId, (tx) => tx.select().from(supportGrants));
+    expect(seen).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicId, (tx) =>
+        tx
+          .insert(supportGrants)
+          .values({ clinicId, userId: ownerUserId, reason: "x", expiresAt: new Date(Date.now() + 1e6) }),
+      ),
+    ).rejects.toThrow();
+    await endSupport(platform, admin, clinicId, new Date(now.getTime() + 1000));
+    const [grant] = await owner.select().from(supportGrants).where(eq(supportGrants.clinicId, clinicId));
+    expect(grant.endedAt).not.toBeNull();
+  });
+
+  it("resets two-step login and issues a one-time password, signing the person out", async () => {
+    await owner
+      .insert(twoFactors)
+      .values({ id: uuidv7(), userId: ownerUserId, secret: "s", backupCodes: "b" });
+    await owner.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, ownerUserId));
+    await owner.insert(sessions).values({
+      id: uuidv7(),
+      userId: ownerUserId,
+      token: uuidv7(),
+      expiresAt: new Date(Date.now() + 1e6),
+    });
+    expect((await resetTwoFactor(platform, admin, { userId: ownerUserId, clinicId, reason: " " })).ok).toBe(
+      false,
+    );
+    expect(
+      (await resetTwoFactor(platform, admin, { userId: ownerUserId, clinicId, reason: "identity checked" }))
+        .ok,
+    ).toBe(true);
+    const [u] = await owner.select().from(users).where(eq(users.id, ownerUserId));
+    expect(u.twoFactorEnabled).toBe(false);
+    expect(await owner.select().from(twoFactors).where(eq(twoFactors.userId, ownerUserId))).toHaveLength(0);
+    expect(await owner.select().from(sessions).where(eq(sessions.userId, ownerUserId))).toHaveLength(0);
+    const password = await issueOneTimePassword(platform, admin, { userId: ownerUserId, clinicId });
+    expect(password).toHaveLength(12);
+  });
+});

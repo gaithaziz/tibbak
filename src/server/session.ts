@@ -1,6 +1,8 @@
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAuth } from "@/server/auth";
-import { withTenant } from "@/server/db";
+import { db, withTenant } from "@/server/db";
+import { members, supportGrants, users } from "@/server/db/schema";
 import { findActiveMember } from "@/server/members";
 import { requiresTwoFactor } from "@/server/permissions/two-factor";
 import { getCurrentClinic } from "@/server/tenant";
@@ -12,12 +14,16 @@ type StaffData = {
   clinic: NonNullable<Awaited<ReturnType<typeof getCurrentClinic>>>;
   member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>>;
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
+  /** Set when a Tebbak platform admin is looking in under a support grant: read-only, nothing is written. */
+  support?: { expiresAt: Date };
 };
 
 export type StaffContext =
   | ({ kind: "ok" } & StaffData)
   /** Signed in and a member, but their role requires two-step login and it isn't set up yet. */
   | ({ kind: "needs_two_factor" } & StaffData)
+  /** Signed in with a one-time password: the new password comes before anything else. */
+  | ({ kind: "must_change_password" } & StaffData)
   | { kind: "signed_out" }
   | { kind: "no_clinic" }
   | { kind: "clinic_closed" }
@@ -34,17 +40,46 @@ export async function getStaffContext(): Promise<StaffContext> {
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return { kind: "signed_out" };
 
-  if (!OPEN_STATUSES.has(clinic.status)) return { kind: "clinic_closed" };
-
-  const member = await withTenant(clinic.id, (tx) => findActiveMember(tx, session.user.id));
-  if (!member) return { kind: "not_member" };
+  const found = await withTenant(clinic.id, async (tx) => {
+    const own = await findActiveMember(tx, session.user.id);
+    if (own) return { member: own, support: undefined };
+    // Not a member: a platform admin may be here under a support grant (30 minutes, read-only, audited).
+    const [grant] = await tx
+      .select({ expiresAt: supportGrants.expiresAt })
+      .from(supportGrants)
+      .where(
+        and(
+          eq(supportGrants.userId, session.user.id),
+          isNull(supportGrants.endedAt),
+          gt(supportGrants.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(desc(supportGrants.createdAt))
+      .limit(1);
+    if (!grant) return null;
+    const [owner] = await tx
+      .select()
+      .from(members)
+      .where(and(eq(members.role, "owner"), eq(members.status, "active")))
+      .limit(1);
+    return owner ? { member: owner, support: { expiresAt: grant.expiresAt } } : null;
+  });
+  if (!found) return { kind: "not_member" };
+  if (!found.support && !OPEN_STATUSES.has(clinic.status)) return { kind: "clinic_closed" };
 
   const twoFactorEnabled = session.user.twoFactorEnabled === true;
   const data: StaffData = {
     clinic,
-    member,
+    member: found.member,
     user: { id: session.user.id, name: session.user.name, email: session.user.email, twoFactorEnabled },
+    ...(found.support ? { support: found.support } : {}),
   };
-  if (requiresTwoFactor(member.role) && !twoFactorEnabled) return { kind: "needs_two_factor", ...data };
+  if (found.support) return { kind: "ok", ...data };
+  const [account] = await db()
+    .select({ must: users.mustChangePassword })
+    .from(users)
+    .where(eq(users.id, session.user.id));
+  if (account?.must) return { kind: "must_change_password", ...data };
+  if (requiresTwoFactor(found.member.role) && !twoFactorEnabled) return { kind: "needs_two_factor", ...data };
   return { kind: "ok", ...data };
 }

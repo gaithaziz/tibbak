@@ -22,7 +22,9 @@
     "navLabel": "Sections",
     "signOut": "Sign out",
     "security": "Security",
-    "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed."
+    "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed.",
+    "banner": "The Tebbak support team is viewing this clinic (read-only) until {time}.",
+    "viewing": "Support access: read-only until {time}. Nothing can be changed."
   },
   "Login": {
     "title": "Sign in",
@@ -634,9 +636,148 @@
     },
     "requiredTitle": "Protect the admin account",
     "requiredBody": "This account manages every clinic, so a code from your phone is required at every sign-in.",
-    "placeholder": {
-      "title": "The clinics list is being built",
-      "body": "The list, creating clinics and the subscription lifecycle come next."
+    "tiles": {
+      "active": "Active",
+      "trial": "On trial",
+      "overdue": "Behind on payment",
+      "suspended": "Suspended"
+    },
+    "cols": {
+      "clinic": "Clinic",
+      "plan": "Plan",
+      "status": "Status",
+      "seats": "Practitioners",
+      "storage": "Storage",
+      "activity": "Last activity",
+      "renewal": "Renewal"
+    },
+    "empty": "No clinics yet. Create the first one.",
+    "gb": "GB",
+    "back": "All clinics",
+    "reason": "Reason (recorded)",
+    "cancel": "Cancel",
+    "errors": {
+      "forbidden": "You can't do this.",
+      "unknown": "Something went wrong. Try again.",
+      "invalid": "Check the details entered.",
+      "slug_invalid": "Invalid clinic address: lowercase letters, digits and hyphens only.",
+      "slug_taken": "That address belongs to another clinic.",
+      "reason_required": "Write the reason.",
+      "not_found": "Clinic not found.",
+      "invalid_amount": "Invalid amount."
+    },
+    "status": {
+      "trial": "Trial",
+      "active": "Active",
+      "past_due": "Past due",
+      "read_only": "Read-only",
+      "suspended": "Suspended",
+      "archived": "Archived",
+      "change": "Change status manually",
+      "confirm": "Change status"
+    },
+    "create": {
+      "title": "New clinic",
+      "created": "Clinic created",
+      "open": "Open clinic",
+      "existingOwner": "{email} already has an account and keeps its current password.",
+      "nameAr": "Clinic name (Arabic)",
+      "nameEn": "Clinic name (English)",
+      "slug": "Clinic address",
+      "slugHint": "Becomes address.tebbak…",
+      "branch": "Branch name",
+      "branchHint": "Defaults to the clinic name.",
+      "pack": "Specialty",
+      "plan": "Plan",
+      "owner": "Owner",
+      "ownerName": "Owner name",
+      "ownerEmail": "Owner email",
+      "ownerPractitioner": "The owner also treats patients",
+      "packs": {
+        "general": "General practice",
+        "dental": "Dental",
+        "physio": "Physiotherapy"
+      },
+      "plans": {
+        "basic": "Basic",
+        "pro": "Pro",
+        "custom": "Custom"
+      },
+      "submit": "Create clinic"
+    },
+    "otp": {
+      "title": "One-time password",
+      "body": "Shown once. Hand it to the owner; they must change it at first sign-in.",
+      "email": "Email",
+      "password": "Password"
+    },
+    "detail": {
+      "subscription": "Subscription",
+      "paidUntil": "Paid until",
+      "trialEnds": "Trial ends",
+      "created": "Created"
+    },
+    "payment": {
+      "title": "Record a payment",
+      "history": "Payments",
+      "none": "No payments yet.",
+      "months": "Months",
+      "amount": "Amount (JD)",
+      "method": "Method",
+      "note": "Note",
+      "submit": "Record payment",
+      "methods": {
+        "cliq": "CliQ",
+        "bank": "Bank transfer",
+        "cash": "Cash"
+      }
+    },
+    "limits": {
+      "title": "Limits",
+      "extra": "Extra practitioners",
+      "storage": "Storage (GB)",
+      "storageHint": "Leave empty to use the plan's limit.",
+      "save": "Save"
+    },
+    "support": {
+      "title": "Support access",
+      "body": "Read-only view of the clinic for 30 minutes, with a written reason, visible to the clinic's team.",
+      "start": "Start support access",
+      "startTitle": "Reason for access",
+      "startConfirm": "Start",
+      "end": "End support access",
+      "activeUntil": "Access open until {time}",
+      "open": "Open clinic"
+    },
+    "member": {
+      "title": "Team",
+      "resetTwoFactor": "Reset two-step login",
+      "resetTwoFactorTitle": "After checking the person's identity",
+      "resetTwoFactorConfirm": "Reset",
+      "newPassword": "New one-time password",
+      "twoFactorOn": "Two-step on",
+      "twoFactorOff": "No two-step",
+      "roles": {
+        "owner": "Owner",
+        "doctor": "Doctor",
+        "receptionist": "Receptionist",
+        "accountant": "Accountant",
+        "assistant": "Assistant"
+      }
+    }
+  },
+  "Password": {
+    "title": "Choose your password",
+    "body": "You signed in with a temporary password. Choose your own before continuing.",
+    "current": "Temporary password",
+    "next": "New password",
+    "hint": "At least 10 characters.",
+    "submit": "Save and continue",
+    "errors": {
+      "weak": "The new password is too short: at least 10 characters.",
+      "same": "Choose a password different from the temporary one.",
+      "wrong": "The temporary password is wrong.",
+      "signed_out": "Your session ended. Sign in again."
     }
   }
 }

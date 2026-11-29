@@ -15,6 +15,8 @@ export const users = pgTable("users", {
   image: text("image"),
   /** Set by the two-factor plugin once TOTP is verified. Required for owners (permissions/two-factor.ts). */
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  /** Set when someone else chose the password (one-time password from the platform or the owner). */
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

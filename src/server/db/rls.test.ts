@@ -19,6 +19,8 @@ import {
   patients,
   payments,
   services,
+  subscriptionPayments,
+  supportGrants,
   users,
   visits,
 } from "./schema";
@@ -252,6 +254,29 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     );
     expect(none).toEqual([]);
     await owner.execute(sql`delete from messages where clinic_id = ${clinicA}`);
+  });
+
+  it("isolates subscription payments and support grants per clinic", async () => {
+    await owner.insert(subscriptionPayments).values({
+      clinicId: clinicA,
+      amountFils: 20_000,
+      method: "cash",
+      months: 1,
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      recordedBy: staffUser,
+    });
+    await owner.insert(supportGrants).values({
+      clinicId: clinicA,
+      userId: staffUser,
+      reason: "t",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(subscriptionPayments))).toEqual([]);
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(supportGrants))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(subscriptionPayments))).toHaveLength(1);
+    await owner.execute(sql`delete from subscription_payments where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from support_grants where clinic_id = ${clinicA}`);
   });
 
   it("shows a clinic only its own patients", async () => {

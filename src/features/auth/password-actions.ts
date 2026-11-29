@@ -1,0 +1,40 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { getAuth } from "@/server/auth";
+import { db } from "@/server/db";
+import { users } from "@/server/db/schema";
+
+const input = z.object({
+  current: z.string().min(1).max(200),
+  next: z.string().min(10).max(200),
+});
+
+/**
+ * Replaces a one-time password with the person's own. Verifies the current password through Better Auth,
+ * then clears the "must change" flag. The new password can't be the one-time one.
+ */
+export async function changeOneTimePasswordAction(raw: unknown) {
+  const parsed = input.safeParse(raw);
+  if (!parsed.success) return { ok: false as const, error: "weak" as const };
+  if (parsed.data.current === parsed.data.next) return { ok: false as const, error: "same" as const };
+  const h = await headers();
+  const session = await getAuth().api.getSession({ headers: h });
+  if (!session) return { ok: false as const, error: "signed_out" as const };
+  try {
+    await getAuth().api.changePassword({
+      headers: h,
+      body: {
+        currentPassword: parsed.data.current,
+        newPassword: parsed.data.next,
+        revokeOtherSessions: false,
+      },
+    });
+  } catch {
+    return { ok: false as const, error: "wrong" as const };
+  }
+  await db().update(users).set({ mustChangePassword: false }).where(eq(users.id, session.user.id));
+  return { ok: true as const };
+}

@@ -1,4 +1,5 @@
 import PgBoss from "pg-boss";
+import { runClinicLifecycle } from "@/features/admin/lifecycle-job";
 import { buildRemindersForAllClinics } from "@/features/reminders/service";
 import { addDays, dateKeyOf } from "@/lib/tz";
 import { db } from "@/server/db";
@@ -10,7 +11,7 @@ import { getEnv } from "@/server/env";
  * schema-creation rights. Jobs carry no patient data, only clinic or record ids.
  */
 
-export const QUEUES = { dailyReminders: "reminders.daily" } as const;
+export const QUEUES = { dailyReminders: "reminders.daily", lifecycle: "clinic.lifecycle" } as const;
 
 const g = globalThis as unknown as { __tebbakBoss?: Promise<PgBoss> };
 
@@ -32,6 +33,13 @@ export function startJobs(): Promise<PgBoss> {
     await boss.work(QUEUES.dailyReminders, async () => {
       const tomorrow = addDays(dateKeyOf(new Date()), 1);
       await buildRemindersForAllClinics(db(), tomorrow);
+    });
+
+    await boss.createQueue(QUEUES.lifecycle);
+    // Clinic statuses follow their dates every night at 03:00 Amman time.
+    await boss.schedule(QUEUES.lifecycle, "0 3 * * *", {}, { tz: "Asia/Amman" });
+    await boss.work(QUEUES.lifecycle, async () => {
+      await runClinicLifecycle();
     });
     return boss;
   })().catch((error) => {

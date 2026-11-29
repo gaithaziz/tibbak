@@ -120,6 +120,27 @@
       "when": 1795956985237,
       "tag": "0016_platform_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795957296052,
+      "tag": "0017_superadmin_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795957313953,
+      "tag": "0018_superadmin_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795957835449,
+      "tag": "0019_superadmin_grants_2",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,10 @@
 import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Locale } from "@/i18n/routing";
+import { ClinicsView } from "@/features/admin/clinics-view";
+import { listClinics } from "@/features/admin/service";
+import { platformDb } from "@/server/db/platform";
 import { Suspense } from "react";
 import { collectedOn, patientsWithBalance } from "@/features/billing/service";
 import {
@@ -12,7 +16,6 @@ import {
 } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Page, PageHeader } from "@/components/ui/page";
 import { TodayView } from "@/features/today/today-view";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
@@ -120,20 +123,12 @@ async function Landing() {
   );
 }
 
-/** The console's home. M1.2 replaces this with the clinics list. */
+/** The console's home: every clinic with its status, seats, storage and renewal. */
 async function AdminHome() {
-  const t = await getTranslations("Admin");
+  const locale = (await getLocale()) as Locale;
   return (
     <AdminGate>
-      {() => (
-        <Page>
-          <PageHeader title={t("clinics")} />
-          <div className="rounded-card border border-line bg-surface px-6 py-10 text-center">
-            <h2 className="text-[17px] font-semibold">{t("placeholder.title")}</h2>
-            <p className="mt-1 text-muted">{t("placeholder.body")}</p>
-          </div>
-        </Page>
-      )}
+      {async () => <ClinicsView rows={await listClinics(platformDb())} locale={locale} />}
     </AdminGate>
   );
 }

@@ -1,0 +1,439 @@
+import { hashPassword } from "better-auth/crypto";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import type { Db } from "@/server/db";
+import {
+  accounts,
+  auditLog,
+  branches,
+  clinics,
+  files,
+  members,
+  patients,
+  sessions,
+  subscriptionPayments,
+  supportGrants,
+  twoFactors,
+  users,
+  type ClinicStatus,
+  type Plan,
+  type SubscriptionMethod,
+} from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
+import { isValidClinicSlug } from "@/lib/host";
+import { adminAudit } from "./access";
+import {
+  TRIAL_DAYS,
+  generateOneTimePassword,
+  lifecycleStatus,
+  paymentPeriod,
+  practitionerLimit,
+  storageLimit,
+} from "./rules";
+
+/**
+ * The super-admin console's data (docs/MVP-COMPLETION-PLAN.md › M1.2). Every function takes the platform
+ * connection (role platform_admin): it can see clinic identity, counts and totals, never patient fields.
+ * Every change writes a platform audit row.
+ */
+
+export type Admin = { userId: string };
+
+export type ClinicRow = {
+  id: string;
+  slug: string;
+  nameAr: string;
+  nameEn: string | null;
+  plan: Plan;
+  status: ClinicStatus;
+  specialtyPack: string;
+  trialEndsAt: Date | null;
+  paidUntil: Date | null;
+  createdAt: Date;
+  practitioners: number;
+  practitionerLimit: number | null;
+  staff: number;
+  patients: number;
+  storageBytes: number;
+  storageLimit: number | null;
+  lastActivity: Date | null;
+};
+
+export async function listClinics(db: Db): Promise<ClinicRow[]> {
+  const rows = await db
+    .select({
+      c: clinics,
+      practitioners: sql<number>`(select count(*) from ${members} m where m.clinic_id = "clinics"."id" and m.status = 'active' and m.is_practitioner)`,
+      staff: sql<number>`(select count(*) from ${members} m where m.clinic_id = "clinics"."id" and m.status = 'active')`,
+      patients: sql<number>`(select count(*) from ${patients} p where p.clinic_id = "clinics"."id" and p.deleted_at is null)`,
+      storageBytes: sql<number>`(select coalesce(sum(f.size_bytes), 0) from ${files} f where f.clinic_id = "clinics"."id" and f.deleted_at is null)`,
+      lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = "clinics"."id" and a.actor_role <> 'platform_admin')`,
+    })
+    .from(clinics)
+    .orderBy(desc(clinics.createdAt));
+  return rows.map(({ c, ...n }) => ({
+    id: c.id,
+    slug: c.slug,
+    nameAr: c.nameAr,
+    nameEn: c.nameEn,
+    plan: c.plan,
+    status: c.status,
+    specialtyPack: c.specialtyPack,
+    trialEndsAt: c.trialEndsAt,
+    paidUntil: c.paidUntil,
+    createdAt: c.createdAt,
+    practitioners: Number(n.practitioners),
+    practitionerLimit: practitionerLimit(c.plan, c.extraPractitioners),
+    staff: Number(n.staff),
+    patients: Number(n.patients),
+    storageBytes: Number(n.storageBytes),
+    storageLimit: storageLimit(c.plan, c.storageLimitGb),
+    lastActivity: n.lastActivity ? new Date(n.lastActivity) : null,
+  }));
+}
+
+export async function getClinic(db: Db, id: string) {
+  const [clinic] = await db.select().from(clinics).where(eq(clinics.id, id));
+  if (!clinic) return null;
+  const [team, payments, grants] = await Promise.all([
+    db
+      .select({
+        memberId: members.id,
+        userId: users.id,
+        name: users.name,
+        email: users.email,
+        role: members.role,
+        isPractitioner: members.isPractitioner,
+        status: members.status,
+        twoFactorEnabled: users.twoFactorEnabled,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.clinicId, id))
+      .orderBy(members.createdAt),
+    db
+      .select()
+      .from(subscriptionPayments)
+      .where(eq(subscriptionPayments.clinicId, id))
+      .orderBy(desc(subscriptionPayments.createdAt)),
+    db
+      .select()
+      .from(supportGrants)
+      .where(eq(supportGrants.clinicId, id))
+      .orderBy(desc(supportGrants.createdAt))
+      .limit(10),
+  ]);
+  return { clinic, team, payments, grants };
+}
+
+export type CreateClinicInput = {
+  slug: string;
+  nameAr: string;
+  nameEn?: string | null;
+  specialtyPack: string;
+  plan: Plan;
+  branchName: string;
+  owner: { name: string; email: string; isPractitioner: boolean };
+};
+
+export type CreateClinicResult =
+  | { ok: true; clinicId: string; ownerEmail: string; oneTimePassword: string | null }
+  | { ok: false; error: "slug_invalid" | "slug_taken" };
+
+/**
+ * A new clinic on a 30-day trial, its first branch and its owner. A new owner account gets a one-time
+ * password (shown once, must be changed at first sign-in; two-step login is then required for owners).
+ * An email that already has an account (someone running two clinics) keeps its password.
+ */
+export async function createClinic(
+  db: Db,
+  admin: Admin,
+  input: CreateClinicInput,
+  now = new Date(),
+): Promise<CreateClinicResult> {
+  const slug = input.slug.trim().toLowerCase();
+  if (!isValidClinicSlug(slug)) return { ok: false, error: "slug_invalid" };
+  return db.transaction(async (tx) => {
+    const [taken] = await tx.select({ id: clinics.id }).from(clinics).where(eq(clinics.slug, slug));
+    if (taken) return { ok: false as const, error: "slug_taken" as const };
+
+    const clinicId = uuidv7();
+    await tx.insert(clinics).values({
+      id: clinicId,
+      slug,
+      nameAr: input.nameAr.trim(),
+      nameEn: input.nameEn?.trim() || null,
+      specialtyPack: input.specialtyPack,
+      plan: input.plan,
+      status: "trial",
+      trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 86_400_000),
+    });
+    await tx.insert(branches).values({ clinicId, name: input.branchName.trim() });
+
+    const email = input.owner.email.trim().toLowerCase();
+    let [user] = await tx.select().from(users).where(eq(users.email, email));
+    let oneTimePassword: string | null = null;
+    if (!user) {
+      oneTimePassword = generateOneTimePassword();
+      [user] = await tx
+        .insert(users)
+        .values({
+          id: uuidv7(),
+          email,
+          name: input.owner.name.trim(),
+          emailVerified: true,
+          mustChangePassword: true,
+        })
+        .returning();
+      await tx.insert(accounts).values({
+        id: uuidv7(),
+        userId: user.id,
+        accountId: user.id,
+        providerId: "credential",
+        password: await hashPassword(oneTimePassword),
+      });
+    }
+    await tx.insert(members).values({
+      clinicId,
+      userId: user.id,
+      role: "owner",
+      isPractitioner: input.owner.isPractitioner,
+      status: "active",
+    });
+    await adminAudit(tx as unknown as Db, {
+      actorUserId: admin.userId,
+      action: "clinic.create",
+      entity: "clinic",
+      entityId: clinicId,
+      clinicId,
+    });
+    return { ok: true as const, clinicId, ownerEmail: email, oneTimePassword };
+  });
+}
+
+export async function setLimits(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; plan: Plan; extraPractitioners: number; storageLimitGb: number | null },
+): Promise<boolean> {
+  const done = await db
+    .update(clinics)
+    .set({
+      plan: input.plan,
+      extraPractitioners: input.extraPractitioners,
+      storageLimitGb: input.storageLimitGb,
+    })
+    .where(eq(clinics.id, input.clinicId))
+    .returning({ id: clinics.id });
+  if (!done.length) return false;
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "clinic.limits",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+    reason: `plan ${input.plan}, +${input.extraPractitioners} practitioners, storage ${input.storageLimitGb ?? "plan"}`,
+  });
+  return true;
+}
+
+export type PaymentResult =
+  { ok: true; periodStart: string; periodEnd: string } | { ok: false; error: "not_found" };
+
+/** Records a manual subscription payment, extends paid_until and reactivates the clinic. */
+export async function recordPayment(
+  db: Db,
+  admin: Admin,
+  input: {
+    clinicId: string;
+    amountFils: number;
+    method: SubscriptionMethod;
+    months: number;
+    note?: string | null;
+  },
+  now = new Date(),
+): Promise<PaymentResult> {
+  return db.transaction(async (tx) => {
+    const [clinic] = await tx.select().from(clinics).where(eq(clinics.id, input.clinicId));
+    if (!clinic) return { ok: false as const, error: "not_found" as const };
+    const period = paymentPeriod(clinic, input.months, now);
+    await tx.insert(subscriptionPayments).values({
+      clinicId: clinic.id,
+      amountFils: input.amountFils,
+      method: input.method,
+      months: input.months,
+      periodStart: period.periodStart,
+      periodEnd: period.periodEnd,
+      note: input.note ?? null,
+      recordedBy: admin.userId,
+    });
+    const status: ClinicStatus = clinic.status === "archived" ? "archived" : "active";
+    await tx.update(clinics).set({ paidUntil: period.paidUntil, status }).where(eq(clinics.id, clinic.id));
+    await adminAudit(tx as unknown as Db, {
+      actorUserId: admin.userId,
+      action: "subscription.payment",
+      entity: "clinic",
+      entityId: clinic.id,
+      clinicId: clinic.id,
+      reason: `${input.amountFils} fils, ${input.months} month(s), ${period.periodStart} → ${period.periodEnd}`,
+    });
+    if (clinic.status !== status) {
+      await adminAudit(tx as unknown as Db, {
+        actorUserId: admin.userId,
+        action: "clinic.status",
+        entity: "clinic",
+        entityId: clinic.id,
+        clinicId: clinic.id,
+        reason: `${clinic.status} → ${status} (payment)`,
+      });
+    }
+    return { ok: true as const, periodStart: period.periodStart, periodEnd: period.periodEnd };
+  });
+}
+
+/** A manual status change (abuse, a contract ended, archiving after the retention period). Reason required. */
+export async function setStatus(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; status: ClinicStatus; reason: string },
+): Promise<{ ok: true } | { ok: false; error: "not_found" | "reason_required" }> {
+  if (!input.reason.trim()) return { ok: false, error: "reason_required" };
+  const [clinic] = await db
+    .select({ status: clinics.status })
+    .from(clinics)
+    .where(eq(clinics.id, input.clinicId));
+  if (!clinic) return { ok: false, error: "not_found" };
+  await db.update(clinics).set({ status: input.status }).where(eq(clinics.id, input.clinicId));
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "clinic.status",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+    reason: `${clinic.status} → ${input.status}: ${input.reason.trim().slice(0, 200)}`,
+  });
+  return { ok: true };
+}
+
+/** The daily job: move every clinic to the status its dates call for. Returns how many changed. */
+export async function runLifecycle(db: Db, now = new Date()): Promise<number> {
+  const all = await db.select().from(clinics);
+  let changed = 0;
+  for (const c of all) {
+    const next = lifecycleStatus(c, now);
+    if (next === c.status) continue;
+    await db.update(clinics).set({ status: next }).where(eq(clinics.id, c.id));
+    await adminAudit(db, {
+      actorUserId: "system",
+      action: "clinic.status",
+      entity: "clinic",
+      entityId: c.id,
+      clinicId: c.id,
+      reason: `${c.status} → ${next} (dates)`,
+    });
+    changed++;
+  }
+  return changed;
+}
+
+export const SUPPORT_MINUTES = 30;
+
+/** Opens read-only support access to one clinic for 30 minutes. The reason is required and audited. */
+export async function startSupport(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; reason: string },
+  now = new Date(),
+): Promise<{ ok: true; expiresAt: Date } | { ok: false; error: "reason_required" | "not_found" }> {
+  const reason = input.reason.trim();
+  if (!reason) return { ok: false, error: "reason_required" };
+  const [clinic] = await db.select({ id: clinics.id }).from(clinics).where(eq(clinics.id, input.clinicId));
+  if (!clinic) return { ok: false, error: "not_found" };
+  const expiresAt = new Date(now.getTime() + SUPPORT_MINUTES * 60_000);
+  const [grant] = await db
+    .insert(supportGrants)
+    .values({ clinicId: clinic.id, userId: admin.userId, reason: reason.slice(0, 300), expiresAt })
+    .returning({ id: supportGrants.id });
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "support.start",
+    entity: "support_grant",
+    entityId: grant.id,
+    clinicId: clinic.id,
+    reason: reason.slice(0, 300),
+  });
+  return { ok: true, expiresAt };
+}
+
+export async function endSupport(db: Db, admin: Admin, clinicId: string, now = new Date()): Promise<void> {
+  const ended = await db
+    .update(supportGrants)
+    .set({ endedAt: now })
+    .where(
+      and(
+        eq(supportGrants.clinicId, clinicId),
+        eq(supportGrants.userId, admin.userId),
+        isNull(supportGrants.endedAt),
+        gt(supportGrants.expiresAt, now),
+      ),
+    )
+    .returning({ id: supportGrants.id });
+  for (const g of ended) {
+    await adminAudit(db, {
+      actorUserId: admin.userId,
+      action: "support.end",
+      entity: "support_grant",
+      entityId: g.id,
+      clinicId,
+    });
+  }
+}
+
+/**
+ * After an identity check (lost phone, no emergency codes): removes the person's two-step login and signs
+ * them out everywhere. They set it up again at the next sign-in; owners are made to. Reason required.
+ */
+export async function resetTwoFactor(
+  db: Db,
+  admin: Admin,
+  input: { userId: string; clinicId: string; reason: string },
+): Promise<{ ok: true } | { ok: false; error: "reason_required" }> {
+  if (!input.reason.trim()) return { ok: false, error: "reason_required" };
+  await db.transaction(async (tx) => {
+    await tx.delete(twoFactors).where(eq(twoFactors.userId, input.userId));
+    await tx.update(users).set({ twoFactorEnabled: false }).where(eq(users.id, input.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, input.userId));
+    await adminAudit(tx as unknown as Db, {
+      actorUserId: admin.userId,
+      action: "user.two_factor_reset",
+      entity: "user",
+      clinicId: input.clinicId,
+      reason: `${input.userId}: ${input.reason.trim().slice(0, 200)}`,
+    });
+  });
+  return { ok: true };
+}
+
+/** A new one-time password for a person (they must change it at the next sign-in); signs them out everywhere. */
+export async function issueOneTimePassword(
+  db: Db,
+  admin: Admin,
+  input: { userId: string; clinicId: string },
+): Promise<string> {
+  const password = generateOneTimePassword();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(accounts)
+      .set({ password: await hashPassword(password) })
+      .where(and(eq(accounts.userId, input.userId), eq(accounts.providerId, "credential")));
+    await tx.update(users).set({ mustChangePassword: true }).where(eq(users.id, input.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, input.userId));
+    await adminAudit(tx as unknown as Db, {
+      actorUserId: admin.userId,
+      action: "user.one_time_password",
+      entity: "user",
+      clinicId: input.clinicId,
+      reason: input.userId,
+    });
+  });
+  return password;
+}

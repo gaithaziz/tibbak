@@ -13,7 +13,17 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { appUser, currentClinicId, deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import {
+  appUser,
+  currentClinicId,
+  deletedAt,
+  id,
+  platformAdmin,
+  platformInsert,
+  platformRead,
+  tenantIsolation,
+  timestamps,
+} from "./_helpers";
 import { users } from "./auth";
 
 /** docs/DOMAIN.md › Clinic lifecycle */
@@ -36,12 +46,24 @@ export const clinics = pgTable(
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
     paidUntil: timestamp("paid_until", { withTimezone: true }),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+    /** Practitioner seats bought on top of the plan (+5 JD each, PLAN §10). */
+    extraPractitioners: integer("extra_practitioners").notNull().default(0),
+    /** Storage override in GB (custom deals); null = the plan's limit. */
+    storageLimitGb: integer("storage_limit_gb"),
     ...timestamps,
   },
   () => [
     // Clinic identity (name, slug, colour, status) is not patient data: the app may look any clinic
     // up by slug to resolve the tenant from the Host header. Edits only for the current clinic.
     pgPolicy("clinics_read", { as: "permissive", to: appUser, for: "select", using: sql`true` }),
+    // The platform creates clinics and manages their plan and lifecycle (src/features/admin).
+    pgPolicy("clinics_platform", {
+      as: "permissive",
+      to: platformAdmin,
+      for: "all",
+      using: sql`true`,
+      withCheck: sql`true`,
+    }),
     pgPolicy("clinics_update_own", {
       as: "permissive",
       to: appUser,
@@ -69,7 +91,12 @@ export const branches = pgTable(
     ...timestamps,
     deletedAt: deletedAt(),
   },
-  (t) => [index("branches_clinic_idx").on(t.clinicId), tenantIsolation()],
+  (t) => [
+    index("branches_clinic_idx").on(t.clinicId),
+    tenantIsolation(),
+    platformRead("branches_platform_read"),
+    platformInsert("branches_platform_insert"),
+  ],
 );
 
 export type MemberStatus = "invited" | "active" | "disabled";
@@ -95,7 +122,12 @@ export const members = pgTable(
     status: text("status").$type<MemberStatus>().notNull().default("invited"),
     ...timestamps,
   },
-  (t) => [unique("members_clinic_user_uq").on(t.clinicId, t.userId), tenantIsolation()],
+  (t) => [
+    unique("members_clinic_user_uq").on(t.clinicId, t.userId),
+    tenantIsolation(),
+    platformRead("members_platform_read"),
+    platformInsert("members_platform_insert"),
+  ],
 );
 
 export type PatientAlerts = { allergies: string[]; conditions: string[]; medications: string[] };
@@ -135,5 +167,7 @@ export const patients = pgTable(
     unique("patients_clinic_file_no_uq").on(t.clinicId, t.fileNo),
     index("patients_clinic_phone_key_idx").on(t.clinicId, t.phoneKey),
     tenantIsolation(),
+    // Counts only: the platform role is granted clinic_id and deleted_at, no other column (grants migration).
+    platformRead("patients_platform_count"),
   ],
 );

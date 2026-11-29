@@ -1,0 +1,136 @@
+"use server";
+
+import { z } from "zod";
+import { parseMoneyToFils } from "@/lib/format";
+import { getAdminContext } from "@/server/admin-session";
+import { platformDb } from "@/server/db/platform";
+import type { Db } from "@/server/db";
+import {
+  createClinic,
+  endSupport,
+  issueOneTimePassword,
+  recordPayment,
+  resetTwoFactor,
+  setLimits,
+  setStatus,
+  startSupport,
+  type Admin,
+} from "./service";
+
+type Failure = { ok: false; error: "forbidden" | "unknown" };
+
+/** The shell of every console action: a platform admin with two-step login, on the admin host. */
+async function runAdmin<T>(name: string, fn: (db: Db, admin: Admin) => Promise<T>): Promise<T | Failure> {
+  const ctx = await getAdminContext();
+  if (ctx.kind !== "ok") return { ok: false, error: "forbidden" };
+  try {
+    return await fn(platformDb(), { userId: ctx.user.id });
+  } catch (error) {
+    console.error(`${name} action failed:`, error instanceof Error ? error.name : "unknown");
+    return { ok: false, error: "unknown" };
+  }
+}
+
+const plan = z.enum(["basic", "pro", "custom"]);
+
+const createInput = z.object({
+  slug: z.string().trim().min(1).max(40),
+  nameAr: z.string().trim().min(1).max(120),
+  nameEn: z.string().trim().max(120).nullish(),
+  specialtyPack: z.enum(["dental", "physio", "general"]),
+  plan,
+  branchName: z.string().trim().min(1).max(120),
+  owner: z.object({
+    name: z.string().trim().min(1).max(120),
+    email: z.email().max(200),
+    isPractitioner: z.boolean(),
+  }),
+});
+
+export async function createClinicAction(input: unknown) {
+  const parsed = createInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("createClinic", (db, admin) => createClinic(db, admin, parsed.data));
+}
+
+const limitsInput = z.object({
+  clinicId: z.uuid(),
+  plan,
+  extraPractitioners: z.number().int().min(0).max(100),
+  storageLimitGb: z.number().int().min(1).max(10_000).nullable(),
+});
+
+export async function setLimitsAction(input: unknown) {
+  const parsed = limitsInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("setLimits", async (db, admin) => ({ ok: await setLimits(db, admin, parsed.data) }));
+}
+
+const paymentInput = z.object({
+  clinicId: z.uuid(),
+  /** JD typed by the admin, e.g. "20" or "٣٩". */
+  amount: z.string().transform((v, ctx) => {
+    const fils = parseMoneyToFils(v);
+    if (fils === null || fils <= 0) ctx.addIssue({ code: "custom", message: "invalid_amount" });
+    return fils ?? 0;
+  }),
+  method: z.enum(["cliq", "bank", "cash"]),
+  months: z.number().int().min(1).max(24),
+  note: z.string().trim().max(200).nullish(),
+});
+
+export async function recordPaymentAction(input: unknown) {
+  const parsed = paymentInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  const { amount, ...rest } = parsed.data;
+  return runAdmin("recordPayment", (db, admin) => recordPayment(db, admin, { ...rest, amountFils: amount }));
+}
+
+const statusInput = z.object({
+  clinicId: z.uuid(),
+  status: z.enum(["trial", "active", "past_due", "read_only", "suspended", "archived"]),
+  reason: z.string().trim().max(200),
+});
+
+export async function setStatusAction(input: unknown) {
+  const parsed = statusInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("setStatus", (db, admin) => setStatus(db, admin, parsed.data));
+}
+
+const supportInput = z.object({ clinicId: z.uuid(), reason: z.string().trim().max(300) });
+
+export async function startSupportAction(input: unknown) {
+  const parsed = supportInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("startSupport", async (db, admin) => {
+    const res = await startSupport(db, admin, parsed.data);
+    return res.ok ? { ok: true as const } : res;
+  });
+}
+
+export async function endSupportAction(clinicId: unknown) {
+  const id = z.uuid().safeParse(clinicId);
+  if (!id.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("endSupport", async (db, admin) => {
+    await endSupport(db, admin, id.data);
+    return { ok: true as const };
+  });
+}
+
+const personInput = z.object({ clinicId: z.uuid(), userId: z.string().min(1).max(100) });
+
+export async function resetTwoFactorAction(input: unknown) {
+  const parsed = personInput.extend({ reason: z.string().trim().max(200) }).safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("resetTwoFactor", (db, admin) => resetTwoFactor(db, admin, parsed.data));
+}
+
+export async function oneTimePasswordAction(input: unknown) {
+  const parsed = personInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("oneTimePassword", async (db, admin) => ({
+    ok: true as const,
+    password: await issueOneTimePassword(db, admin, parsed.data),
+  }));
+}

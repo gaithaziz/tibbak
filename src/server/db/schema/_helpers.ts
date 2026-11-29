@@ -17,6 +17,14 @@ export const platformAdmin = pgRole("platform_admin").existing();
 /** The clinic set by withTenant() for the current transaction (NULL when unset → no rows). */
 export const currentClinicId = sql`nullif(current_setting('app.clinic_id', true), '')::uuid`;
 
+/** The platform role may read every clinic's rows of this table (what it can read is narrowed by grants). */
+export const platformRead = (name: string) =>
+  pgPolicy(name, { as: "permissive", to: platformAdmin, for: "select", using: sql`true` });
+
+/** The platform role may insert rows for any clinic (used when it creates a clinic). */
+export const platformInsert = (name: string) =>
+  pgPolicy(name, { as: "permissive", to: platformAdmin, for: "insert", withCheck: sql`true` });
+
 /** Standard tenant isolation: rows are visible and writable only for the current clinic. */
 export const tenantIsolation = () =>
   pgPolicy("tenant_isolation", {

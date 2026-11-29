@@ -58,9 +58,17 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("platform admin role (real
     await expect(runAsTenant(app, clinicId, (tx) => tx.select().from(platformAdmins))).rejects.toThrow();
   });
 
-  it("the platform role sees no patient or member rows", async () => {
-    await expect(platform.select().from(patients)).rejects.toThrow();
-    await expect(platform.select().from(members)).rejects.toThrow();
+  it("the platform role can count patients but never read a patient field", async () => {
+    await expect(platform.select().from(patients)).rejects.toThrow(); // every column: refused
+    await expect(platform.select({ name: patients.nameAr }).from(patients)).rejects.toThrow();
+    await expect(platform.select({ phone: patients.phone }).from(patients)).rejects.toThrow();
+    const counted = await platform
+      .select({ n: sql<number>`count(*)` })
+      .from(patients)
+      .where(sql`${patients.clinicId} = ${clinicId} and ${patients.deletedAt} is null`);
+    expect(Number(counted[0].n)).toBe(1);
+    // Members are readable (seat counts, the owner of a new clinic).
+    expect(Array.isArray(await platform.select({ id: members.id }).from(members).limit(1))).toBe(true);
   });
 
   it("writes platform events to the audit log, which clinics can't see and nobody can edit", async () => {

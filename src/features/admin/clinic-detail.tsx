@@ -1,0 +1,144 @@
+import { getTranslations } from "next-intl/server";
+import { Card } from "@/components/ui/card";
+import { Page, PageHeader } from "@/components/ui/page";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
+import { StatusBadge } from "./clinics-view";
+import { LimitsForm, MemberActions, PaymentForm, StatusForm, SupportControls } from "./controls";
+import { coverageEnd, suggestedAmountFils } from "./rules";
+import type { getClinic } from "./service";
+
+type Data = NonNullable<Awaited<ReturnType<typeof getClinic>>>;
+
+export async function ClinicDetail({ data, locale, now }: { data: Data; locale: Locale; now: Date }) {
+  const t = await getTranslations("Admin");
+  const { clinic, team, payments, grants } = data;
+  const end = coverageEnd(clinic);
+  const activeGrant = grants.find((g) => !g.endedAt && g.expiresAt > now);
+  const suggestions: Record<number, string> = {};
+  for (const m of [1, 3, 6, 12]) {
+    const fils = suggestedAmountFils(clinic.plan, m, clinic.extraPractitioners);
+    if (fils !== null) suggestions[m] = String(fils / 1000);
+  }
+  return (
+    <Page>
+      <PageHeader
+        title={clinic.nameAr}
+        meta={clinic.slug}
+        actions={
+          <Link href="/" className="text-muted hover:underline">
+            {t("back")}
+          </Link>
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Card title={t("detail.subscription")} className="lg:col-span-8" bodyClassName="p-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <div>
+              <dt className="text-[13px] text-muted">{t("cols.status")}</dt>
+              <dd className="mt-1">
+                <StatusBadge status={clinic.status} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">{t("cols.plan")}</dt>
+              <dd className="mt-1">{t(`create.plans.${clinic.plan}`)}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">
+                {clinic.paidUntil ? t("detail.paidUntil") : t("detail.trialEnds")}
+              </dt>
+              <dd className="num mt-1">{end ? formatDate(end, locale) : "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">{t("detail.created")}</dt>
+              <dd className="num mt-1">{formatDate(clinic.createdAt, locale)}</dd>
+            </div>
+          </dl>
+          <div className="mt-4 border-t border-line-soft pt-4">
+            <StatusForm clinicId={clinic.id} status={clinic.status} />
+          </div>
+        </Card>
+        <Card title={t("support.title")} className="lg:col-span-4" bodyClassName="flex flex-col gap-3 p-5">
+          <p className="text-[14px] text-muted">{t("support.body")}</p>
+          {activeGrant && (
+            <p className="text-[14px] font-medium text-amber-text">
+              {t("support.activeUntil", { time: formatTime(activeGrant.expiresAt, locale) })}
+            </p>
+          )}
+          <SupportControls clinicId={clinic.id} active={Boolean(activeGrant)} />
+          {activeGrant && (
+            <a
+              href={`//${clinic.slug}.${process.env.APP_BASE_DOMAIN ?? "localhost:3000"}`}
+              className="text-[14px] text-brand hover:underline"
+            >
+              {t("support.open")}
+            </a>
+          )}
+        </Card>
+
+        <Card title={t("payment.title")} className="lg:col-span-5">
+          <PaymentForm clinicId={clinic.id} suggestions={suggestions} />
+        </Card>
+        <Card
+          title={t("payment.history")}
+          count={formatNumber(payments.length, locale)}
+          className="lg:col-span-7"
+        >
+          {payments.length === 0 ? (
+            <p className="px-5 py-6 text-muted">{t("payment.none")}</p>
+          ) : (
+            <ul>
+              {payments.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0"
+                >
+                  <span className="num font-medium">{formatMoney(p.amountFils, locale)}</span>
+                  <span className="text-muted">{t(`payment.methods.${p.method}`)}</span>
+                  <span className="num text-[14px] text-muted">
+                    {formatDate(new Date(`${p.periodStart}T12:00:00Z`), locale)} →{" "}
+                    {formatDate(new Date(`${p.periodEnd}T12:00:00Z`), locale)}
+                  </span>
+                  {p.note && <span className="w-full text-[14px] text-muted">{p.note}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title={t("limits.title")} className="lg:col-span-4">
+          <LimitsForm
+            clinicId={clinic.id}
+            plan={clinic.plan}
+            extraPractitioners={clinic.extraPractitioners}
+            storageLimitGb={clinic.storageLimitGb}
+          />
+        </Card>
+        <Card title={t("member.title")} count={formatNumber(team.length, locale)} className="lg:col-span-8">
+          <ul>
+            {team.map((m) => (
+              <li
+                key={m.memberId}
+                className="flex flex-col gap-2 border-b border-line-soft px-5 py-3 last:border-0"
+              >
+                <div className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="font-medium">{m.name}</span>
+                  <span dir="ltr" className="text-[14px] text-muted">
+                    {m.email}
+                  </span>
+                  <span className="text-[14px] text-muted">{t(`member.roles.${m.role}`)}</span>
+                  <span className="text-[13px] text-muted">
+                    {m.twoFactorEnabled ? t("member.twoFactorOn") : t("member.twoFactorOff")}
+                  </span>
+                </div>
+                <MemberActions clinicId={clinic.id} userId={m.userId} email={m.email} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </Page>
+  );
+}

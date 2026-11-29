@@ -39,6 +39,8 @@ async function Security() {
     case "not_member":
     case "clinic_closed":
       return <AccessMessage reason={ctx.kind} />;
+    case "must_change_password":
+      return redirect({ href: "/account/password", locale });
     case "needs_two_factor":
       // Required before anything else: a focused screen with no menu.
       return (

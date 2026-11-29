@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
-import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { deletedAt, id, platformRead, tenantIsolation, timestamps } from "./_helpers";
 import { clinics, members, patients } from "./clinics";
 
 /** What actually happened at an attended appointment (or a walk-in): one per patient, practitioner and day. */
@@ -98,6 +98,8 @@ export const files = pgTable(
     index("files_clinic_patient_idx").on(t.clinicId, t.patientId),
     unique("files_storage_key_uq").on(t.storageKey),
     tenantIsolation(),
+    // Storage totals only: the platform role is granted clinic_id, size_bytes and deleted_at (grants migration).
+    platformRead("files_platform_storage"),
   ],
 );
 

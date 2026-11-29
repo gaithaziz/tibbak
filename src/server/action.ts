@@ -26,7 +26,9 @@ export async function runStaff<T>(
 ): Promise<T | ActionFailure> {
   const ctx = await getStaffContext();
   if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
-  if ((options.write ?? true) && ctx.clinic.status === "read_only") return { ok: false, error: "read_only" };
+  if ((options.write ?? true) && (ctx.clinic.status === "read_only" || ctx.support)) {
+    return { ok: false, error: "read_only" };
+  }
   const actor: StaffActor = {
     clinicId: ctx.clinic.id,
     userId: ctx.user.id,

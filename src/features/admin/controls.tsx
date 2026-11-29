@@ -1,0 +1,538 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "@/i18n/navigation";
+import {
+  createClinicAction,
+  endSupportAction,
+  oneTimePasswordAction,
+  recordPaymentAction,
+  resetTwoFactorAction,
+  setLimitsAction,
+  setStatusAction,
+  startSupportAction,
+} from "./actions";
+
+const input = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
+const primary =
+  "rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50";
+const secondary = "rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2";
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[14px] font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-[13px] text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+function Err({ message }: { message: string | null }) {
+  return message ? (
+    <p role="alert" className="text-[14px] text-red-text-2">
+      {message}
+    </p>
+  ) : null;
+}
+
+/** Runs an action, refreshes the page on success, otherwise shows its translated error. */
+function useRun() {
+  const t = useTranslations("Admin.errors");
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  function run<R extends { ok: boolean }>(
+    fn: () => Promise<R | { ok: false; error: string }>,
+    onOk?: (res: R) => void,
+  ) {
+    setError(null);
+    start(async () => {
+      const res = await fn();
+      if (res.ok) {
+        onOk?.(res as R);
+        router.refresh();
+      } else {
+        const code = "error" in res ? res.error : "unknown";
+        setError(t.has(code) ? t(code) : t("unknown"));
+      }
+    });
+  }
+  return { run, pending, error, setError };
+}
+
+/** Shown once: the one-time password can't be read again. */
+export function OneTimePassword({ email, password }: { email: string; password: string }) {
+  const t = useTranslations("Admin.otp");
+  return (
+    <div className="rounded-card border border-amber-line bg-amber-bg p-4">
+      <p className="font-medium">{t("title")}</p>
+      <p className="mt-1 text-[14px] text-muted">{t("body")}</p>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
+        <dt className="text-muted">{t("email")}</dt>
+        <dd dir="ltr" className="text-start">
+          {email}
+        </dd>
+        <dt className="text-muted">{t("password")}</dt>
+        <dd dir="ltr" className="num select-all text-start font-mono text-[17px] font-semibold">
+          {password}
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
+export function NewClinicForm() {
+  const t = useTranslations("Admin.create");
+  const { run, pending, error } = useRun();
+  const [done, setDone] = useState<{ clinicId: string; ownerEmail: string; password: string | null } | null>(
+    null,
+  );
+  const router = useRouter();
+  const [f, setF] = useState({
+    slug: "",
+    nameAr: "",
+    nameEn: "",
+    specialtyPack: "general",
+    plan: "basic",
+    branchName: "",
+    ownerName: "",
+    ownerEmail: "",
+    isPractitioner: true,
+  });
+  const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
+
+  if (done) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="font-medium text-good-text">{t("created")}</p>
+        {done.password ? (
+          <OneTimePassword email={done.ownerEmail} password={done.password} />
+        ) : (
+          <p className="text-muted">{t("existingOwner", { email: done.ownerEmail })}</p>
+        )}
+        <div>
+          <button type="button" className={primary} onClick={() => router.push(`/clinics/${done.clinicId}`)}>
+            {t("open")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(
+          () =>
+            createClinicAction({
+              slug: f.slug,
+              nameAr: f.nameAr,
+              nameEn: f.nameEn || null,
+              specialtyPack: f.specialtyPack,
+              plan: f.plan,
+              branchName: f.branchName || f.nameAr,
+              owner: { name: f.ownerName, email: f.ownerEmail, isPractitioner: f.isPractitioner },
+            }),
+          (res) => {
+            if ("clinicId" in res)
+              setDone({
+                clinicId: res.clinicId as string,
+                ownerEmail: res.ownerEmail as string,
+                password: res.oneTimePassword as string | null,
+              });
+          },
+        );
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t("nameAr")}>
+          <input
+            required
+            value={f.nameAr}
+            onChange={(e) => set("nameAr", e.target.value)}
+            className={input}
+          />
+        </Field>
+        <Field label={t("nameEn")}>
+          <input
+            dir="ltr"
+            value={f.nameEn}
+            onChange={(e) => set("nameEn", e.target.value)}
+            className={input}
+          />
+        </Field>
+        <Field label={t("slug")} hint={t("slugHint")}>
+          <input
+            required
+            dir="ltr"
+            value={f.slug}
+            onChange={(e) => set("slug", e.target.value.toLowerCase())}
+            className={input}
+          />
+        </Field>
+        <Field label={t("branch")} hint={t("branchHint")}>
+          <input value={f.branchName} onChange={(e) => set("branchName", e.target.value)} className={input} />
+        </Field>
+        <Field label={t("pack")}>
+          <select
+            value={f.specialtyPack}
+            onChange={(e) => set("specialtyPack", e.target.value)}
+            className={input}
+          >
+            {["general", "dental", "physio"].map((p) => (
+              <option key={p} value={p}>
+                {t(`packs.${p}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("plan")}>
+          <select value={f.plan} onChange={(e) => set("plan", e.target.value)} className={input}>
+            {["basic", "pro", "custom"].map((p) => (
+              <option key={p} value={p}>
+                {t(`plans.${p}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <fieldset className="grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2">
+        <legend className="mb-2 text-[15px] font-semibold">{t("owner")}</legend>
+        <Field label={t("ownerName")}>
+          <input
+            required
+            value={f.ownerName}
+            onChange={(e) => set("ownerName", e.target.value)}
+            className={input}
+          />
+        </Field>
+        <Field label={t("ownerEmail")}>
+          <input
+            required
+            type="email"
+            dir="ltr"
+            value={f.ownerEmail}
+            onChange={(e) => set("ownerEmail", e.target.value)}
+            className={input}
+          />
+        </Field>
+        <label className="flex items-center gap-2 sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={f.isPractitioner}
+            onChange={(e) => set("isPractitioner", e.target.checked)}
+          />
+          <span>{t("ownerPractitioner")}</span>
+        </label>
+      </fieldset>
+      <Err message={error} />
+      <div>
+        <button type="submit" disabled={pending} className={primary}>
+          {t("submit")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function LimitsForm({
+  clinicId,
+  plan,
+  extraPractitioners,
+  storageLimitGb,
+}: {
+  clinicId: string;
+  plan: string;
+  extraPractitioners: number;
+  storageLimitGb: number | null;
+}) {
+  const t = useTranslations("Admin.limits");
+  const tc = useTranslations("Admin.create");
+  const { run, pending, error } = useRun();
+  const [p, setP] = useState(plan);
+  const [extra, setExtra] = useState(String(extraPractitioners));
+  const [gb, setGb] = useState(storageLimitGb ? String(storageLimitGb) : "");
+  return (
+    <form
+      className="flex flex-col gap-3 p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() =>
+          setLimitsAction({
+            clinicId,
+            plan: p,
+            extraPractitioners: Number(extra || 0),
+            storageLimitGb: gb.trim() ? Number(gb) : null,
+          }),
+        );
+      }}
+    >
+      <Field label={tc("plan")}>
+        <select value={p} onChange={(e) => setP(e.target.value)} className={input}>
+          {["basic", "pro", "custom"].map((x) => (
+            <option key={x} value={x}>
+              {tc(`plans.${x}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={t("extra")}>
+        <input
+          type="number"
+          min={0}
+          value={extra}
+          onChange={(e) => setExtra(e.target.value)}
+          className={input}
+        />
+      </Field>
+      <Field label={t("storage")} hint={t("storageHint")}>
+        <input type="number" min={1} value={gb} onChange={(e) => setGb(e.target.value)} className={input} />
+      </Field>
+      <Err message={error} />
+      <div>
+        <button type="submit" disabled={pending} className={secondary}>
+          {t("save")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function PaymentForm({
+  clinicId,
+  suggestions,
+}: {
+  clinicId: string;
+  suggestions: Record<number, string>;
+}) {
+  const t = useTranslations("Admin.payment");
+  const { run, pending, error } = useRun();
+  const [months, setMonths] = useState(1);
+  const [amount, setAmount] = useState(suggestions[1] ?? "");
+  const [method, setMethod] = useState("cliq");
+  const [note, setNote] = useState("");
+  return (
+    <form
+      className="flex flex-col gap-3 p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(
+          () => recordPaymentAction({ clinicId, amount, method, months, note: note || null }),
+          () => setNote(""),
+        );
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t("months")}>
+          <select
+            value={months}
+            onChange={(e) => {
+              const m = Number(e.target.value);
+              setMonths(m);
+              if (suggestions[m]) setAmount(suggestions[m]);
+            }}
+            className={input}
+          >
+            {[1, 3, 6, 12].map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("amount")}>
+          <input
+            required
+            inputMode="decimal"
+            dir="ltr"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={input}
+          />
+        </Field>
+      </div>
+      <Field label={t("method")}>
+        <select value={method} onChange={(e) => setMethod(e.target.value)} className={input}>
+          {["cliq", "bank", "cash"].map((m) => (
+            <option key={m} value={m}>
+              {t(`methods.${m}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={t("note")}>
+        <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className={input} />
+      </Field>
+      <Err message={error} />
+      <div>
+        <button type="submit" disabled={pending} className={primary}>
+          {t("submit")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** A reason-required action: opens a small form, runs, refreshes. Used for status, support and 2FA reset. */
+function ReasonForm({
+  trigger,
+  title,
+  confirm,
+  extra,
+  onSubmit,
+  danger,
+}: {
+  trigger: string;
+  title: string;
+  confirm: string;
+  extra?: ReactNode;
+  onSubmit: (reason: string) => Promise<{ ok: boolean; error?: string }>;
+  danger?: boolean;
+}) {
+  const t = useTranslations("Admin");
+  const { run, pending, error } = useRun();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`text-[14px] hover:underline ${danger ? "text-red-text-2" : "text-brand"}`}
+      >
+        {trigger}
+      </button>
+    );
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-card border border-line p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(
+          () => onSubmit(reason),
+          () => setOpen(false),
+        );
+      }}
+    >
+      <p className="text-[14px] font-medium">{title}</p>
+      {extra}
+      <input
+        required
+        value={reason}
+        maxLength={300}
+        onChange={(e) => setReason(e.target.value)}
+        aria-label={t("reason")}
+        placeholder={t("reason")}
+        className={input}
+      />
+      <Err message={error} />
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pending || !reason.trim()}
+          className={
+            danger
+              ? "rounded-button bg-red-fill px-3 py-2 text-[14px] font-medium text-white disabled:opacity-50"
+              : primary
+          }
+        >
+          {confirm}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className={secondary}>
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function StatusForm({ clinicId, status }: { clinicId: string; status: string }) {
+  const t = useTranslations("Admin");
+  const [next, setNext] = useState(status);
+  return (
+    <ReasonForm
+      trigger={t("status.change")}
+      title={t("status.change")}
+      confirm={t("status.confirm")}
+      extra={
+        <select value={next} onChange={(e) => setNext(e.target.value)} className={input}>
+          {["trial", "active", "past_due", "read_only", "suspended", "archived"].map((s) => (
+            <option key={s} value={s}>
+              {t(`status.${s}`)}
+            </option>
+          ))}
+        </select>
+      }
+      onSubmit={(reason) => setStatusAction({ clinicId, status: next, reason })}
+    />
+  );
+}
+
+export function SupportControls({ clinicId, active }: { clinicId: string; active: boolean }) {
+  const t = useTranslations("Admin.support");
+  const { run, pending } = useRun();
+  if (active)
+    return (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => run(() => endSupportAction(clinicId))}
+        className={secondary}
+      >
+        {t("end")}
+      </button>
+    );
+  return (
+    <ReasonForm
+      trigger={t("start")}
+      title={t("startTitle")}
+      confirm={t("startConfirm")}
+      onSubmit={(reason) => startSupportAction({ clinicId, reason })}
+    />
+  );
+}
+
+export function MemberActions({
+  clinicId,
+  userId,
+  email,
+}: {
+  clinicId: string;
+  userId: string;
+  email: string;
+}) {
+  const t = useTranslations("Admin.member");
+  const { run, pending, error } = useRun();
+  const [password, setPassword] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <ReasonForm
+          trigger={t("resetTwoFactor")}
+          title={t("resetTwoFactorTitle")}
+          confirm={t("resetTwoFactorConfirm")}
+          danger
+          onSubmit={(reason) => resetTwoFactorAction({ clinicId, userId, reason })}
+        />
+        <button
+          type="button"
+          disabled={pending}
+          className="text-[14px] text-brand hover:underline"
+          onClick={() =>
+            run(
+              () => oneTimePasswordAction({ clinicId, userId }),
+              (res) => setPassword((res as unknown as { password: string }).password),
+            )
+          }
+        >
+          {t("newPassword")}
+        </button>
+      </div>
+      <Err message={error} />
+      {password && <OneTimePassword email={email} password={password} />}
+    </div>
+  );
+}

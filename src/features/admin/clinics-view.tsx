@@ -1,0 +1,120 @@
+import { getTranslations } from "next-intl/server";
+import { Card } from "@/components/ui/card";
+import { Page, PageHeader } from "@/components/ui/page";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatNumber } from "@/lib/format";
+import type { ClinicStatus } from "@/server/db/schema";
+import { coverageEnd } from "./rules";
+import type { ClinicRow } from "./service";
+
+const TONE: Record<ClinicStatus, string> = {
+  trial: "bg-surface-2 text-muted",
+  active: "bg-surface-2 text-good-text",
+  past_due: "bg-amber-bg text-amber-text",
+  read_only: "bg-amber-bg text-amber-text",
+  suspended: "bg-red-bg text-red-text",
+  archived: "bg-surface-2 text-faint",
+};
+
+export async function StatusBadge({ status }: { status: ClinicStatus }) {
+  const t = await getTranslations("Admin.status");
+  return (
+    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-medium ${TONE[status]}`}>
+      {t(status)}
+    </span>
+  );
+}
+
+const GB = 1024 ** 3;
+
+export async function ClinicsView({ rows, locale }: { rows: ClinicRow[]; locale: Locale }) {
+  const t = await getTranslations("Admin");
+  const count = (s: ClinicStatus[]) => rows.filter((r) => s.includes(r.status)).length;
+  const tiles = [
+    { label: t("tiles.active"), value: count(["active"]) },
+    { label: t("tiles.trial"), value: count(["trial"]) },
+    { label: t("tiles.overdue"), value: count(["past_due", "read_only"]), warn: true },
+    { label: t("tiles.suspended"), value: count(["suspended"]), warn: true },
+  ];
+  return (
+    <Page>
+      <PageHeader
+        title={t("clinics")}
+        meta={formatNumber(rows.length, locale)}
+        actions={
+          <Link
+            href="/clinics/new"
+            className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover"
+          >
+            {t("create.title")}
+          </Link>
+        }
+      />
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {tiles.map((x) => (
+          <div key={x.label} className="rounded-card border border-line bg-surface px-5 py-4">
+            <p className="text-[14px] text-muted">{x.label}</p>
+            <p className={`mt-1 text-[28px] font-semibold ${x.warn && x.value > 0 ? "text-amber-text" : ""}`}>
+              <span className="num">{formatNumber(x.value, locale)}</span>
+            </p>
+          </div>
+        ))}
+      </div>
+      <Card>
+        {rows.length === 0 ? (
+          <p className="px-6 py-10 text-center text-muted">{t("empty")}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-[15px]">
+              <thead>
+                <tr className="border-b border-line-soft text-start text-[13px] text-muted">
+                  {["clinic", "plan", "status", "seats", "storage", "activity", "renewal"].map((k) => (
+                    <th key={k} className="px-4 py-3 text-start font-medium">
+                      {t(`cols.${k}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const end = coverageEnd(r);
+                  return (
+                    <tr key={r.id} className="border-b border-line-soft last:border-0 hover:bg-surface-2">
+                      <td className="px-4 py-3">
+                        <Link href={`/clinics/${r.id}`} className="font-medium hover:underline">
+                          {r.nameAr}
+                        </Link>
+                        <p dir="ltr" className="text-start text-[13px] text-muted">
+                          {r.slug}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">{t(`create.plans.${r.plan}`)}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={r.status} />
+                      </td>
+                      <td className="num px-4 py-3">
+                        {formatNumber(r.practitioners, locale)}
+                        {r.practitionerLimit !== null && ` / ${formatNumber(r.practitionerLimit, locale)}`}
+                      </td>
+                      <td className="num px-4 py-3">
+                        {formatNumber(Math.round((r.storageBytes / GB) * 10) / 10, locale)}
+                        {r.storageLimit !== null &&
+                          ` / ${formatNumber(Math.round(r.storageLimit / GB), locale)}`}{" "}
+                        {t("gb")}
+                      </td>
+                      <td className="num px-4 py-3 text-muted">
+                        {r.lastActivity ? formatDate(r.lastActivity, locale) : "—"}
+                      </td>
+                      <td className="num px-4 py-3 text-muted">{end ? formatDate(end, locale) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </Page>
+  );
+}

@@ -34,6 +34,8 @@ export async function StaffGate({
       notFound();
     case "signed_out":
       return redirect({ href: "/login", locale });
+    case "must_change_password":
+      return redirect({ href: "/account/password", locale });
     case "needs_two_factor":
       return redirect({ href: "/account/security", locale });
     case "not_member":
