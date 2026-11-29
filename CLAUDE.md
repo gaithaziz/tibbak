@@ -2,7 +2,7 @@
 
 Tebbak is a multi-tenant web app for outpatient clinics in Jordan (dental, physio, dermatology, GP and most other specialties except psychiatry). Each clinic gets a branded workspace for patients, appointments, finance, online booking and WhatsApp reminders. A platform super-admin (the owner of Tebbak) manages clinics and subscriptions. Basic plan: 20 JD/month including tax, so cost per clinic must stay near zero.
 
-**Status (2026-11-29):** scaffold, staff login (two-step for owners) and the first feature set from `docs/BUILD-QUEUE.md`: patients, services and hours, appointments + calendar (overlap-safe), Today screen, billing and cash box, clinical notes / tests / files (signed URLs), manual WhatsApp reminders with pg-boss. Not built yet: invites/password reset, super-admin, online booking, WhatsApp Cloud API, dental chart and treatment plan, physio pack, finance month, setup wizard and theming, deployment (see the queue's "Later" list and ARCHITECTURE › Auth for the auth gaps). The queue's work lives on branches `feat/t1-patients` … `feat/t7-reminders`, then `fix/review-pass`.
+**Status (2026-11-29):** scaffold, staff login (two-step for owners) and the first feature set from `docs/BUILD-QUEUE.md`: patients, services and hours, appointments + calendar (overlap-safe), Today screen, billing and cash box, clinical notes / tests / files (signed URLs), manual WhatsApp reminders with pg-boss. Not built yet: invites/password reset, super-admin, online booking, WhatsApp Cloud API, dental chart and treatment plan, physio pack, finance month, setup wizard and theming, deployment (planned in `docs/MVP-COMPLETION-PLAN.md`; automated WhatsApp is Phase 2). The queue's work lives on branches `feat/t1-patients` … `feat/t7-reminders`, then `fix/review-pass`.
 
 Demo logins for local development are in `scripts/seed.ts` (fake accounts; never reuse elsewhere).
 
@@ -15,6 +15,7 @@ Next.js 16 differs from older versions (`proxy.ts` instead of `middleware.ts`, C
 | `docs/DOMAIN.md` | Entities, state machines, roles and permissions, plans and limits, money and time rules | Before touching data, business logic or permissions |
 | `docs/ARCHITECTURE.md` | Stack, repo layout, multi-tenancy and RLS, auth, files, jobs, WhatsApp, security, deploy | Before adding a module, dependency, table, job or env var |
 | `docs/DESIGN.md` | Design rules, tokens, formatting, components, screen index (with links to the design canvas) | Before building or changing any UI |
+| `docs/MVP-COMPLETION-PLAN.md` | The six milestones left before an MVP a real clinic can use: tasks, acceptance, defaults, owner inputs | Before picking the next piece of work |
 | `PLAN.md` | Product plan, the *why* behind every decision, open questions, decisions log | When a rule seems odd, or when scope or a decision changes |
 
 The `docs/` files say **what to do**. `PLAN.md` records **why**. If they disagree, ask, then fix whichever is wrong.

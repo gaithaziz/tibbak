@@ -108,7 +108,9 @@ Environment check before starting: `docker ps` shows Postgres (else `colima star
 
 ## Later (do not start unattended)
 
-Dental tooth chart and treatment plan, physio pack, finance month, setup wizard and theming, invites/password reset (needs Resend), online booking, super-admin, deployment. These need owner decisions or external accounts.
+Dental tooth chart and treatment plan, physio pack, finance month, setup wizard and theming, invites/password reset (needs Resend), online booking, super-admin, deployment. These need owner decisions or external accounts. **They are now planned in `docs/MVP-COMPLETION-PLAN.md`.**
+
+Not MVP at all: **automated WhatsApp** (Embedded Signup, coexistence, webhooks), moved to Phase 2 on 2026-11-29; manual reminders stay.
 
 **Remembered for the physio pack (requested 2026-11-29, not started):** a **home exercise programme per patient**. Sketch so it isn't re-derived later: a per-clinic exercise library (name AR/EN, how-to steps, body region, default sets/reps/hold), seeded with common physio exercises; a patient's programme copies name and instructions at assignment (so library edits never rewrite what a patient was given) with sets, reps, hold, times per day, days per week and a note; exercises are stopped, never deleted; permission `chart.view_edit` (doctor and owner write, assistant read); a printable Arabic sheet and a WhatsApp send link (manual mode), audited; a tab on the patient record shown for physio clinics. Already named in PLAN.md §5.2 ("home exercise sheets sent by print/WhatsApp").
 

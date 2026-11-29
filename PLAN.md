@@ -75,6 +75,8 @@ These are the parts of the brief I'd push back on or tighten:
 
 ### 4.4 WhatsApp reminders
 
+> **MVP = manual mode only** (decided 2026-11-29). The automated flow below is Phase 2; the plan for finishing the MVP is `docs/MVP-COMPLETION-PLAN.md`.
+
 **✅ Sender: the clinic's own WhatsApp number, no shared platform number.**
 
 How it works:
@@ -168,7 +170,7 @@ Target: **a working clinic in under 10 minutes**, every step skippable.
 4. **Services & prices**: pre-filled from the pack; edit inline.
 5. **Team**: invite staff by phone/email and assign a default role.
 6. **Online booking**: on/off + basic rules.
-7. **Reminders**: pick template + timing, with a preview of the message as it'll look in WhatsApp. Then **"Connect WhatsApp"** (Embedded Signup) for automated reminders, or skip to stay in manual mode.
+7. **Reminders**: pick template + timing, with a preview of the message as it'll look in WhatsApp. Manual mode in the MVP; **"Connect WhatsApp"** (Embedded Signup) arrives with automated reminders in Phase 2.
 8. Done → checklist on the dashboard for anything skipped.
 
 ---
@@ -443,12 +445,13 @@ Your pick. Checked 2026-11-28:
 - Generic widgets (§5.1), Dental + Physio deep packs, Tier 2 packs as seed config
 - Appointments + calendar
 - Finance: invoices, payments, packages, expenses, basic reports
-- WhatsApp reminders: **manual mode first** (works without Meta approval), then automated mode via Embedded Signup + coexistence with confirm/cancel buttons once we're an approved Tech Provider
+- WhatsApp reminders: **manual mode only** (`wa.me` links, works without Meta approval). Automated mode moved to Phase 2 (decided 2026-11-29)
 - Online booking page
 - Super-admin: clinics, lifecycle states, manual payments, limits
 - AR/EN + RTL
 
 **Phase 2**
+- **Automated WhatsApp reminders**: Embedded Signup + coexistence, confirm/cancel buttons by webhook, delivery log, our template library in the clinic's Meta account (needs the registered company and Tech Provider approval)
 - Doctor commissions, insurance claims, JoFotara (if required)
 - Promote Tier 2 packs to Tier 1 based on demand
 - Multi-branch (Pro), custom roles
@@ -498,3 +501,4 @@ Your pick. Checked 2026-11-28:
 | 2026-11-28 | Dates always numeric (٢٨/١١/٢٠٢٦); dashboard tops are visuals (segmented bars, stat tiles with sparklines, meters) instead of summary sentences; receptionist role shown explicitly (own menu, restricted record, roles matrix) | Your feedback on the screens |
 | 2026-11-28 | Core screens designed on the design canvas: calendar, new appointment, collect payment, finance, full patient record, setup wizard, public booking, super-admin (§7) | You asked me to design the rest in the approved direction; one canvas is the visual source of truth for building |
 | 2026-11-29 | Local file storage is S3Mock instead of MinIO (images no longer pullable); pg-boss pinned to v10 with its schema created by a migration and queue creation run as the owner (`SECURITY DEFINER`); read-only clinics refuse every write in one shared server-action wrapper; security headers added; receptionist uploads test results from the patient panel's "awaiting a result" list (names only, never results); owner menu now includes the cash box | Found while building and reviewing the first feature set (`docs/BUILD-QUEUE.md` log); keeps ops-free hosting, least-privilege DB roles and the DOMAIN rules (read-only, upload-only) true in code |
+| 2026-11-29 | **Automated WhatsApp moved out of the MVP** to Phase 2; manual `wa.me` reminders stay in the MVP. MVP completion plan written (`docs/MVP-COMPLETION-PLAN.md`): six milestones (onboarding, specialty packs incl. the physio home-exercise programme, finance basics, online booking, calendar gaps, launch readiness) with defaults and owner inputs | Automation depends on company registration, Meta verification and Tech Provider approval, which code can't speed up; manual mode is enough for pilots. A written plan keeps unattended sessions on the same path |

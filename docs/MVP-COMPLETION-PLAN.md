@@ -1,0 +1,247 @@
+# MVP completion plan
+
+What is left between today's build and an MVP a real clinic can use, broken into six milestones a coding session can pick up one task at a time. Written 2026-11-29.
+
+The rules from `docs/BUILD-QUEUE.md` still apply to every task: one branch per task, never `main`, never push; done means lint, typecheck, tests and build pass, an RLS case for every new tenant table, a check in the browser in Arabic (and once in English), and a log entry. `CLAUDE.md`, `docs/DOMAIN.md`, `docs/ARCHITECTURE.md` and `docs/DESIGN.md` override anything vague here. Why each product decision was made lives in `PLAN.md`.
+
+**Size key:** S = up to a day of focused work · M = a few days · L = a week or more. Sizes are for ordering, not promises.
+
+---
+
+## Where we are
+
+Built and verified (branches `feat/t1-patients` … `feat/hover-cards`, nothing merged or pushed):
+
+- Staff login with two-step login for owners, roles and permissions, audit log, read-only clinics enforced on every write.
+- Patients (list, search, panel, full record), clinical notes (sign, lock, amend), tests with result upload, files through signed URLs with plan storage limits.
+- Services and branch hours; appointments with an overlap-safe database constraint, free-slot finder, calendar (day, week, month), hover cards, booking dialog, quick search.
+- Today dashboard (schedule, queue, coming list), manual confirm, the visit flow.
+- Billing: invoices, partial payments, discounts within limits, receipts (print and WhatsApp link), void, daily cash box.
+- Manual WhatsApp reminders built by a pg-boss job.
+- Arabic RTL and English, sidebar shell, phone layouts.
+
+## What changed in scope
+
+- **Automated WhatsApp moves to Later.** Meta Embedded Signup, coexistence, webhooks with confirm/cancel buttons and the delivery log are no longer MVP. Manual mode (`wa.me` links) stays in the MVP and is enough for pilots. Reason: it depends on a registered company, Meta business verification and Tech Provider approval, none of which the code can speed up. Recorded in `PLAN.md` §12 and §14.
+
+## Order and critical path
+
+```
+M1 Onboarding ──► M2 Packs (widgets ► dental ► physio ► tier 2) ──► M3 Finance ──► M5 Calendar ──► M4 Online booking
+      │                                                                                              │
+      └──────────── M6 Launch readiness: accounts and staging start now, the rest runs alongside ────┴──► first pilot
+```
+
+- **M1 first.** Nothing can reach a real clinic until a clinic can be created, staffed and set up without the seed script.
+- **M2 before M3.** Session packages are shared by the physio pack and finance; building them once in M2 avoids rework.
+- **M5 before M4.** The public booking page reuses the slot finder, which must know about blocked times and holidays first.
+- **M6 in parallel.** Accounts, staging and the legal questions have outside lead times; the code tasks of M6 come last.
+
+---
+
+## M1 · Starting a real clinic
+
+Goal: the platform owner creates a clinic, the clinic owner finishes setup in under 10 minutes and adds staff, all without touching the database.
+
+### M1.1 Super-admin sign-in · M
+- Table `platform_admins` (user id, created at) at platform level, no RLS. Super-admin lives on `admin.<APP_BASE_DOMAIN>`, which the host parser already recognises.
+- Separate DB role `platform_admin` for cross-clinic queries (ARCHITECTURE › Multi-tenancy). New env var `DATABASE_URL_PLATFORM`, used only from `src/features/admin`. Every cross-clinic query writes an audit row.
+- Two-step login is **always** required for super-admins, with no "remember this computer".
+- Seed one fake platform admin for local development.
+- **Accept when:** a clinic staff account cannot open `admin.` (tested); a super-admin without 2FA is sent to setup; admin queries never run as `app_user`.
+
+### M1.2 Super-admin console · L
+Design: canvas `#artboard-SuperAdmin`.
+- Clinics list: status segmented bar and tiles (monthly revenue after tax, overdue amount), filters by status, table with plan, status pill, practitioners used/limit, storage used/limit, WhatsApp "manual", renewal date, last activity, and the action that fits the state.
+- **Create clinic:** slug (checked against reserved words and existing slugs), names AR/EN, specialty pack, plan, the owner's name and email. The owner account gets a one-time password shown once to the super-admin (see M1.3 for why), and two-step setup is forced at first login.
+- **Lifecycle:** tables `subscriptions` and `subscription_payments`; record a manual payment (CliQ or bank transfer), which extends `paid_until`; a daily pg-boss job `clinic.lifecycle` (03:00 Amman) moves clinics between trial, active, past_due (7-day grace, banner), read_only and suspended. Every transition is audited.
+- **Limits:** practitioner seats and storage per plan (DOMAIN › Plans), with per-clinic overrides.
+- **Support access:** a required reason, 30 minutes, an audit row, and a banner inside the clinic while it lasts.
+- Reset a staff member's two-step login after an identity check (ARCHITECTURE › Auth gaps), audited.
+- **Accept when:** a full lifecycle can be walked in the browser (create → trial → payment → active → past_due → read_only); the clinic sees the right banner at each step; RLS and role tests for the new tables.
+
+### M1.3 Team management · M
+- `/settings/team` (owner): members with role, practitioner seat ("seat 2 of 3"), status; add, change role, disable, re-enable; all audited.
+- **Adding staff before email exists:** the owner sets a one-time password that is shown once and must be changed at first sign-in. Swapped for email invites in M1.4 without changing the screen.
+- Practitioner seats enforced on add and on turning someone into a practitioner; the refusal shows the upgrade path and never removes anyone.
+- The owner can force a password reset for a staff member (next sign-in must set a new one).
+- **Accept when:** seat limit refused server-side (test); a disabled member can't sign in (test); the role matrix from DOMAIN is unchanged.
+
+### M1.4 Email: invites and password reset · M
+- `sendEmail` behind a small interface (ARCHITECTURE), Resend in production, a log-only sender locally.
+- Staff invite by email link (expires in 72 hours), self-service password reset, both AR and EN, with no patient data in any email.
+- **Needs from the owner:** a Resend account and DNS for the sending domain (SPF, DKIM, DMARC; PLAN §11b warns about `.online` deliverability).
+- **Accept when:** invite and reset work end to end against the local sender; links are single-use and expire (tests).
+
+### M1.5 Setup wizard and theming · L
+Design: canvas `#artboard-Wizard`; steps from PLAN §6.
+1. Clinic type → specialty pack (seeds services, templates and widgets from M2's pack config; until M2 lands, dental and general).
+2. Identity: names, logo upload (storage, image only, compressed), brand colour from the logo plus a picker, live preview of the staff app and the booking page.
+3. Branch: address, map link, phone, working hours (reuses the hours editor).
+4. Services and prices, pre-filled from the pack, edited inline.
+5. Team: the M1.3 form.
+6. Online booking: on/off and basic rules (stored now, used by M4).
+7. Reminders: template text preview and timing for **manual** reminders. No "Connect WhatsApp" (Later).
+8. Done: a checklist on Today for every skipped step.
+- **Theming:** derive `--brand`, `--brand-hover` and `--brand-tint` from the chosen colour in OKLCH, check that white text reaches 4.5:1 and darken until it does, fall back to ink (DESIGN › Brand colour). The logo replaces the letter mark in the sidebar and on receipts.
+- A `/settings/clinic` page edits the same identity fields later.
+- **Accept when:** a new clinic goes from first login to a booked appointment in under 10 minutes with every step skippable; a deliberately light brand colour is darkened to pass contrast (unit test).
+
+---
+
+## M2 · Specialty packs
+
+Goal: dentists and physiotherapists get their native tools; the other specialties work from configuration. PLAN §5 build order: generic widgets first, then Tier 1, then Tier 2.
+
+### M2.1 Pack framework · M
+- One config module per pack (`src/features/packs/<pack>/`): services seed, note and assessment templates, tracked measurements, enabled widgets, wording.
+- Changing a clinic's pack later adds what is missing and never deletes data.
+- The patient side panel's specialty summary block (PLAN §7 › Patient side panel, item 5) reads from the pack.
+
+### M2.2 Generic widgets · L
+- **Form engine:** templates as JSON schema (fields, units, validation, sections), rendered as a form and as a read view, stored in `visits.form_responses` and linked to notes by `template_key`. Signing locks a form like a note.
+- **Tracked measurements:** table `tracked_measurements` (DOMAIN), entered from forms or by hand, charted over time.
+- **Session packages:** table `packages`; selling one creates an invoice (M3.2); completing a visit for that service uses a session; remaining count and expiry shown in the panel.
+- **Body / region chart:** front and back outline with clickable regions; findings attach to a region.
+- **Photo series:** photos grouped by region and date with a before/after comparison (uses existing files, each view audited).
+- **Vitals, diagnoses, prescriptions:** template-based; a printable prescription (DESIGN › still to design: printables).
+- **Treatment plan:** phases → items with price, status (planned, booked, done, cancelled), a link to the appointment, totals with paid and remaining; printable and sendable by WhatsApp link.
+- **Accept when:** each widget has an RLS case and a permission test (`clinical.view_edit` / `chart.view_edit` per DOMAIN); every view and change is audited.
+
+### M2.3 Dental pack · L
+Design: canvas `#artboard-PatientRecord`.
+- **Tooth chart (FDI):** permanent 11–48 and primary 51–85, patient's right on the viewer's left; conditions per tooth and surface (healthy, decay, filling, crown, root canal, missing, implant) with existing / planned / done; click a tooth for a side card with its history and "+ add procedure". Table `dental_chart_entries` (DOMAIN).
+- Treatment plan per tooth (from M2.2), X-rays per tooth (`files.tooth`), dental lab work tracked as orders of type "lab" with sent and received dates.
+- The panel's mini tooth chart and next planned treatment.
+- **Accept when:** a full dental visit works in the browser in Arabic (chart → plan → book → complete → invoice); the receptionist sees none of the chart (test).
+
+### M2.4 Physio pack · M
+- Session packages (from M2.2) on the patient and in the booking dialog ("session 3 of 8").
+- Assessment templates (initial assessment, follow-up) with pain score and range of motion feeding tracked measurements; progress charts on the record and the panel.
+- **Home exercise programme per patient** (the sketch in `docs/BUILD-QUEUE.md`, remembered 2026-11-29): a per-clinic exercise library seeded with common exercises; assigning copies name and instructions with sets, reps, hold, times per day, days per week and a note; stopped, never deleted; `chart.view_edit`; a printable Arabic sheet and a WhatsApp send link, audited; a tab on the record for physio clinics.
+- Recurring booking for a course of sessions (from M5.4).
+- **Accept when:** a physio course works end to end (sell package → book series → assess → assign exercises → print sheet → sessions count down).
+
+### M2.5 Tier 2 packs as configuration · M
+- Fourteen packs from PLAN §5.3 as config only: services with durations and prices, note templates, measurements, enabled widgets. "Other" is the General pack.
+- **Needs from the owner:** a clinician to review the templates and default services before a clinic of that type uses them. Drafts are written by us and marked "draft" until reviewed.
+- Psychology and counselling stay excluded (PLAN §13 assumption).
+
+---
+
+## M3 · Finance basics
+
+Goal: the owner sees the month, the accountant closes days and records expenses, every doctor sees only their own income.
+
+### M3.1 Expenses · S
+- Table `expenses` (DOMAIN: category, amount in fils, date, note, receipt file); owner and accountant (`finance.view` full); never hard-deleted.
+### M3.2 Packages in billing · S
+- Selling a package invoices its price once; sessions used by completed visits don't invoice again; voiding a package invoice is owner-only like any invoice.
+### M3.3 Finance month screen · L
+Design: canvas `#artboard-Finance`.
+- Tiles: income, expenses, net (12-month sparkline, change vs last month) and patient debts (amber, split under/over 30 days); weekly income vs expenses bars; income by doctor; today's cash box with close; debts list (oldest in amber); recent expenses.
+- **Export:** CSV in UTF-8 with a BOM so Arabic opens correctly in Excel. No spreadsheet library.
+- Turns the hidden «المالية» menu item back on.
+### M3.4 Doctor's own income · S
+- `finance.view` own: a doctor sees revenue from their own visits only (test).
+### M3.5 Reports · M
+- Daily cash close history with differences, revenue by service and by doctor, outstanding debts, no-show rate, new patients (the owner KPIs in PLAN §4.6).
+- **Needs from the owner:** the accountant's answer on how tax shows on invoices (`TODO(legal)` in DOMAIN › Money). JoFotara stays Phase 2.
+
+---
+
+## M5 · Calendar gaps
+
+Goal: the calendar knows when people aren't available, takes walk-ins, and handles courses of sessions.
+
+### M5.1 Blocked times and holidays · M
+- Table `calendar_blocks`: whole clinic, branch or practitioner; one-off or weekly; reason. Holidays are clinic-wide blocks.
+- The slot finder skips blocks; the calendar draws them hatched with their reason; staff booking into a block is warned and can override; online booking can't.
+### M5.2 Practitioner hours · S
+- Optional per-practitioner working hours that narrow the branch hours (logged as a later item in T2).
+### M5.3 Walk-ins · S
+- «زائر بدون موعد» on Today: patient (or new), service, the first free practitioner; creates an appointment now with `source = walk_in` and status `arrived`.
+### M5.4 Recurring appointments · M
+- "Repeat weekly × N" in the booking dialog; each occurrence checked for overlaps and blocks; a summary of any that couldn't be placed.
+### M5.5 Rooms and moving · M
+- Rooms per branch in settings; a room on the appointment with a room-overlap warning; a room filter on the day view.
+- Drag a block to another time or practitioner (skipped in T3), keyboard alternative kept.
+
+---
+
+## M4 · Online booking
+
+Goal: a patient books from the clinic's own page in under a minute, and reception stays in control. Design: canvas `#artboard-BookingPick`, `#artboard-BookingDone`; rules in DOMAIN › Booking rules.
+
+### M4.1 Booking settings · S
+- `/settings/booking`: on/off, bookable services (`is_bookable_online`) and practitioners, minimum notice (2h), horizon (30 days), buffer, and **needs approval by default** (auto-confirm is opt-in).
+### M4.2 Public booking page · L
+- `<slug>.<domain>/book` in the clinic's brand: service → day strip → time grid (slot finder, taken slots struck through, "any doctor" by default) → name and phone → «تأكيد الحجز».
+- Public route handler (CLAUDE.md: route handlers are for the public booking API); the clinic comes from the host, queries go through `withTenant`; no staff session.
+- Phone matches an existing patient → the booking links to them; otherwise a patient with `source = online` that reception verifies.
+- Consent on the form (data processing, storage location per PLAN §11, WhatsApp opt-in).
+### M4.3 Confirmation, change and cancel · M
+- Confirmation page: summary, map link, add to calendar (`.ics`), and change or cancel through a signed link (no patient accounts, PLAN §13 Q8).
+- Pending online bookings appear on Today for approval when the clinic requires it.
+### M4.4 Anti-abuse · S
+- Cloudflare Turnstile; rate limits per phone and per IP stored in Postgres; at most 2 future online bookings per phone.
+- **Needs from the owner:** a Cloudflare Turnstile site key (`TURNSTILE_SECRET` is already in the env list).
+- **Accept when:** booking works on a phone in Arabic end to end; limits and Turnstile refusals are tested; no patient data appears in URLs.
+
+---
+
+## M6 · Launch readiness
+
+Goal: a pilot clinic can enter real patients safely. Accounts and legal start now; the code tasks finish last.
+
+### M6.1 Accounts and staging · M (start now)
+- Render (Frankfurt, one web service from the Dockerfile), Neon (main and a staging branch; roles `app_user`, migrator, `platform_admin`; autoscaling capped at 1 CU), R2 bucket in the EU jurisdiction with CORS for signed uploads, Cloudflare DNS for `tebbak.online` with the wildcard, Sentry project.
+- CI deploys only after checks pass; migrations run as the migrator in a pre-deploy step; a staging service on `*.staging.tebbak.online` with fake data only.
+- Behind Render's proxy, make Better Auth read the client IP from `X-Forwarded-For` so rate limits work (ARCHITECTURE › Auth).
+- **Needs from the owner:** creating the accounts and adding payment methods; secrets go into Render's settings, never the repo.
+### M6.2 Backups and restore · S
+- Neon point-in-time restore enabled; one rehearsed full restore into staging, written up in `docs/RUNBOOK.md`.
+### M6.3 Security · M
+- Script-src CSP with nonces; a full security review of the branch stack; dependency audit; rate limits confirmed on login, booking and any webhook.
+### M6.4 End-to-end tests · M
+- Playwright (headless) for the flows in CLAUDE.md › Testing, in Arabic and English: staff booking, public booking, check-in → call in → end session → collect, manual reminders, super-admin status changes. Runs in CI.
+### M6.5 Installable app · S
+- Manifest, icons and an install prompt; offline shows a "no connection" page only. No patient data is stored offline.
+### M6.6 Data export · M
+- Owner or super-admin requests an export; a pg-boss job builds CSVs per table plus a files ZIP and sends a short-lived signed link (by email after M1.4). Audited.
+### M6.7 Legal and content before the first real patient · owner
+- Lawyer: data residency and transfer (PLAN §11 questions 1–5), DPO, the clinic contract and DPA, medical record retention.
+- Accountant: tax on invoices, whether clinics need JoFotara.
+- Company registration (needed for contracts, and later for Meta).
+- Privacy policy, terms and DPA pages; the consent wording updated to the lawyer's answer.
+### M6.8 Pilot · owner + us
+- 2–3 pilot clinics (PLAN Phase 0); onboarding checklist; a way to reset demo data; a simple support routine.
+
+---
+
+## Needs from the owner, by when
+
+| What | Needed by | Why |
+|---|---|---|
+| Resend account and DNS for the sending domain | M1.4 | Staff invites and password reset |
+| Clinician review of templates and default services | M2.3–M2.5 | Clinical content must be right before a clinic relies on it |
+| Accountant's answer on tax and JoFotara | M3 | How tax appears on invoices |
+| Cloudflare Turnstile keys | M4.4 | Anti-spam on public booking |
+| Render, Neon, R2, Cloudflare, Sentry accounts | M6.1 (start now) | Staging and production |
+| Lawyer engagement and company registration | before the first real patient | Data residency, contracts, DPA |
+| 2–3 pilot clinics | M6.8 | Real feedback before launch |
+
+## Defaults taken (change any of them in PLAN.md's decisions log)
+
+- Staff are added with a one-time password until email exists; then email invites replace it on the same screen.
+- Online booking needs approval by default; auto-confirm is a setting.
+- No patient accounts; change and cancel use signed links.
+- Exports are CSV (UTF-8 with BOM) plus a files ZIP; no spreadsheet library.
+- Holidays are clinic-wide blocks; staff may override a block with a warning, online booking may not.
+- The installable app keeps no patient data offline.
+- Support access lasts 30 minutes per grant.
+- Psychology and counselling stay out of scope.
+
+## Later (not MVP)
+
+Automated WhatsApp (Embedded Signup, coexistence, confirm/cancel webhooks, delivery log, Meta template library), doctor commissions, insurance claims, JoFotara, multi-branch and custom roles, custom WhatsApp templates, automated subscription billing, patient portal, inventory, cross-clinic analytics. See `PLAN.md` §12.

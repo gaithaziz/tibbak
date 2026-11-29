@@ -124,6 +124,8 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 
 ## WhatsApp
 
+> **MVP: manual mode only** (built). Everything below about Meta, Embedded Signup and webhooks is Phase 2 (`PLAN.md` §12).
+
 - Tebbak is a **Meta Tech Provider**. The clinic clicks "Connect WhatsApp", Meta's Embedded Signup links the clinic's own Business account and number, and coexistence keeps their WhatsApp Business app working on the same number.
 - We store `waba_id`, `phone_number_id` and the **encrypted** access token (AES-256-GCM, key from env `WHATSAPP_TOKEN_KEY`).
 - On connect we create our template library (AR + EN, utility category, variables `{patient} {clinic} {doctor} {date} {time} {map}`) in the clinic's account and track approval.
