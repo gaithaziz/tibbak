@@ -1,6 +1,7 @@
+import { brandStyle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Suspense, type CSSProperties } from "react";
+import { Suspense } from "react";
 import { PageSkeleton } from "@/components/ui/page";
 import { ChangePasswordForm } from "@/features/auth/change-password-form";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -31,7 +32,7 @@ async function Password() {
   return (
     <main
       className="flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10"
-      style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
+      style={brandStyle(ctx.clinic.brandColor)}
     >
       <div className="w-full max-w-md rounded-dialog border border-line bg-surface p-7">
         <h1 className="text-[20px] font-semibold">{t("title")}</h1>

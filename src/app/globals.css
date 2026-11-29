@@ -29,6 +29,7 @@
   /* Per-clinic brand colour, injected on <html> for the active clinic (contrast-checked server-side). */
   --brand: #0f5e58;
   --brand-hover: #0a4540;
+  --brand-tint: #eef4f3;
 }
 
 @theme inline {
@@ -58,6 +59,7 @@
   --color-wa-line: var(--wa-line);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
+  --color-brand-tint: var(--brand-tint);
 
   --font-sans: var(--font-plex-arabic), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --font-num: var(--font-alexandria), var(--font-plex-arabic), ui-sans-serif, sans-serif;

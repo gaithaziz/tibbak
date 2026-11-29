@@ -1,3 +1,4 @@
+import { brandStyle } from "@/lib/brand";
 import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -46,7 +47,7 @@ async function Security() {
       return (
         <main
           className="flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10"
-          style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
+          style={brandStyle(ctx.clinic.brandColor)}
         >
           <div className="w-full max-w-md rounded-dialog border border-line bg-surface p-7">
             <p className="text-[13px] text-muted">{t("requiredEyebrow")}</p>

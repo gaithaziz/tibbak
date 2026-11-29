@@ -1,3 +1,4 @@
+import { brandStyle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type CSSProperties } from "react";
@@ -31,7 +32,7 @@ async function ClinicLogin() {
   return (
     <div
       className="w-full max-w-sm rounded-dialog border border-line bg-surface p-7"
-      style={{ "--brand": clinic.brandColor } as CSSProperties}
+      style={brandStyle(clinic.brandColor)}
     >
       <div className="mb-6 flex items-center gap-3">
         <span className="inline-flex size-10 items-center justify-center rounded-button bg-brand text-lg font-semibold text-white">

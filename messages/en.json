@@ -298,6 +298,53 @@
     "team": {
       "title": "Team",
       "hint": "Who works in the clinic, their roles and practitioner seats"
+    },
+    "clinic": {
+      "title": "Clinic identity",
+      "hint": "Name, colour, branch address and online booking",
+      "back": "Settings",
+      "identity": "Identity",
+      "nameAr": "Clinic name (Arabic)",
+      "nameEn": "Clinic name (English)",
+      "color": "Clinic colour",
+      "colorOk": "White text reads clearly on this colour ({ratio}:1).",
+      "colorDarkened": "We darkened the colour a little so white text stays readable ({ratio}:1).",
+      "colorFallback": "This colour is too light; a dark grey is used instead.",
+      "preview": "Book appointment",
+      "branch": "Branch",
+      "address": "Address",
+      "phone": "Clinic phone",
+      "mapUrl": "Map link",
+      "booking": "Online booking",
+      "bookingOn": "Let patients book through the clinic's link",
+      "bookingHint": "Saved now; it takes effect with the public booking page.",
+      "save": "Save",
+      "saved": "Saved",
+      "errors": {
+        "invalid": "Check the details entered.",
+        "invalid_color": "Invalid colour.",
+        "invalid_url": "The link must start with https://",
+        "invalid_phone": "Invalid phone number.",
+        "forbidden": "You can't do this.",
+        "unknown": "Something went wrong. Try again.",
+        "read_only": "The clinic is in read-only mode."
+      }
+    },
+    "setup": {
+      "title": "Finish setting up the clinic",
+      "dismiss": "Later",
+      "done": "{done} of {total}",
+      "steps": {
+        "identity": "Branch address and phone",
+        "hours": "Working hours",
+        "services": "Services and prices",
+        "team": "Clinic team",
+        "booking": "Online booking"
+      }
+    },
+    "clinicCard": {
+      "title": "Clinic identity",
+      "hint": "Name, colour, branch address and online booking"
     }
   },
   "Appointments": {

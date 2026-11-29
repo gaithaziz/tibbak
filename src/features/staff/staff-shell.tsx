@@ -1,5 +1,6 @@
+import { brandStyle } from "@/lib/brand";
 import { getTranslations } from "next-intl/server";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
 import { Icon } from "@/components/ui/icons";
 import { QuickSearch } from "@/features/patients/quick-search";
@@ -69,10 +70,7 @@ export async function StaffShell({
   );
 
   return (
-    <div
-      className="min-h-screen bg-surface-3 md:flex"
-      style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
-    >
+    <div className="min-h-screen bg-surface-3 md:flex" style={brandStyle(ctx.clinic.brandColor)}>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 print:hidden shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">

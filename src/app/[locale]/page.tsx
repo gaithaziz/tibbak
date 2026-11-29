@@ -15,6 +15,8 @@ import {
   type Actor,
 } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
+import { setupProgress } from "@/features/settings/clinic";
+import { SetupChecklist } from "@/features/settings/setup-checklist";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { TodayView } from "@/features/today/today-view";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
@@ -87,23 +89,34 @@ async function Home() {
             ownedByMember: p.memberId === ctx.member.id,
           });
         }
+        const setup = can(ctx.member, "settings.manage", { mode: "write" })
+          ? await withTenant(ctx.clinic.id, (tx) => setupProgress(tx, actor))
+          : null;
+        const showSetup = setup && !setup.dismissed && setup.steps.some((s) => !s.done);
         return (
-          <TodayView
-            dateKey={dateKey}
-            now={now}
-            appointments={data.appointments}
-            practitioners={data.options.practitioners}
-            ranges={data.hours[weekdayOf(dateKey)] ?? []}
-            firstFree={data.firstFree}
-            canFlow={canFlow}
-            reminders={
-              <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
-            }
-            unpaid={billing.unpaid}
-            collected={billing.collected}
-            canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
-            locale={locale}
-          />
+          <>
+            {showSetup && (
+              <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-8">
+                <SetupChecklist steps={setup.steps} />
+              </div>
+            )}
+            <TodayView
+              dateKey={dateKey}
+              now={now}
+              appointments={data.appointments}
+              practitioners={data.options.practitioners}
+              ranges={data.hours[weekdayOf(dateKey)] ?? []}
+              firstFree={data.firstFree}
+              canFlow={canFlow}
+              reminders={
+                <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
+              }
+              unpaid={billing.unpaid}
+              collected={billing.collected}
+              canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
+              locale={locale}
+            />
+          </>
         );
       }}
     </StaffGate>
