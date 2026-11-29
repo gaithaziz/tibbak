@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
+import { HoverCard } from "@/components/ui/hover-card";
+import { AppointmentCard } from "@/features/appointments/appointment-card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import type { AppointmentView, PractitionerOption } from "@/features/appointments/service";
@@ -422,23 +424,23 @@ async function Schedule({
                               ? "border border-red-fill bg-red-bg text-red-text"
                               : "border border-line-strong bg-surface text-ink";
                     return (
-                      <div
-                        key={a.id}
-                        title={`${formatTime(a.startsAt, locale)} ${label(a)}`}
-                        className={`absolute inset-y-1.5 overflow-hidden rounded-chip px-2 py-1 leading-tight ${style}`}
-                        style={{ insetInlineStart: px(min(a.startsAt)) + 1, width }}
-                      >
-                        {width >= 60 ? (
-                          <>
-                            <span className="block truncate text-[14px] font-medium">{label(a)}</span>
-                            <span className="num block truncate text-[12px] opacity-80">
-                              {formatTime(a.startsAt, locale)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="num block text-[12px]">{formatTime(a.startsAt, locale)}</span>
-                        )}
-                      </div>
+                      <HoverCard key={a.id} tap content={<AppointmentCard appt={a} doctorName={p.name} />}>
+                        <div
+                          className={`absolute inset-y-1.5 overflow-hidden rounded-chip px-2 py-1 leading-tight ${style}`}
+                          style={{ insetInlineStart: px(min(a.startsAt)) + 1, width }}
+                        >
+                          {width >= 60 ? (
+                            <>
+                              <span className="block truncate text-[14px] font-medium">{label(a)}</span>
+                              <span className="num block truncate text-[12px] opacity-80">
+                                {formatTime(a.startsAt, locale)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="num block text-[12px]">{formatTime(a.startsAt, locale)}</span>
+                          )}
+                        </div>
+                      </HoverCard>
                     );
                   })}
                   {nowMin >= first && nowMin <= last && (

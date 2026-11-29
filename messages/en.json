@@ -384,7 +384,15 @@
     "unconfirmed": "Unconfirmed",
     "confirm": "Confirm",
     "count": "{n} appointments",
-    "more": "+{n} more"
+    "more": "+{n} more",
+    "card": {
+      "when": "When",
+      "service": "Service",
+      "doctor": "Doctor",
+      "waiting": "waiting {n} min",
+      "noneThisDay": "No appointments this day."
+    },
+    "fileNo": "File"
   },
   "Calendar": {
     "title": "Calendar",

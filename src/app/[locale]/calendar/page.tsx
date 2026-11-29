@@ -175,6 +175,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                       ),
                     )
                   }
+                  doctors={Object.fromEntries(options.practitioners.map((p) => [p.memberId, p.name]))}
                   locale={locale}
                 />
               ) : (

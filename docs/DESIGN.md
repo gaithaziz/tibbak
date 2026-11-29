@@ -113,6 +113,7 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 | `ChipSelect`, `SlotPicker` | Services, nearest slots, booking day/time grids |
 | `PaymentDialog` | Lines → discount (permission) → total → method segmented → received/change → partial → WhatsApp receipt |
 | `ToothChart` | FDI layout (patient's right on viewer's left), legend: healthy, filling, crown, decay, missing, planned |
+| `HoverCard` (`components/ui/hover-card.tsx`) | Detail on demand: opens after 300ms of hover, on keyboard focus, or on tap where a tap does nothing else; closes on Escape, scroll or an outside tap. A portal, so nothing clips it; flips above and stays inside the screen (`place-card.ts`, tested). Used for: month day cells (every appointment of the day), Today schedule blocks and day-grid blocks (full appointment details). Information only; nothing essential lives only in the card |
 | `Tabs`, `DataTable`, `Dialog`, `Sheet`, `Toast`, `EmptyState` | shadcn based, restyled |
 
 ## Interaction

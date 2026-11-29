@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatTime } from "@/lib/format";
 import { dayBounds, minutesOfDay, parseHm } from "@/lib/tz";
+import { HoverCard } from "@/components/ui/hover-card";
+import { AppointmentCard } from "./appointment-card";
 import { AppointmentDetails } from "./appointment-dialog";
 import { OPEN_EVENT } from "./new-appointment";
 import type { AppointmentView } from "./service";
@@ -214,46 +216,52 @@ export function CalendarDay({
                       const unconfirmed = now ? isUnconfirmed(a.status, a.startsAt, now) : false;
                       const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
                       return (
-                        <button
+                        <HoverCard
                           key={a.id}
-                          data-compact
-                          type="button"
-                          onClick={() => setSelected(a)}
-                          aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
-                          className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)}`}
-                          style={{ top, height: h }}
+                          content={<AppointmentCard appt={a} doctorName={doctorName(a.practitionerId)} />}
                         >
-                          {h < 44 ? (
-                            <span className="flex items-baseline gap-1.5 truncate">
-                              <span className="num text-[12px] opacity-80">
-                                {formatTime(a.startsAt, locale)}
-                              </span>
-                              <span className="truncate font-medium">{label}</span>
-                              {a.patient.allergies.length > 0 && (
-                                <span className="text-[12px] font-medium text-red-text-2">
-                                  ● {t("allergyShort")}
+                          <button
+                            data-compact
+                            type="button"
+                            onClick={() => setSelected(a)}
+                            aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
+                            className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)}`}
+                            style={{ top, height: h }}
+                          >
+                            {h < 44 ? (
+                              <span className="flex items-baseline gap-1.5 truncate">
+                                <span className="num text-[12px] opacity-80">
+                                  {formatTime(a.startsAt, locale)}
                                 </span>
-                              )}
-                            </span>
-                          ) : (
-                            <>
-                              <span className="num block text-[12px] opacity-80">
-                                {formatTime(a.startsAt, locale)}
+                                <span className="truncate font-medium">{label}</span>
                                 {a.patient.allergies.length > 0 && (
-                                  <span className="ms-1.5 font-medium text-red-text-2">
+                                  <span className="text-[12px] font-medium text-red-text-2">
                                     ● {t("allergyShort")}
                                   </span>
                                 )}
                               </span>
-                              <span className="block truncate font-medium">{label}</span>
-                              {h > 50 && (
-                                <span className="block truncate text-[13px] opacity-80">
-                                  {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                            ) : (
+                              <>
+                                <span className="num block text-[12px] opacity-80">
+                                  {formatTime(a.startsAt, locale)}
+                                  {a.patient.allergies.length > 0 && (
+                                    <span className="ms-1.5 font-medium text-red-text-2">
+                                      ● {t("allergyShort")}
+                                    </span>
+                                  )}
                                 </span>
-                              )}
-                            </>
-                          )}
-                        </button>
+                                <span className="block truncate font-medium">{label}</span>
+                                {h > 50 && (
+                                  <span className="block truncate text-[13px] opacity-80">
+                                    {locale === "en" && a.service.nameEn
+                                      ? a.service.nameEn
+                                      : a.service.nameAr}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </button>
+                        </HoverCard>
                       );
                     })}
                 </div>

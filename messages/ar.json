@@ -384,7 +384,15 @@
     "unconfirmed": "غير مؤكد",
     "confirm": "تأكيد الموعد",
     "count": "{n} مواعيد",
-    "more": "+{n} أخرى"
+    "more": "+{n} أخرى",
+    "card": {
+      "when": "الموعد",
+      "service": "الخدمة",
+      "doctor": "الطبيب",
+      "waiting": "ينتظر {n} د",
+      "noneThisDay": "لا مواعيد في هذا اليوم."
+    },
+    "fileNo": "ملف"
   },
   "Calendar": {
     "title": "التقويم",
