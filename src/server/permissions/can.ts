@@ -54,9 +54,9 @@ export function navFor(member: MemberForPermissions): NavKey[] {
   const nav: NavKey[] = [];
   if (can(member, "appointments.view_book", { ownedByMember: true })) nav.push("today", "calendar");
   if (can(member, "patients.manage")) nav.push("patients");
-  const fullFinance = grantOf(member, "finance.view")?.level === "full";
-  if (can(member, "cashbox.manage") && !fullFinance) nav.push("cashbox");
-  if (fullFinance) nav.push("finance");
+  // Reception: ... المرضى · الصندوق. Owner and accountant add المالية (the cash box stays reachable for them too).
+  if (can(member, "cashbox.manage")) nav.push("cashbox");
+  if (grantOf(member, "finance.view")?.level === "full") nav.push("finance");
   if (can(member, "settings.manage")) nav.push("settings");
   return nav;
 }

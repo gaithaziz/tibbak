@@ -21,7 +21,8 @@
   "Shell": {
     "navLabel": "Sections",
     "signOut": "Sign out",
-    "security": "Security"
+    "security": "Security",
+    "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed."
   },
   "Login": {
     "title": "Sign in",
@@ -95,7 +96,8 @@
       "invalid_state": "The appointment changed. Refresh the page.",
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Couldn't do that.",
-      "unknown": "Couldn't do that. Try again."
+      "unknown": "Couldn't do that. Try again.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     }
   },
   "Security": {
@@ -200,7 +202,8 @@
       "forbidden": "You don't have permission for this action.",
       "signed_out": "Your session ended. Sign in again.",
       "unknown": "Couldn't save. Try again.",
-      "nationalIdInvalid": "The ID number isn't valid."
+      "nationalIdInvalid": "The ID number isn't valid.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
     "openRecord": "Open full record"
   },
@@ -240,7 +243,8 @@
         "forbidden": "You don't have permission for this action.",
         "signed_out": "Your session ended. Sign in again.",
         "not_found": "We couldn't find this service.",
-        "unknown": "Couldn't save. Try again."
+        "unknown": "Couldn't save. Try again.",
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
       }
     },
     "hours": {
@@ -274,7 +278,8 @@
         "forbidden": "You don't have permission for this action.",
         "signed_out": "Your session ended. Sign in again.",
         "not_found": "We couldn't find the branch.",
-        "unknown": "Couldn't save. Try again."
+        "unknown": "Couldn't save. Try again.",
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
       }
     }
   },
@@ -348,7 +353,8 @@
         "load": "Couldn't load the options. Try again.",
         "name": "Enter the patient's name.",
         "phone": "The phone number isn't valid.",
-        "consent": "The patient's consent is required."
+        "consent": "The patient's consent is required.",
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
       }
     },
     "errors": {
@@ -360,7 +366,8 @@
       "forbidden": "You don't have permission for this action.",
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Check the details and try again.",
-      "unknown": "Couldn't complete that. Try again."
+      "unknown": "Couldn't complete that. Try again.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     }
   },
   "Calendar": {
@@ -412,7 +419,8 @@
       "discount_over_limit": "The discount is above your limit.",
       "discount_reason_required": "Enter the reason for the discount.",
       "cash_box_closed": "Today's cash box is closed. Payments can't be taken after closing.",
-      "no_branch": "There is no branch."
+      "no_branch": "There is no branch.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     }
   },
   "Cashbox": {
@@ -434,7 +442,8 @@
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Enter a valid amount.",
       "no_branch": "There is no branch.",
-      "unknown": "Couldn't close. Try again."
+      "unknown": "Couldn't close. Try again.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     }
   },
   "Clinical": {
@@ -515,7 +524,8 @@
         "not_found": "We couldn't find that item.",
         "invalid_state": "A result was already uploaded for this test.",
         "size_mismatch": "The upload didn't complete. Try again.",
-        "unknown": "Couldn't upload. Try again."
+        "unknown": "Couldn't upload. Try again.",
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
       }
     },
     "errors": {
@@ -526,7 +536,8 @@
       "forbidden": "You don't have permission for this action.",
       "not_found": "We couldn't find that item.",
       "invalid_state": "That isn't possible in the current state.",
-      "unknown": "Couldn't save. Try again."
+      "unknown": "Couldn't save. Try again.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     }
   },
   "Reminders": {

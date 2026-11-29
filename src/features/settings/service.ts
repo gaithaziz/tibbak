@@ -10,11 +10,9 @@ import type { serviceSchema } from "./schemas";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 /** Services and hours are owner-only (`settings.manage`). Checked here so no caller can skip it. */
 function assertOwner(actor: Actor, mode: "read" | "write") {

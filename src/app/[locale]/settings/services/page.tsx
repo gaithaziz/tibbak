@@ -28,7 +28,7 @@ export default function ServicesPage() {
           };
           const rows = await withTenant(ctx.clinic.id, (tx) => listServices(tx, actor));
           return (
-            <main className="mx-auto w-full max-w-4xl px-8 py-8">
+            <main className="mx-auto w-full max-w-4xl px-4 sm:px-8 py-8">
               <Link href="/settings" className="text-[13px] text-muted hover:text-ink">
                 ‹ {t("back")}
               </Link>

@@ -53,7 +53,7 @@ export async function RecordView({
   for (const n of record.notes) byDay.set(n.visitDate, [...(byDay.get(n.visitDate) ?? []), n]);
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-8 py-6">
+    <main className="mx-auto w-full max-w-4xl px-4 sm:px-8 py-6">
       <Link href="/patients" className="text-[13px] text-muted hover:text-ink">
         ‹ {tp("title")}
       </Link>

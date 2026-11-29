@@ -22,11 +22,9 @@ import { maxBytesFor } from "./rules";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
 const base = (a: Actor) => ({ clinicId: a.clinicId, actorUserId: a.userId, actorRole: a.role });

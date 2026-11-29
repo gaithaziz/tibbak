@@ -230,7 +230,7 @@ export function NewAppointment({ className }: { className: string }) {
       <dialog
         ref={dialog}
         aria-labelledby="new-appt-title"
-        className="m-auto w-full max-w-xl rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
+        className="m-auto w-full max-w-xl max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
       >
         <form
           onSubmit={(e) => {

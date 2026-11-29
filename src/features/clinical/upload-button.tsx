@@ -87,11 +87,7 @@ export function UploadButton({
         ref={input}
         type="file"
         hidden
-        accept={
-          orderId || kind === "pdf"
-            ? "image/jpeg,image/png,image/webp,application/pdf"
-            : "image/jpeg,image/png,image/webp,application/pdf"
-        }
+        accept="image/jpeg,image/png,image/webp,application/pdf"
         onChange={(e) => onPick(e.target.files?.[0])}
       />
       {error && (

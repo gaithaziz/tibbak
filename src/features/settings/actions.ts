@@ -2,21 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenant } from "@/server/db";
-import { getStaffContext } from "@/server/session";
+import { runStaff, type StaffActor } from "@/server/action";
 import { workingHoursSchema, type WorkingHours } from "./hours";
 import { serviceSchema, setActiveSchema, updateServiceSchema } from "./schemas";
-import {
-  createService,
-  ForbiddenError,
-  saveBranchHours,
-  setServiceActive,
-  updateService,
-  type Actor,
-} from "./service";
+import { createService, saveBranchHours, setServiceActive, updateService } from "./service";
 
 export type SettingsResult =
   | { ok: true }
-  | { ok: false; error: "forbidden" | "signed_out" | "not_found" | "unknown" }
+  | { ok: false; error: "forbidden" | "signed_out" | "read_only" | "not_found" | "unknown" }
   | { ok: false; error: "validation"; fields: Record<string, string> };
 
 function fieldsOf(issues: { path: PropertyKey[]; message: string }[]) {
@@ -25,23 +18,7 @@ function fieldsOf(issues: { path: PropertyKey[]; message: string }[]) {
   return out;
 }
 
-async function run(fn: (a: Actor) => Promise<SettingsResult>): Promise<SettingsResult> {
-  const ctx = await getStaffContext();
-  if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
-  const actor: Actor = {
-    clinicId: ctx.clinic.id,
-    userId: ctx.user.id,
-    memberId: ctx.member.id,
-    role: ctx.member.role,
-  };
-  try {
-    return await fn(actor);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
-    console.error("settings action failed:", error instanceof Error ? error.name : "unknown");
-    return { ok: false, error: "unknown" };
-  }
-}
+const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("settings", fn);
 
 export async function createServiceAction(input: unknown): Promise<SettingsResult> {
   return run(async (a) => {

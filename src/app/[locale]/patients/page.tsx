@@ -56,7 +56,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     const t = await getTranslations("Patients");
     return (
       <StaffShell ctx={ctx} locale={locale} active="patients">
-        <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
+        <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-16 text-center">
           <h1 className="text-[20px] font-semibold">{t("noAccess.title")}</h1>
           <p className="mt-1 text-muted">{t("noAccess.body")}</p>
         </main>

@@ -223,3 +223,9 @@ Append to the log after every task. Stop when the queue is finished or everythin
 ## Queue finished
 
 T1–T7 are all done on separate branches (`feat/t1-patients` → … → `feat/t7-reminders`, each branched from the previous). Nothing was pushed or merged.
+
+### Review pass · branch fix/review-pass
+- Status: done
+- Review findings fixed: (1) **read-only clinics could still write**: every mutating action now goes through one shared `runStaff` (`src/server/action.ts`, tested) that refuses writes when the clinic is read-only and shows a banner; the six copy-pasted action wrappers and six `ForbiddenError` classes are gone (one shared class). (2) **Fixed `+03:00` offset** for test due dates replaced by the tz database. (3) **Owner had no cash box link** and the accountant landed on a "no access" page: nav now gives everyone with `cashbox.manage` the cash box, and the accountant's home redirects there (tests added). (4) **No security headers**: added nosniff, referrer policy, X-Frame-Options, permissions policy and a CSP for framing/forms/base/object. (5) Small cleanups (duplicate `accept` attribute).
+- Visual pass (Arabic, English, phone 375px): top bar was five rows on phones, now clinic + new appointment, scrolling nav, then the user and role; gutters 16px on phones (were 32px); dialogs are bottom sheets on phones; touch targets ≥ 44px on phones and touch screens (calendar blocks and tag chips opt out); patients list rows no longer squeeze names; stat values and cash box amounts no longer break «د.أ» onto a second line.
+- Known, left alone: opening the patient panel is audited on every render (a refresh after an edit logs another view); a script-src CSP needs nonces; calendar columns scroll sideways on phones (the doctor's "my day" single-list phone view is still to design); no dark mode (not in the design).

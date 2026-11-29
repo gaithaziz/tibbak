@@ -26,7 +26,7 @@ export default function HoursPage() {
           };
           const branch = await withTenant(ctx.clinic.id, (tx) => getBranchHours(tx, actor));
           return (
-            <main className="mx-auto w-full max-w-3xl px-8 py-8">
+            <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-8">
               <Link href="/settings" className="text-[13px] text-muted hover:text-ink">
                 ‹ {t("back")}
               </Link>

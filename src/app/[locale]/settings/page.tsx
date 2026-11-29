@@ -16,7 +16,7 @@ export default function SettingsPage() {
         {async () => {
           const t = await getTranslations("Settings");
           return (
-            <main className="mx-auto w-full max-w-3xl px-8 py-8">
+            <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-8">
               <h1 className="text-[22px] font-semibold">{t("title")}</h1>
               <ul className="mt-6 divide-y divide-line-soft border-y border-line">
                 {(["services", "hours"] as const).map((key) => (

@@ -87,7 +87,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
               : formatDate(localToUtc(dateKey, 12 * 60), locale, { weekday: true });
 
           return (
-            <main className="mx-auto w-full max-w-6xl px-8 py-6">
+            <main className="mx-auto w-full max-w-6xl px-4 sm:px-8 py-6">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="num text-[20px] font-semibold">{title}</h1>
                 <nav aria-label={t("navLabel")} className="flex items-center gap-1 text-[14px]">

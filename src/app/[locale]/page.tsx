@@ -14,6 +14,7 @@ import { TodayView } from "@/features/today/today-view";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
 import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
+import { redirect } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 import { getHostTarget } from "@/server/tenant";
@@ -34,9 +35,16 @@ async function Home() {
   return (
     <StaffGate
       active="today"
-      allowed={(ctx) => can(ctx.member, "appointments.view_book", { ownedByMember: true })}
+      allowed={(ctx) =>
+        can(ctx.member, "appointments.view_book", { ownedByMember: true }) ||
+        can(ctx.member, "cashbox.manage")
+      }
     >
       {async (ctx, locale) => {
+        // The accountant has no appointments screen: their home is the cash box.
+        if (!can(ctx.member, "appointments.view_book", { ownedByMember: true })) {
+          return redirect({ href: "/cashbox", locale });
+        }
         const now = new Date();
         const dateKey = dateKeyOf(now);
         const actor: Actor = {

@@ -43,6 +43,7 @@ function useRun() {
                 "forbidden",
                 "not_found",
                 "invalid_state",
+                "read_only",
               ].includes(res.error)
               ? res.error
               : "unknown",

@@ -43,6 +43,7 @@ export function TagInput({
             {tag}
             <button
               type="button"
+              data-compact
               aria-label={`${removeLabel} ${tag}`}
               onClick={() => onChange(value.filter((t) => t !== tag))}
               className="text-muted hover:text-ink"

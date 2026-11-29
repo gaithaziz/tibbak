@@ -23,11 +23,9 @@ export type Actor = {
   discountLimitPct?: number | null;
 };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role, discountLimitPct: a.discountLimitPct });
 const base = (a: Pick<Actor, "clinicId" | "userId" | "role">) => ({

@@ -18,11 +18,9 @@ export type Actor = {
   discountLimitPct?: number | null;
 };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 function assertCan(actor: Actor, mode: "read" | "write") {
   if (!can({ id: actor.memberId, role: actor.role }, "patients.manage", { mode })) throw new ForbiddenError();

@@ -76,6 +76,12 @@ describe("owner", () => {
     const o = as("owner");
     expect(can(o, "settings.manage", { mode: "write" })).toBe(true);
     expect(can(o, "payments.discount", { percent: 100 })).toBe(true);
-    expect(navFor(o)).toEqual(["today", "calendar", "patients", "finance", "settings"]);
+    expect(navFor(o)).toEqual(["today", "calendar", "patients", "cashbox", "finance", "settings"]);
+  });
+});
+
+describe("accountant", () => {
+  it("gets the cash box and finance, no clinical screens", () => {
+    expect(navFor(as("accountant"))).toEqual(["cashbox", "finance"]);
   });
 });

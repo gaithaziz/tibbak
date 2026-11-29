@@ -99,3 +99,13 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Touch targets are at least 44px on phones and touch screens (docs/DESIGN.md › Accessibility).
+   Dense controls opt out with data-compact (calendar blocks, tag remove buttons). */
+@media (max-width: 639px), (pointer: coarse) {
+  button:not([data-compact]),
+  select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) {
+    min-height: 44px;
+  }
+}

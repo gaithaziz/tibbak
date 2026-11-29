@@ -58,7 +58,7 @@ src/
   lib/             # formatting (dates, money, phone), i18n helpers
 messages/ar.json, messages/en.json
 tests/ (e2e)       # Playwright
-docker-compose.yml # local Postgres + MinIO
+docker-compose.yml # local Postgres + S3Mock
 ```
 
 ## Multi-tenancy
@@ -92,6 +92,8 @@ Built (2026-11-29):
 - **Sign-in, sign-out and setup finish with a full page load** (`window.location.replace`), not `router.replace`: Next 16 keeps visited pages alive in the background, so typed passwords and codes would otherwise survive for the next person on a shared computer.
 - **Never `redirect()` from a server action into a localized page:** `next/root-params` isn't available while an action renders, so next-intl can't find the locale and the page 404s. Sign-out is a client button calling `/api/auth/sign-out`.
 
+Read-only clinics: every mutating server action goes through `runStaff` (`src/server/action.ts`), which refuses writes while `clinics.status = read_only` (reads stay allowed) and the staff shell shows a banner.
+
 Not built yet:
 - Super-admin two-step login (always required, no "remember this computer") and the 2FA reset tool.
 - Staff invites and password reset (needs email: Resend). Until then the owner/platform sets passwords.
@@ -103,9 +105,12 @@ Not built yet:
 - A private R2 bucket. Keys: `clinics/{clinicId}/patients/{patientId}/{fileId}.{ext}` and `clinics/{clinicId}/branding/logo.{ext}`.
 - Upload: the server issues a short-lived signed PUT URL after permission and storage-quota checks. The browser compresses images (max ~2000px, WebP/JPEG) before upload. X-rays are kept at original quality, with a size cap.
 - Download: a signed GET URL (≤ 5 min), issued only after `can()` + an audit event.
-- Locally, MinIO serves the same S3 API.
+- Locally, Adobe S3Mock serves the same S3 API (MinIO's images are no longer pullable). `src/server/storage` is the only code that talks to it; keys are ids plus a safe extension from an allow-list (jpeg, png, webp, pdf). Upload: `requestUpload` (permission + type/size limits, file row pending) → browser PUT → `confirmUpload` (storage HEAD must match the declared size). Result files of orders need `orders.results`; every view is audited (`file.view`).
 
 ## Jobs (pg-boss)
+
+Built: pg-boss 10 (v12 needs Node ≥ 22.12) starts from `src/instrumentation.ts`; its schema is created by a migration run as the owner role (`0012_pgboss.sql`, from `PgBoss.getConstructionPlans`) so the app role needs no DDL rights, and `pgboss.create_queue` runs as its owner (`0014`). Queue `reminders.daily` (16:00 Asia/Amman) builds tomorrow's manual reminders for every clinic in trial/active/past_due. Jobs carry ids only. After upgrading pg-boss add a migration from `getMigrationPlans()`.
+
 
 | Queue | Trigger | Does |
 |---|---|---|
@@ -131,14 +136,14 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 - Patient data never goes into logs, URLs/query strings, analytics, Sentry payloads, emails' subject lines or test fixtures. Use IDs only.
 - Encryption at rest (Neon, R2) + TLS everywhere. Daily backups + point-in-time restore (Neon). Rehearse a full restore before the first paying clinic.
 - Rate limits on login, public booking and webhook endpoints. Turnstile on public booking.
-- Security headers via Next config (CSP, HSTS through Cloudflare, frame-ancestors none).
+- Security headers via Next config: built (nosniff, referrer, X-Frame-Options DENY, permissions policy, and a CSP limited to frame-ancestors/base-uri/form-action/object-src). A script-src CSP needs nonces for Next's inline scripts and is still to do; HSTS comes from Cloudflare.
 - Super-admin support access: reason required, time-limited, audited, banner shown in the clinic.
 - Data residency: EU (Frankfurt) **if the lawyer confirms it's allowed**; otherwise move to a Jordanian host (PLAN §11). Hence the portability rules below.
 
 ## Portability rules
 
 - Plain Postgres only: a `pg_dump` / restore must be all it takes to move.
-- Files only through the S3 API (R2 today, MinIO or a local S3-compatible store tomorrow).
+- Files only through the S3 API (R2 today, S3Mock locally, any S3-compatible store tomorrow).
 - One Docker image; all config through env vars validated in `server/env.ts`; no host-specific runtime APIs.
 - Jobs live in Postgres (pg-boss): no separate queue service.
 
@@ -146,7 +151,7 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 
 | Env | Where | Data |
 |---|---|---|
-| local | Docker Compose (Postgres; MinIO added with file uploads) + `pnpm dev` | fake seed (Arabic demo clinic) |
+| local | Docker Compose (Postgres + S3Mock) + `pnpm dev` | fake seed (Arabic demo clinic) |
 | staging | `*.staging.tebbak.online`, Neon branch | fake data only |
 | production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 

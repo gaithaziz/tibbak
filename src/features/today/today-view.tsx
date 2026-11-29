@@ -65,7 +65,7 @@ export async function TodayView({
   ];
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-8 py-6">
+    <main className="mx-auto w-full max-w-7xl px-4 sm:px-8 py-6">
       <AutoRefresh />
       <h1 className="sr-only">{t("title")}</h1>
 
@@ -100,18 +100,18 @@ export async function TodayView({
             },
           ]}
         />
-        <dl className="grid grid-cols-3 gap-x-8 gap-y-1">
+        <dl className="grid grid-cols-3 gap-x-4 gap-y-1 sm:gap-x-8">
           <div>
             <dt className="text-[12px] text-muted">{t("longestWait")}</dt>
             <dd
-              className={`num text-[24px] font-semibold leading-tight ${longestWait?.amber ? "text-amber-text" : ""}`}
+              className={`num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px] ${longestWait?.amber ? "text-amber-text" : ""}`}
             >
               {longestWait ? t("minutesShort", { n: n(longestWait.minutes) }) : "—"}
             </dd>
           </div>
           <div>
             <dt className="text-[12px] text-muted">{t("firstFree")}</dt>
-            <dd className="num text-[24px] font-semibold leading-tight">
+            <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
               {firstFree ? formatTime(firstFree.start, locale) : "—"}
             </dd>
             {firstFree && <p className="text-[12px] text-muted">{doctor(firstFree.practitionerId)}</p>}
@@ -119,7 +119,7 @@ export async function TodayView({
           {collected !== null && (
             <div>
               <dt className="text-[12px] text-muted">{t("collectedToday")}</dt>
-              <dd className="num text-[24px] font-semibold leading-tight">
+              <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
                 {formatMoney(collected, locale)}
               </dd>
             </div>

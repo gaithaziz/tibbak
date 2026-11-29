@@ -2,50 +2,31 @@
 
 import { z } from "zod";
 import { withTenant } from "@/server/db";
-import { getStaffContext } from "@/server/session";
+import { runStaff, type StaffActor } from "@/server/action";
 import {
   cancelAppointment,
   createAppointment,
   findSlots,
   flowAppointment,
-  ForbiddenError,
   getBookingOptions,
   markNoShow,
   moveAppointment,
   searchPatientsForBooking,
-  type Actor,
   type PatientHit,
   type PractitionerOption,
   type ServiceOption,
 } from "./service";
 
-type Failure = { ok: false; error: "forbidden" | "signed_out" | "invalid" | "unknown" };
 export type BookingOptions = { services: ServiceOption[]; practitioners: PractitionerOption[] };
 export type SlotDto = { practitionerId: string; start: string; end: string };
 
-async function actor(): Promise<Actor | null> {
-  const ctx = await getStaffContext();
-  if (ctx.kind !== "ok") return null;
-  return { clinicId: ctx.clinic.id, userId: ctx.user.id, memberId: ctx.member.id, role: ctx.member.role };
-}
-
-async function run<T>(fn: (a: Actor) => Promise<T>): Promise<T | Failure> {
-  const a = await actor();
-  if (!a) return { ok: false, error: "signed_out" };
-  try {
-    return await fn(a);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
-    // No patient data in logs: only the error type.
-    console.error("appointments action failed:", error instanceof Error ? error.name : "unknown");
-    return { ok: false, error: "unknown" };
-  }
-}
+const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("appointments", fn);
+const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("appointments", fn, { write: false });
 
 const iso = z.iso.datetime();
 
 export async function getBookingOptionsAction() {
-  return run(async (a) => ({
+  return runRead(async (a) => ({
     ok: true as const,
     ...(await withTenant(a.clinicId, (tx) => getBookingOptions(tx, a))),
   }));
@@ -54,7 +35,7 @@ export async function getBookingOptionsAction() {
 export async function searchPatientsAction(q: unknown) {
   const parsed = z.string().max(100).safeParse(q);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
-  return run(async (a) => ({
+  return runRead(async (a) => ({
     ok: true as const,
     hits: (await withTenant(a.clinicId, (tx) =>
       searchPatientsForBooking(tx, a, parsed.data),
@@ -71,7 +52,7 @@ const slotsInput = z.object({
 export async function findSlotsAction(input: unknown) {
   const parsed = slotsInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
-  return run(async (a) => {
+  return runRead(async (a) => {
     const slots = await withTenant(a.clinicId, (tx) =>
       findSlots(tx, a, {
         serviceId: parsed.data.serviceId,

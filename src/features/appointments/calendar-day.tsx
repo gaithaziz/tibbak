@@ -164,6 +164,7 @@ export function CalendarDay({
                     return (
                       <button
                         key={a.id}
+                        data-compact
                         type="button"
                         onClick={() => setSelected(a)}
                         aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}

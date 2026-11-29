@@ -45,7 +45,7 @@ export async function StaffGate({
     const t = await getTranslations("Access");
     return (
       <StaffShell ctx={ctx} locale={locale} active={active}>
-        <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
+        <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-16 text-center">
           <h1 className="text-[20px] font-semibold">{t("noPermission.title")}</h1>
           <p className="mt-1 text-muted">{t("noPermission.body")}</p>
         </main>

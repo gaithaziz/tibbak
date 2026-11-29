@@ -10,11 +10,9 @@ import { REMINDER_TEMPLATE_KEY } from "./template";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
 

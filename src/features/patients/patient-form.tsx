@@ -114,7 +114,10 @@ export function PatientFormDialog({
   const topError =
     result &&
     !result.ok &&
-    (result.error === "forbidden" || result.error === "unknown" || result.error === "signed_out")
+    (result.error === "forbidden" ||
+      result.error === "read_only" ||
+      result.error === "unknown" ||
+      result.error === "signed_out")
       ? t(`errors.${result.error}`)
       : null;
   const duplicate = result && !result.ok && result.error === "duplicate" ? result.existing : null;
@@ -127,7 +130,7 @@ export function PatientFormDialog({
       <dialog
         ref={dialog}
         aria-labelledby={`patient-dialog-title-${mode}`}
-        className="m-auto w-full max-w-xl rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
+        className="m-auto w-full max-w-xl max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
       >
         <form key={nonce} onSubmit={onSubmit} noValidate className="flex max-h-[90vh] flex-col">
           <div className="flex items-center justify-between border-b border-line px-6 py-4">

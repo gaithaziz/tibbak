@@ -2,9 +2,10 @@
 
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { localToUtc } from "@/lib/tz";
 import { withTenant } from "@/server/db";
 import { files } from "@/server/db/schema";
-import { getStaffContext } from "@/server/session";
+import { runStaff, type StaffActor } from "@/server/action";
 import { isStorageConfigured, objectSize, signedDownloadUrl, signedUploadUrl } from "@/server/storage";
 import {
   addNote,
@@ -12,34 +13,14 @@ import {
   authorizeDownload,
   confirmUpload,
   createOrder,
-  ForbiddenError,
   requestUpload,
   reviewOrder,
   signNote,
   updateNote,
-  type Actor,
 } from "./service";
 
-type Failure = { ok: false; error: "forbidden" | "signed_out" | "invalid" | "unavailable" | "unknown" };
-
-async function run<T>(fn: (a: Actor) => Promise<T>): Promise<T | Failure> {
-  const ctx = await getStaffContext();
-  if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
-  const a: Actor = {
-    clinicId: ctx.clinic.id,
-    userId: ctx.user.id,
-    memberId: ctx.member.id,
-    role: ctx.member.role,
-  };
-  try {
-    return await fn(a);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
-    // No patient data in logs: only the error type.
-    console.error("clinical action failed:", error instanceof Error ? error.name : "unknown");
-    return { ok: false, error: "unknown" };
-  }
-}
+const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("clinical", fn);
+const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("clinical", fn, { write: false });
 
 const invalid = { ok: false as const, error: "invalid" as const };
 const body = z.string().trim().min(1).max(10_000);
@@ -83,7 +64,7 @@ export async function createOrderAction(input: unknown) {
     .safeParse(input);
   if (!p.success) return invalid;
   // A due date means "by the end of that day" in Amman time.
-  const dueAt = p.data.dueDate ? new Date(`${p.data.dueDate}T23:59:59+03:00`) : null;
+  const dueAt = p.data.dueDate ? localToUtc(p.data.dueDate, 23 * 60 + 59) : null;
   return run((a) =>
     withTenant(a.clinicId, (tx) =>
       createOrder(tx, a, { patientId: p.data.patientId, type: p.data.type, name: p.data.name, dueAt }),
@@ -141,7 +122,7 @@ export async function downloadUrlAction(fileId: unknown) {
   const p = z.uuid().safeParse(fileId);
   if (!p.success) return invalid;
   if (!isStorageConfigured()) return { ok: false as const, error: "unavailable" as const };
-  return run(async (a) => {
+  return runRead(async (a) => {
     const auth = await withTenant(a.clinicId, (tx) => authorizeDownload(tx, a, p.data));
     if (!auth.ok) return auth;
     return { ok: true as const, url: await signedDownloadUrl(auth.storageKey, auth.mime) };

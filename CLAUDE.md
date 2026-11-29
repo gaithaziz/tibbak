@@ -2,7 +2,7 @@
 
 Tebbak is a multi-tenant web app for outpatient clinics in Jordan (dental, physio, dermatology, GP and most other specialties except psychiatry). Each clinic gets a branded workspace for patients, appointments, finance, online booking and WhatsApp reminders. A platform super-admin (the owner of Tebbak) manages clinics and subscriptions. Basic plan: 20 JD/month including tax, so cost per clinic must stay near zero.
 
-**Status (2026-11-29):** scaffold + **staff login with two-step login**. Done: Next.js 16 app with Arabic RTL i18n, fonts and tokens, env validation, Drizzle schema with RLS, permissions, formatting, host→clinic parsing, Better Auth email/password login per clinic subdomain, TOTP two-step login (required for owners), role-based staff shell, all with tests. Not built yet: invites/password reset, super-admin sign-in, files (R2), jobs (pg-boss), WhatsApp, and every feature screen (ARCHITECTURE › Auth lists the auth gaps).
+**Status (2026-11-29):** scaffold, staff login (two-step for owners) and the first feature set from `docs/BUILD-QUEUE.md`: patients, services and hours, appointments + calendar (overlap-safe), Today screen, billing and cash box, clinical notes / tests / files (signed URLs), manual WhatsApp reminders with pg-boss. Not built yet: invites/password reset, super-admin, online booking, WhatsApp Cloud API, dental chart and treatment plan, physio pack, finance month, setup wizard and theming, deployment (see the queue's "Later" list and ARCHITECTURE › Auth for the auth gaps). The queue's work lives on branches `feat/t1-patients` … `feat/t7-reminders`, then `fix/review-pass`.
 
 Demo logins for local development are in `scripts/seed.ts` (fake accounts; never reuse elsewhere).
 
@@ -54,7 +54,7 @@ The `docs/` files say **what to do**. `PLAN.md` records **why**. If they disagre
 
 ```bash
 cp .env.example .env.local   # once
-pnpm db:up        # Docker: Postgres 17 (+ app_user role, tebbak_test DB). MinIO arrives with file uploads
+pnpm db:up        # Docker: Postgres 17 (+ app_user role, tebbak_test DB) and S3Mock (local S3 API, bucket tebbak-dev)
 pnpm db:migrate   # apply migrations as the owner role
 pnpm db:seed      # fake demo clinic «عيادة سمايل» → http://smile.localhost:3000
 pnpm dev          # http://localhost:3000 (Arabic) · /en (English)

@@ -2,42 +2,19 @@
 
 import { z } from "zod";
 import { withTenant } from "@/server/db";
-import { getStaffContext } from "@/server/session";
+import { runStaff, type StaffActor } from "@/server/action";
 import { createPatientSchema, fieldErrors, updatePatientSchema } from "./schemas";
-import { createPatient, ForbiddenError, softDeletePatient, updatePatient, type Actor } from "./service";
+import { createPatient, softDeletePatient, updatePatient } from "./service";
 
 type Existing = { id: string; nameAr: string; fileNo: number };
 
 export type ActionResult =
   | { ok: true; id?: string }
-  | { ok: false; error: "forbidden" | "signed_out" | "not_found" | "unknown" }
+  | { ok: false; error: "forbidden" | "signed_out" | "read_only" | "not_found" | "unknown" }
   | { ok: false; error: "validation"; fields: Record<string, string> }
   | { ok: false; error: "duplicate"; existing: Existing };
 
-async function actor(): Promise<Actor | null> {
-  const ctx = await getStaffContext();
-  if (ctx.kind !== "ok") return null;
-  return {
-    clinicId: ctx.clinic.id,
-    userId: ctx.user.id,
-    memberId: ctx.member.id,
-    role: ctx.member.role,
-    discountLimitPct: ctx.member.discountLimitPct,
-  };
-}
-
-async function run(fn: (a: Actor) => Promise<ActionResult>): Promise<ActionResult> {
-  const a = await actor();
-  if (!a) return { ok: false, error: "signed_out" };
-  try {
-    return await fn(a);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
-    // No patient data in logs: only the error type.
-    console.error("patients action failed:", error instanceof Error ? error.name : "unknown");
-    return { ok: false, error: "unknown" };
-  }
-}
+const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("patients", fn);
 
 export async function createPatientAction(input: unknown): Promise<ActionResult> {
   return run(async (a) => {

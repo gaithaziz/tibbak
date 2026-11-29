@@ -13,11 +13,9 @@ import { ACTIVE_STATUSES, canMove, nextStatus } from "./state";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
-export class ForbiddenError extends Error {
-  constructor() {
-    super("forbidden");
-  }
-}
+import { ForbiddenError } from "@/server/permissions/errors";
+
+export { ForbiddenError };
 
 type Member = { id: string; role: RoleKey };
 const asMember = (a: Actor): Member => ({ id: a.memberId, role: a.role });

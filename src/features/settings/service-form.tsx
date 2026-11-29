@@ -83,7 +83,7 @@ export function ServiceFormDialog({
       <dialog
         ref={dialog}
         aria-label={creating ? t("addTitle") : t("editTitle")}
-        className="m-auto w-full max-w-md rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
+        className="m-auto w-full max-w-md max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
       >
         <form key={nonce} onSubmit={onSubmit} noValidate className="flex flex-col">
           <h2 className="border-b border-line px-6 py-4 text-[17px] font-semibold">

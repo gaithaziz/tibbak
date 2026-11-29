@@ -32,7 +32,7 @@ export default function CashboxPage() {
           const m = (n: number) => formatMoney(n, locale);
           const diff = box.differenceFils;
           return (
-            <main className="mx-auto w-full max-w-3xl px-8 py-8">
+            <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-8">
               <h1 className="text-[22px] font-semibold">{t("title")}</h1>
               <p className="num mt-1 text-[13px] text-muted">{formatDate(now, locale, { weekday: true })}</p>
 
@@ -40,7 +40,9 @@ export default function CashboxPage() {
                 {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
                   <div key={k}>
                     <dt className="text-[12px] text-muted">{tb(`methods.${k}`)}</dt>
-                    <dd className="num text-[24px] font-semibold leading-tight">{m(box.totals[k])}</dd>
+                    <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
+                      {m(box.totals[k])}
+                    </dd>
                   </div>
                 ))}
               </dl>

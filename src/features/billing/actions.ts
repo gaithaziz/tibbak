@@ -2,36 +2,18 @@
 
 import { z } from "zod";
 import { withTenant } from "@/server/db";
-import { getStaffContext } from "@/server/session";
+import { runStaff, type StaffActor } from "@/server/action";
 import { parseMoneyToFils } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
-import { closeCashBox, collectPayment, ForbiddenError, getCollection, type Actor } from "./service";
+import { closeCashBox, collectPayment, getCollection } from "./service";
 
-type Failure = { ok: false; error: "forbidden" | "signed_out" | "invalid" | "unknown" };
-
-async function run<T>(fn: (a: Actor) => Promise<T>): Promise<T | Failure> {
-  const ctx = await getStaffContext();
-  if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
-  const a: Actor = {
-    clinicId: ctx.clinic.id,
-    userId: ctx.user.id,
-    memberId: ctx.member.id,
-    role: ctx.member.role,
-    discountLimitPct: ctx.member.discountLimitPct,
-  };
-  try {
-    return await fn(a);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
-    console.error("billing action failed:", error instanceof Error ? error.name : "unknown");
-    return { ok: false, error: "unknown" };
-  }
-}
+const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn);
+const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn, { write: false });
 
 export async function getCollectionAction(patientId: unknown) {
   const id = z.uuid().safeParse(patientId);
   if (!id.success) return { ok: false as const, error: "invalid" as const };
-  return run(async (a) => {
+  return runRead(async (a) => {
     const data = await withTenant(a.clinicId, (tx) => getCollection(tx, a, id.data));
     return data ? { ok: true as const, data } : { ok: false as const, error: "invalid" as const };
   });
