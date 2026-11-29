@@ -1,9 +1,34 @@
+import { getSessionCookie } from "better-auth/cookies";
 import createMiddleware from "next-intl/middleware";
+import { NextResponse, type NextRequest } from "next/server";
+import { parseHost } from "./lib/host";
 import { routing } from "./i18n/routing";
 
-// Locale routing only. The clinic (tenant) is resolved from the Host header on
-// the server (src/server/tenant.ts), never trusted from the client.
-export default createMiddleware(routing);
+const intl = createMiddleware(routing);
+
+/** Pages a signed-out visitor may open on a clinic subdomain. */
+const PUBLIC_PATH = /^\/(en\/)?login\/?$/;
+
+/**
+ * 1. On clinic subdomains, send visitors without a session cookie to the login page. This is only a
+ *    fast first gate: every page and action still checks the real session and membership
+ *    (src/server/session.ts).
+ * 2. Locale routing (next-intl).
+ */
+export default function proxy(request: NextRequest) {
+  const target = parseHost(request.headers.get("host"), process.env.APP_BASE_DOMAIN ?? "localhost:3000");
+  const { pathname } = request.nextUrl;
+
+  if (target.kind === "clinic" && !PUBLIC_PATH.test(pathname)) {
+    const hasSession = getSessionCookie(request, { cookiePrefix: "tebbak" });
+    if (!hasSession) {
+      const prefix = pathname === "/en" || pathname.startsWith("/en/") ? "/en" : "";
+      return NextResponse.redirect(new URL(`${prefix}/login`, request.url));
+    }
+  }
+
+  return intl(request);
+}
 
 export const config = {
   // Everything except API routes, Next internals and files with an extension.

@@ -38,3 +38,4 @@ jobs:
       - run: pnpm build
         env:
           DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/tebbak_test
+          BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-000

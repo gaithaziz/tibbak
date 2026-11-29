@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { appUser, currentClinicId, deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { users } from "./auth";
 
 /** docs/DOMAIN.md › Clinic lifecycle */
 export type ClinicStatus = "trial" | "active" | "past_due" | "read_only" | "suspended" | "archived";
@@ -80,8 +81,9 @@ export const members = pgTable(
     clinicId: uuid("clinic_id")
       .notNull()
       .references(() => clinics.id),
-    /** Better Auth user id (added with the auth module). */
-    userId: text("user_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
     role: text("role").$type<RoleKey>().notNull(),
     isPractitioner: boolean("is_practitioner").notNull().default(false),
     branchIds: uuid("branch_ids")

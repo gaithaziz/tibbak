@@ -9,6 +9,8 @@ const envSchema = z.object({
   DATABASE_URL_MIGRATOR: z.url().optional(),
   /** Clinics live on <slug>.<APP_BASE_DOMAIN>; super-admin on admin.<APP_BASE_DOMAIN>. */
   APP_BASE_DOMAIN: z.string().min(1).default("localhost:3000"),
+  /** Signs session cookies. 32+ random characters; different per environment. */
+  BETTER_AUTH_SECRET: z.string().min(32),
 });
 
 export type Env = z.infer<typeof envSchema>;

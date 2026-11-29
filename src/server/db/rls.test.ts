@@ -1,8 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findActiveMember } from "@/server/members";
 import { createDb, runAsTenant, type Db } from "./index";
-import { auditLog, clinics, patients } from "./schema";
+import { auditLog, clinics, members, patients, users } from "./schema";
 import { uuidv7 } from "./uuid";
 
 /**
@@ -20,6 +21,8 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
   const clinicB = uuidv7();
   const patientA = uuidv7();
   const patientB = uuidv7();
+  const staffUser = uuidv7(); // active member of clinic A only
+  const invitedUser = uuidv7(); // invited (not yet active) in clinic A
 
   beforeAll(async () => {
     owner = createDb(ownerUrl!, { max: 1 });
@@ -48,12 +51,22 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
         phoneKey: "791000002",
       },
     ]);
+    await owner.insert(users).values([
+      { id: staffUser, name: "موظف أ", email: `${staffUser}@test.test` },
+      { id: invitedUser, name: "مدعو أ", email: `${invitedUser}@test.test` },
+    ]);
+    await owner.insert(members).values([
+      { clinicId: clinicA, userId: staffUser, role: "receptionist", status: "active" },
+      { clinicId: clinicA, userId: invitedUser, role: "doctor", status: "invited" },
+    ]);
   });
 
   afterAll(async () => {
     if (!owner) return;
     await owner.delete(auditLog).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
     await owner.delete(patients).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.delete(members).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.delete(users).where(sql`id in (${staffUser}, ${invitedUser})`);
     await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
     await owner.$client.end();
     await app.$client.end();
@@ -62,6 +75,26 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
   it("shows a clinic only its own patients", async () => {
     const rows = await runAsTenant(app, clinicA, (tx) => tx.select().from(patients));
     expect(rows.map((r) => r.id)).toEqual([patientA]);
+  });
+
+  it("finds a staff member only in the clinic they belong to", async () => {
+    const inA = await runAsTenant(app, clinicA, (tx) => findActiveMember(tx, staffUser));
+    expect(inA?.role).toBe("receptionist");
+    const inB = await runAsTenant(app, clinicB, (tx) => findActiveMember(tx, staffUser));
+    expect(inB).toBeNull();
+  });
+
+  it("doesn't let invited (not yet active) members in", async () => {
+    const member = await runAsTenant(app, clinicA, (tx) => findActiveMember(tx, invitedUser));
+    expect(member).toBeNull();
+  });
+
+  it("refuses to add a member to another clinic", async () => {
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(members).values({ clinicId: clinicA, userId: staffUser, role: "owner", status: "active" }),
+      ),
+    ).rejects.toThrow();
   });
 
   it("returns nothing when no clinic is set", async () => {

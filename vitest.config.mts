@@ -1,4 +1,9 @@
+import { config } from "dotenv";
 import { defineConfig } from "vitest/config";
+
+// Load .env.local (then .env) so the RLS tests find the test database. CI sets the variables itself.
+config({ path: ".env.local", quiet: true });
+config({ quiet: true });
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

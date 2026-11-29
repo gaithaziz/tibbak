@@ -1,63 +1,65 @@
+import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { Locale } from "@/i18n/routing";
-import { formatDate, formatMoney, formatPhone, formatTime } from "@/lib/format";
+import { Suspense } from "react";
+import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
+import { redirect } from "@/i18n/navigation";
+import { getStaffContext } from "@/server/session";
+import { getHostTarget } from "@/server/tenant";
 
-// Temporary page to check fonts, RTL and tokens. Replaced by the Today screen.
-const SAMPLE_AT = new Date("2026-11-28T07:30:00Z"); // 10:30 in Amman
-
-export default async function HomePage() {
-  const locale = (await getLocale()) as Locale;
-  const t = await getTranslations("Home");
-  const tApp = await getTranslations("App");
-  const tNav = await getTranslations("Nav");
-
+export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-5 border-b border-line px-8 py-3.5">
-        <div className="flex items-center gap-2.5 text-[15px] font-semibold">
-          <span className="inline-flex size-[30px] items-center justify-center rounded-control bg-brand text-white">
-            ط
-          </span>
-          {tApp("name")}
-        </div>
-        <nav aria-label={tApp("tagline")} className="flex gap-1">
-          <span className="rounded-control bg-surface-2 px-3 py-1.5 font-medium">{tNav("today")}</span>
-          <span className="px-3 py-1.5 text-muted">{tNav("calendar")}</span>
-          <span className="px-3 py-1.5 text-muted">{tNav("patients")}</span>
-          <span className="px-3 py-1.5 text-muted">{tNav("cashbox")}</span>
-        </nav>
-        <div className="flex-1" />
-        <button
-          type="button"
-          className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover"
-        >
-          {t("newAppointment")}
-        </button>
-      </header>
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <Home />
+    </Suspense>
+  );
+}
 
-      <main className="mx-auto w-full max-w-3xl px-8 py-10">
-        <h1 className="text-[22px] font-semibold">{t("title")}</h1>
-        <p className="mt-1 text-muted">{t("body")}</p>
+async function Home() {
+  const locale = await getLocale();
+  const target = await getHostTarget();
+  if (target.kind === "root") return <Landing />;
+  if (target.kind !== "clinic") notFound();
 
-        <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-card border border-line px-4 py-3.5">
-            <dt className="text-[13px] text-muted">{t("sampleDate")}</dt>
-            <dd className="num text-2xl font-semibold">
-              {formatDate(SAMPLE_AT, locale)} · {formatTime(SAMPLE_AT, locale)}
-            </dd>
-          </div>
-          <div className="rounded-card border border-line px-4 py-3.5">
-            <dt className="text-[13px] text-muted">{t("sampleMoney")}</dt>
-            <dd className="num text-2xl font-semibold">{formatMoney(4_250_000, locale)}</dd>
-          </div>
-          <div className="rounded-card border border-line px-4 py-3.5">
-            <dt className="text-[13px] text-muted">{t("samplePhone")}</dt>
-            <dd className="num text-2xl font-semibold" dir="ltr">
-              {formatPhone("+962791234567")}
-            </dd>
-          </div>
-        </dl>
-      </main>
-    </div>
+  const ctx = await getStaffContext();
+  switch (ctx.kind) {
+    case "no_clinic":
+      notFound();
+    case "signed_out":
+      return redirect({ href: "/login", locale });
+    case "needs_two_factor":
+      return redirect({ href: "/account/security", locale });
+    case "not_member":
+    case "clinic_closed":
+      return <AccessMessage reason={ctx.kind} />;
+    case "ok":
+      return (
+        <StaffShell ctx={ctx} locale={locale} active="today">
+          <TodayPlaceholder />
+        </StaffShell>
+      );
+  }
+}
+
+/** Replaced by the Today screen (docs/DESIGN.md › Screen index). */
+async function TodayPlaceholder() {
+  const t = await getTranslations("Today");
+  return (
+    <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
+      <h1 className="text-[20px] font-semibold">{t("emptyTitle")}</h1>
+      <p className="mt-1 text-muted">{t("emptyBody")}</p>
+    </main>
+  );
+}
+
+async function Landing() {
+  const t = await getTranslations("App");
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-1 px-4">
+      <span className="inline-flex size-12 items-center justify-center rounded-button bg-brand text-xl font-semibold text-white">
+        ط
+      </span>
+      <h1 className="mt-3 text-[22px] font-semibold">{t("name")}</h1>
+      <p className="text-muted">{t("tagline")}</p>
+    </main>
   );
 }

@@ -11,12 +11,84 @@
     "finance": "Finance",
     "settings": "Settings"
   },
-  "Home": {
-    "title": "The project is ready to build",
-    "body": "A temporary page to check fonts, direction and colours. Real screens are built from docs/DESIGN.md.",
-    "sampleDate": "Date",
-    "sampleMoney": "Amount",
-    "samplePhone": "Phone",
-    "newAppointment": "New appointment"
+  "Roles": {
+    "owner": "Owner",
+    "doctor": "Doctor",
+    "receptionist": "Receptionist",
+    "accountant": "Accountant",
+    "assistant": "Assistant"
+  },
+  "Shell": {
+    "navLabel": "Sections",
+    "signOut": "Sign out",
+    "security": "Security"
+  },
+  "Login": {
+    "title": "Sign in",
+    "subtitle": "Clinic team sign-in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "signingIn": "Signing in…",
+    "forgot": "Forgot your password? Ask the clinic owner to reset it.",
+    "errors": {
+      "invalid": "The email or password is incorrect.",
+      "rateLimited": "Too many attempts. Wait a minute, then try again.",
+      "unknown": "Couldn't sign in. Try again in a moment.",
+      "invalidCode": "That code is wrong or expired. Try the new code in the app."
+    },
+    "codeTitle": "Verification code",
+    "codeHelp": "Open the authenticator app on your phone and type the 6-digit code.",
+    "backupTitle": "Emergency code",
+    "backupHelp": "Type one of the emergency codes you saved. Each code works once.",
+    "useBackup": "Use an emergency code instead",
+    "useApp": "Use the authenticator app",
+    "trustDevice": "Remember this computer for 30 days",
+    "trustDeviceHint": "Don't tick this on the shared reception computer."
+  },
+  "Access": {
+    "signOut": "Sign out",
+    "not_member": {
+      "title": "You can't open this clinic",
+      "body": "Your account isn't on this clinic's team. Ask the clinic owner to add you, or sign in with another account."
+    },
+    "clinic_closed": {
+      "title": "This clinic is paused",
+      "body": "Contact the clinic owner or the Tebbak team to reactivate it."
+    }
+  },
+  "Today": {
+    "emptyTitle": "The Today screen is being built",
+    "emptyBody": "Today's appointments and patient flow will appear here once appointments are built."
+  },
+  "Security": {
+    "title": "Security",
+    "requiredEyebrow": "Once · about a minute",
+    "requiredTitle": "Protect the owner account",
+    "requiredBody": "Your account opens patient records, finance and settings, so signing in also needs a code from your phone.",
+    "optionalBody": "Add a code from your phone to your password. Optional for your role, and recommended.",
+    "confirmPassword": "To start, type your password",
+    "start": "Continue",
+    "scanTitle": "Scan the code with an authenticator app",
+    "scanHelp": "Google Authenticator, Microsoft Authenticator or any authenticator app.",
+    "qrLabel": "QR code to add the account to an authenticator app",
+    "manual": "Can't scan? Type this key into the app:",
+    "codeTitle": "Type the code shown in the app",
+    "verify": "Verify",
+    "codesTitle": "Save your emergency codes",
+    "codesHelp": "If you lose your phone, sign in with one of these. Each code works once. Keep them somewhere safe, not on the phone.",
+    "print": "Print",
+    "download": "Download",
+    "fileHeader": "Emergency codes for your Tebbak account. Each code works once.",
+    "savedConfirm": "I've saved the emergency codes somewhere safe",
+    "finish": "Turn on and continue",
+    "enabled": "Two-step login is on",
+    "enabledHelp": "If you change or lose your phone, sign in with an emergency code, then contact the clinic owner or the Tebbak team to set it up again.",
+    "errors": {
+      "wrongPassword": "That password is incorrect.",
+      "invalidCode": "That code is wrong. Wait for the next code in the app and try again.",
+      "rateLimited": "Too many attempts. Wait a moment, then try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }

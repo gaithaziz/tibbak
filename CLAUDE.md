@@ -2,7 +2,9 @@
 
 Tebbak is a multi-tenant web app for outpatient clinics in Jordan (dental, physio, dermatology, GP and most other specialties except psychiatry). Each clinic gets a branded workspace for patients, appointments, finance, online booking and WhatsApp reminders. A platform super-admin (the owner of Tebbak) manages clinics and subscriptions. Basic plan: 20 JD/month including tax, so cost per clinic must stay near zero.
 
-**Status:** scaffolded (2026-11-28). It has the Next.js 16 app with Arabic RTL i18n, fonts and tokens, env validation, Drizzle schema for the core tenancy tables with RLS, permissions, formatting and host→clinic parsing, all with tests. Not built yet: auth (Better Auth), files (R2), jobs (pg-boss), WhatsApp, and every feature screen.
+**Status (2026-11-29):** scaffold + **staff login with two-step login**. Done: Next.js 16 app with Arabic RTL i18n, fonts and tokens, env validation, Drizzle schema with RLS, permissions, formatting, host→clinic parsing, Better Auth email/password login per clinic subdomain, TOTP two-step login (required for owners), role-based staff shell, all with tests. Not built yet: invites/password reset, super-admin sign-in, files (R2), jobs (pg-boss), WhatsApp, and every feature screen (ARCHITECTURE › Auth lists the auth gaps).
+
+Demo logins for local development are in `scripts/seed.ts` (fake accounts; never reuse elsewhere).
 
 Next.js 16 differs from older versions (`proxy.ts` instead of `middleware.ts`, Cache Components on, `next/root-params`). Read `AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before using a Next API you're unsure of.
 
@@ -62,7 +64,9 @@ pnpm db:generate  # after schema changes: new migration in drizzle/
 pnpm db:generate --custom --name <name>   # hand-written SQL (grants, revokes)
 ```
 
-- Vitest RLS tests (`src/server/db/rls.test.ts`) run only when `TEST_DATABASE_URL` and `TEST_DATABASE_URL_MIGRATOR` are set (they are in `.env.example` and CI); otherwise they're skipped.
+- Local Postgres runs on port **5433** (5432 is often taken by a Postgres already installed on the Mac).
+- Vitest loads `.env.local`, so `pnpm test` runs the RLS tests (`src/server/db/rls.test.ts`) against `tebbak_test` when Docker is up. Without `TEST_DATABASE_URL`/`TEST_DATABASE_URL_MIGRATOR` they're skipped. CI sets them itself.
+- Docker on this Mac runs through Colima (`colima start`).
 - Playwright is not installed yet; add it with the first real flow.
 
 ## Where things are
@@ -79,6 +83,12 @@ pnpm db:generate --custom --name <name>   # hand-written SQL (grants, revokes)
 | `src/server/env.ts` | Zod-validated env vars |
 | `src/server/db/` | Drizzle client, `withTenant()` / `runAsTenant()`, schema (`schema/`), UUIDv7 |
 | `src/server/permissions/` | Role × permission matrix, `can()`, `grantOf()`, `navFor()` |
+| `src/server/auth.ts`, `src/app/api/auth/[...all]/` | Better Auth config (lazy `getAuth()`) and its HTTP handler |
+| `src/server/session.ts`, `src/server/members.ts` | `getStaffContext()`: who is signed in to this clinic, with which membership |
+| `src/features/auth/`, `src/app/[locale]/login/` | Login form with the code step (browser → `/api/auth`, rate-limited), sign-out button, two-factor setup, login page |
+| `src/app/[locale]/account/security/` | Two-step login setup (forced for owners, optional for others) |
+| `src/server/permissions/two-factor.ts` | Which roles must use two-step login |
+| `src/features/staff/staff-shell.tsx` | Staff top bar (clinic, role menu, user chip, sign out) and the access-denied screen |
 | `drizzle/` | Generated migrations + custom SQL (`0001_grants.sql`) |
 | `scripts/seed.ts` | Fake demo data |
 | `docker-compose.yml`, `docker/` | Local services |

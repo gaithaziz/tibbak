@@ -15,6 +15,20 @@
       "when": 1795891302252,
       "tag": "0001_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795914168911,
+      "tag": "0002_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795914708059,
+      "tag": "0003_two_factor",
+      "breakpoints": true
     }
   ]
 }

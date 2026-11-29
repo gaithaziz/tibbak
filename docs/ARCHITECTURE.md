@@ -74,10 +74,29 @@ RLS is the safety net; permission checks (`can()`) are the business rules. Both 
 
 ## Auth and permissions
 
-- Better Auth handles sessions (httpOnly cookies), email/phone + password, and TOTP 2FA (required for owners and super-admin). No SMS/WhatsApp login codes (they cost money).
-- Membership is `members(user_id, clinic_id, role, is_practitioner, …)`. Use the organization plugin, or our own table if the plugin gets in the way; check current docs first.
-- `server/permissions`: permission keys and the default matrix from `docs/DOMAIN.md`, plus `can(member, key, resource?)`, which handles scopes ("own patients", "own appointments") and limits (discount %).
-- Every server action starts with input validation (Zod) → `can()` → `withTenant()` → `audit()` where DOMAIN › Audit requires it.
+Built (2026-11-29):
+
+- **Better Auth** (`src/server/auth.ts`, lazily created): email + password, **no self sign-up** (`disableSignUp`; staff are created by the owner or the platform), passwords ≥ 10 characters (scrypt). Tables `users`, `sessions`, `accounts`, `verifications`, `rate_limits` (`schema/auth.ts`, platform-level, no RLS). No SMS/WhatsApp login codes (they cost money).
+- **Per-subdomain sessions:** the cookie (`tebbak.session_token`) stays on the clinic's own subdomain; no cross-subdomain cookies. `baseURL.allowedHosts` = `APP_BASE_DOMAIN` and `*.APP_BASE_DOMAIN`. Sessions last 12 hours (reception computers are shared), refreshed hourly.
+- **Sign-in goes through `/api/auth/sign-in/email` from the browser** (`features/auth/login-form.tsx`, Better Auth client), so Better Auth's rate limit applies: 5 attempts per minute per IP, stored in Postgres. Server-side `auth.api.*` calls skip rate limiting, so never build sign-in as a server action.
+- **Gates:** `src/proxy.ts` sends visitors without a session cookie on a clinic subdomain to `/login` (fast, no DB). The real check is `getStaffContext()` (`src/server/session.ts`): clinic from Host → session → clinic status (trial/active/past_due/read_only may sign in) → **active** membership via `withTenant()` (RLS). Results: `ok`, `signed_out`, `no_clinic`, `clinic_closed`, `not_member`.
+- **Membership** is our own `members` table (no Better Auth organization plugin): `user_id`, `role`, `is_practitioner`, `status` (invited/active/disabled).
+- `server/permissions`: permission keys and the default matrix from `docs/DOMAIN.md`, plus `can(member, key, ctx)` with scopes ("own") and limits (discount %), and `navFor(member)` for the role-based menu.
+- **Every staff page and server action:** `getStaffContext()` → continue only on `kind: "ok"` → Zod input validation → `can()` → `withTenant()` → `audit()` where DOMAIN › Audit requires it.
+- **Two-step login (TOTP)**, built 2026-11-29 with Better Auth's `twoFactor` plugin (table `two_factors`, `users.two_factor_enabled`):
+  - **Required for owners** (`permissions/two-factor.ts`); everyone else may turn it on at `/account/security`. An owner without it gets `kind: "needs_two_factor"` and is sent to the setup page, which has no menu, until it's done.
+  - Setup: confirm password → scan QR (`qrcode`, drawn in the browser) or type the key → confirm a code → save 10 single-use emergency codes (print/download, must tick "saved").
+  - Sign-in: password → 6-digit code, or an emergency code; optional "remember this computer for 30 days" (warned against on shared reception computers).
+  - Secret and emergency codes are stored encrypted with `BETTER_AUTH_SECRET`; 10 wrong codes lock the account for 15 minutes (plugin defaults).
+  - Lost phone with no emergency codes: the super-admin resets it after confirming identity (to build with the super-admin console; audited).
+- **Sign-in, sign-out and setup finish with a full page load** (`window.location.replace`), not `router.replace`: Next 16 keeps visited pages alive in the background, so typed passwords and codes would otherwise survive for the next person on a shared computer.
+- **Never `redirect()` from a server action into a localized page:** `next/root-params` isn't available while an action renders, so next-intl can't find the locale and the page 404s. Sign-out is a client button calling `/api/auth/sign-out`.
+
+Not built yet:
+- Super-admin two-step login (always required, no "remember this computer") and the 2FA reset tool.
+- Staff invites and password reset (needs email: Resend). Until then the owner/platform sets passwords.
+- Super-admin sign-in on `admin.` (platform admins table).
+- **Before production:** behind Render's proxy, make sure Better Auth reads the client IP from `X-Forwarded-For` (`advanced.ipAddress`), otherwise every visitor shares one rate-limit bucket.
 
 ## Files
 
