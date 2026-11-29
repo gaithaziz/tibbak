@@ -47,6 +47,8 @@ export async function getIdentity(tx: Tx, actor: Actor) {
     .limit(1);
   const settings = clinic.settings as { booking?: { enabled?: boolean }; setup?: { dismissed?: boolean } };
   return {
+    slug: clinic.slug,
+    logoKey: clinic.logoKey,
     nameAr: clinic.nameAr,
     nameEn: clinic.nameEn,
     brandColor: clinic.brandColor,

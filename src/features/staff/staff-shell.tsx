@@ -2,6 +2,7 @@ import { brandStyle } from "@/lib/brand";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
+import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Icon } from "@/components/ui/icons";
 import { QuickSearch } from "@/features/patients/quick-search";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -60,14 +61,9 @@ export async function StaffShell({
         return row?.until ?? null;
       });
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
-  const initial = ctx.clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0);
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
   const canBook = can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true });
-  const mark = (
-    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-brand text-[17px] font-semibold text-white">
-      {initial}
-    </span>
-  );
+  const mark = <ClinicMark slug={ctx.clinic.slug} logoKey={ctx.clinic.logoKey} nameAr={ctx.clinic.nameAr} />;
 
   return (
     <div className="min-h-screen bg-surface-3 md:flex" style={brandStyle(ctx.clinic.brandColor)}>

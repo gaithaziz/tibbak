@@ -4,9 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { brandStyle, contrastWithWhite, deriveBrand } from "@/lib/brand";
-import { saveIdentityAction } from "./clinic-actions";
+import { removeLogoAction, saveIdentityAction, uploadLogoAction } from "./clinic-actions";
+import { ClinicMark } from "./clinic-mark";
 
 type Initial = {
+  slug: string;
+  logoKey: string | null;
   nameAr: string;
   nameEn: string | null;
   brandColor: string;
@@ -18,6 +21,87 @@ type Initial = {
 
 const PRESETS = ["#0F5E58", "#1F5FBF", "#7A3FA0", "#B5483A", "#A66A00", "#3B4A57"];
 const field = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
+
+const LOGO_SIDE = 256;
+
+/** Shrinks the picked image in the browser to a small PNG (keeps transparency), so uploads stay tiny. */
+async function shrinkLogo(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, LOGO_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("encode");
+  return new File([blob], "logo.png", { type: "image/png" });
+}
+
+function LogoPicker({ slug, logoKey, nameAr }: { slug: string; logoKey: string | null; nameAr: string }) {
+  const t = useTranslations("Settings.clinic.logo");
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(t("errors.bad_type"));
+      const body = new FormData();
+      body.set("logo", await shrinkLogo(file));
+      const res = await uploadLogoAction(body);
+      if (res.ok) router.refresh();
+      else setError(t.has(`errors.${res.error}`) ? t(`errors.${res.error}`) : t("errors.unknown"));
+    } catch {
+      setError(t("errors.unknown"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 sm:col-span-2">
+      <span className="text-[14px] font-medium">{t("label")}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <ClinicMark slug={slug} logoKey={logoKey} nameAr={nameAr} size={56} className="border border-line" />
+        <label className="cursor-pointer rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2">
+          {busy ? t("uploading") : logoKey ? t("replace") : t("upload")}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              void pick(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {logoKey && (
+          <button
+            type="button"
+            disabled={busy}
+            className="text-[14px] text-red-text-2 hover:underline"
+            onClick={async () => {
+              setBusy(true);
+              await removeLogoAction();
+              setBusy(false);
+              router.refresh();
+            }}
+          >
+            {t("remove")}
+          </button>
+        )}
+      </div>
+      <p className="text-[13px] text-muted">{t("hint")}</p>
+      {error && (
+        <p role="alert" className="text-[14px] text-red-text-2">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function ClinicForm({ initial }: { initial: Initial }) {
   const t = useTranslations("Settings.clinic");
@@ -88,6 +172,7 @@ export function ClinicForm({ initial }: { initial: Initial }) {
             className={field}
           />
         </label>
+        <LogoPicker slug={initial.slug} logoKey={initial.logoKey} nameAr={f.nameAr} />
         <div className="flex flex-col gap-2 sm:col-span-2">
           <span className="text-[14px] font-medium">{t("color")}</span>
           <div className="flex flex-wrap items-center gap-2">
@@ -99,7 +184,7 @@ export function ClinicForm({ initial }: { initial: Initial }) {
                 aria-pressed={f.brandColor.toLowerCase() === c.toLowerCase()}
                 onClick={() => set("brandColor", c)}
                 style={{ backgroundColor: c }}
-                className="size-9 shrink-0 rounded-full ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-ink"
+                className="size-11 shrink-0 rounded-full ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-ink"
               />
             ))}
             <input
@@ -107,7 +192,7 @@ export function ClinicForm({ initial }: { initial: Initial }) {
               aria-label={t("color")}
               value={f.brandColor}
               onChange={(e) => set("brandColor", e.target.value)}
-              className="size-9 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
+              className="size-11 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
             />
           </div>
           <p className="text-[13px] text-muted">

@@ -328,6 +328,21 @@
         "forbidden": "You can't do this.",
         "unknown": "Something went wrong. Try again.",
         "read_only": "The clinic is in read-only mode."
+      },
+      "logo": {
+        "label": "Logo",
+        "upload": "Upload logo",
+        "replace": "Replace logo",
+        "uploading": "Uploading…",
+        "remove": "Remove",
+        "hint": "A PNG, JPG or WebP image. It is shrunk automatically and shows in the menu, on the sign-in page and on receipts.",
+        "errors": {
+          "bad_type": "The file must be a PNG, JPG or WebP image.",
+          "too_large": "The image is too large.",
+          "forbidden": "You can't do this.",
+          "read_only": "The clinic is in read-only mode.",
+          "unknown": "The logo couldn't be uploaded. Try again."
+        }
       }
     },
     "setup": {

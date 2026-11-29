@@ -1,4 +1,10 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getEnv } from "@/server/env";
 
@@ -84,4 +90,33 @@ export async function objectSize(key: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** Stores a small object from the server (clinic logos). Patient files never go through here. */
+export async function putObject(key: string, body: Uint8Array, mime: string): Promise<void> {
+  await s3().send(
+    new PutObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key, Body: body, ContentType: mime }),
+  );
+}
+
+export async function getObjectBytes(key: string): Promise<Uint8Array | null> {
+  try {
+    const res = await s3().send(new GetObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
+    return (await res.Body?.transformToByteArray()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  try {
+    await s3().send(new DeleteObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
+  } catch {
+    // An orphaned logo is harmless; never fail the request over it.
+  }
+}
+
+/** `clinics/{clinicId}/logo/{versionId}.{ext}` */
+export function clinicLogoKey(clinicId: string, versionId: string, mime: string): string {
+  return `clinics/${clinicId}/logo/${versionId}.${extensionFor(mime)}`;
 }

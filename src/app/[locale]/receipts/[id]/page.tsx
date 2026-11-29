@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Page, PageSkeleton } from "@/components/ui/page";
 import { PrintButton } from "@/features/billing/print-button";
 import { getReceipt } from "@/features/billing/service";
@@ -60,7 +61,16 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
               aria-label={t("title")}
               className="mx-auto max-w-md rounded-card border border-line bg-surface p-6 print:border-0 print:p-0"
             >
-              <header className="border-b border-line-soft pb-4 text-center">
+              <header className="flex flex-col items-center border-b border-line-soft pb-4 text-center">
+                {ctx.clinic.logoKey && (
+                  <ClinicMark
+                    slug={ctx.clinic.slug}
+                    logoKey={ctx.clinic.logoKey}
+                    nameAr={ctx.clinic.nameAr}
+                    size={56}
+                    className="mb-2"
+                  />
+                )}
                 <p className="text-[18px] font-semibold">{clinicName}</p>
                 <h1 className="mt-1 text-[15px] text-muted">{t("title")}</h1>
               </header>

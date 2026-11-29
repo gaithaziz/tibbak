@@ -1,3 +1,4 @@
+import { ClinicMark } from "@/features/settings/clinic-mark";
 import { brandStyle } from "@/lib/brand";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -35,9 +36,7 @@ async function ClinicLogin() {
       style={brandStyle(clinic.brandColor)}
     >
       <div className="mb-6 flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-button bg-brand text-lg font-semibold text-white">
-          {clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0)}
-        </span>
+        <ClinicMark slug={clinic.slug} logoKey={clinic.logoKey} nameAr={clinic.nameAr} size={40} />
         <div>
           <h1 className="text-[18px] font-semibold leading-tight">{name}</h1>
           <p className="text-[14px] text-muted">{t("subtitle")}</p>
