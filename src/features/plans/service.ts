@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { isValidTooth } from "@/features/dental/fdi";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -188,4 +188,16 @@ export async function listPlans(tx: Tx, a: Actor, patientId: string): Promise<Pl
       remainingFils: sum(live) - done,
     };
   });
+}
+
+/** The next thing to do for the patient: the earliest-phase planned or booked item across their plans. */
+export async function nextPlannedItem(tx: Tx, a: Actor, patientId: string) {
+  assertChart(a, "read");
+  const [row] = await tx
+    .select({ description: planItems.description, tooth: planItems.tooth, status: planItems.status })
+    .from(planItems)
+    .where(and(eq(planItems.patientId, patientId), inArray(planItems.status, ["planned", "booked"])))
+    .orderBy(asc(planItems.phase), asc(planItems.createdAt))
+    .limit(1);
+  return row ?? null;
 }

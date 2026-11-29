@@ -183,6 +183,13 @@
       "when": 1795961372983,
       "tag": "0025_treatment_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795992278786,
+      "tag": "0026_dental_chart",
+      "breakpoints": true
     }
   ]
 }

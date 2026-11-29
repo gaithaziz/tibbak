@@ -568,7 +568,8 @@
       "files": "Files",
       "forms": "Forms",
       "progress": "Progress",
-      "plan": "Plan"
+      "plan": "Plan",
+      "dental": "Teeth"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -1007,5 +1008,46 @@
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "Dental": {
+    "tooth": "Tooth",
+    "chartLabel": "Tooth chart",
+    "pick": "Pick a tooth on the chart.",
+    "noFindings": "No findings on this tooth.",
+    "condition": "Condition",
+    "surface": "Surface",
+    "status": "Status",
+    "wholeTooth": "Whole tooth",
+    "add": "Add",
+    "history": "History",
+    "showPrimary": "Show primary teeth",
+    "hidePrimary": "Hide primary teeth",
+    "legend": "FDI numbering: the patient's right is on the left of the screen. Black: treated, amber outline: planned, red: decay.",
+    "conditions": {
+      "healthy": "Healthy",
+      "decay": "Decay",
+      "filling": "Filling",
+      "crown": "Crown",
+      "root_canal": "Root canal",
+      "missing": "Missing",
+      "implant": "Implant"
+    },
+    "statuses": {
+      "existing": "Existing",
+      "planned": "Planned",
+      "done": "Done"
+    },
+    "surfaces": {
+      "m": "Mesial",
+      "d": "Distal",
+      "o": "Occlusal",
+      "b": "Buccal",
+      "l": "Lingual"
+    },
+    "nextPlanned": "Next treatment",
+    "errors": {
+      "invalid": "Couldn't save. Check the selection."
+    },
+    "summary": "Teeth"
   }
 }

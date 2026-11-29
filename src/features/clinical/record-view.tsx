@@ -4,6 +4,8 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { ToothChart } from "@/features/dental/tooth-chart";
+import type { ChartEntry } from "@/features/dental/state";
 import { getPack } from "@/features/packs";
 import { PlansTab } from "@/features/plans/plans-tab";
 import type { PlanView } from "@/features/plans/service";
@@ -31,6 +33,7 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  chart,
   plans,
   canChart,
   pack,
@@ -38,13 +41,14 @@ export async function RecordView({
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan";
+  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  chart: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[] | null;
   plans: PlanView[] | null;
   canChart: boolean;
   pack: string;
@@ -62,6 +66,7 @@ export async function RecordView({
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
     ["forms", t("tabs.forms")],
+    ...(getPack(pack).widgets.includes("tooth_chart") ? ([["dental", t("tabs.dental")]] as const) : []),
     ["progress", t("tabs.progress")],
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
@@ -136,13 +141,13 @@ export async function RecordView({
           </dl>
         </aside>
         <div className="min-w-0">
-          <nav aria-label={t("tabsLabel")} className="flex gap-1 border-b border-line">
+          <nav aria-label={t("tabsLabel")} className="flex gap-1 overflow-x-auto border-b border-line">
             {tabs.map(([key, label]) => (
               <Link
                 key={key}
                 href={`${base}?tab=${key}`}
                 aria-current={key === tab ? "page" : undefined}
-                className={`-mb-px border-b-2 px-3 py-2 text-[15px] ${key === tab ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[15px] ${key === tab ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
                 {label}
                 {key === "tests" && pendingTests > 0 && (
@@ -153,6 +158,10 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "dental" && chart && (
+            <ToothChart patientId={patient.id} entries={chart} canWrite={canChart} />
+          )}
 
           {tab === "plan" && plans && (
             <PlansTab

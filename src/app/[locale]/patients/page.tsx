@@ -6,6 +6,9 @@ import { z } from "zod";
 import { pendingOrdersForUpload } from "@/features/clinical/service";
 import { listPatientAppointments } from "@/features/appointments/service";
 import { listOpenInvoices, patientBalance } from "@/features/billing/service";
+import { DentalSummary } from "@/features/dental/summary";
+import { listChartEntries } from "@/features/dental/service";
+import { nextPlannedItem } from "@/features/plans/service";
 import { getPack } from "@/features/packs";
 import { PackagesSection } from "@/features/packages/packages-section";
 import { listPackages } from "@/features/packages/service";
@@ -101,6 +104,10 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       openInvoices:
         p && can(ctx.member, "settings.manage", { mode: "read" }) ? await listOpenInvoices(tx, actor, p) : [],
       pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
+      dental:
+        p && ctx.clinic.specialtyPack === "dental" && can(ctx.member, "chart.view_edit")
+          ? { entries: await listChartEntries(tx, actor, p), next: await nextPlannedItem(tx, actor, p) }
+          : null,
       packages: p ? await listPackages(tx, p) : [],
       sellable: p
         ? await tx
@@ -136,7 +143,9 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           pendingOrders={pending}
           closeHref={closeHref}
           extra={
-            open && showPackages ? (
+            open && data.dental ? (
+              <DentalSummary entries={data.dental.entries} next={data.dental.next} locale={locale} />
+            ) : open && showPackages ? (
               <PackagesSection
                 patientId={open.id}
                 packages={data.packages}

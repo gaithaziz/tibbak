@@ -65,11 +65,13 @@ export async function ProgressTab({
             >
               {last ? (
                 <>
-                  <p className="flex items-baseline gap-2">
+                  <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="num text-[28px] font-semibold">{fmt(last.value, locale)}</span>
                     <span className="text-[14px] text-muted">{def.unit}</span>
                     {delta !== null && delta !== 0 && (
-                      <span className={`num text-[14px] ${better ? "text-good-text" : "text-amber-text"}`}>
+                      <span
+                        className={`num basis-full text-[14px] ${better ? "text-good-text" : "text-amber-text"}`}
+                      >
                         {delta > 0 ? "+" : "−"}
                         {fmt(Math.abs(delta), locale)} {t("sinceFirst")}
                       </span>

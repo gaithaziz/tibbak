@@ -52,28 +52,24 @@ describe.skipIf(!appUrl || !ownerUrl)("treatment plans (real Postgres)", () => {
       asst: "assistant",
       rec: "receptionist",
     };
-    await owner
-      .insert(members)
-      .values(
-        (Object.keys(ids) as (keyof typeof ids)[]).map((k) => ({
-          id: ids[k],
-          clinicId: clinicA,
-          userId: userIds[k],
-          role: roles[k],
-          isPractitioner: k === "doc",
-          status: "active" as const,
-        })),
-      );
-    await owner
-      .insert(patients)
-      .values({
-        id: patient,
+    await owner.insert(members).values(
+      (Object.keys(ids) as (keyof typeof ids)[]).map((k) => ({
+        id: ids[k],
         clinicId: clinicA,
-        fileNo: 1,
-        nameAr: "مريض",
-        phone: "+962794000001",
-        phoneKey: "794000001",
-      });
+        userId: userIds[k],
+        role: roles[k],
+        isPractitioner: k === "doc",
+        status: "active" as const,
+      })),
+    );
+    await owner.insert(patients).values({
+      id: patient,
+      clinicId: clinicA,
+      fileNo: 1,
+      nameAr: "مريض",
+      phone: "+962794000001",
+      phoneKey: "794000001",
+    });
   });
 
   afterAll(async () => {

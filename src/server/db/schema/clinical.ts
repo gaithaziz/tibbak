@@ -128,6 +128,35 @@ export const trackedMeasurements = pgTable(
   ],
 );
 
+export type ToothCondition = "healthy" | "decay" | "filling" | "crown" | "root_canal" | "missing" | "implant";
+export type ToothStatus = "existing" | "planned" | "done";
+
+/**
+ * The dental chart as a log of findings: a tooth (FDI) and optional surface get a condition and a status. The current
+ * picture is the latest entry per tooth and surface; "healthy" clears one. Append-only, never edited or deleted.
+ */
+export const dentalChartEntries = pgTable(
+  "dental_chart_entries",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    tooth: integer("tooth").notNull(),
+    /** m, d, o, b or l; null means the whole tooth. */
+    surface: text("surface"),
+    condition: text("condition").$type<ToothCondition>().notNull(),
+    status: text("status").$type<ToothStatus>().notNull(),
+    visitId: uuid("visit_id").references(() => visits.id),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("dental_chart_clinic_patient_idx").on(t.clinicId, t.patientId, t.tooth), tenantIsolation()],
+);
+
 export type PlanItemStatus = "planned" | "booked" | "done" | "cancelled";
 
 /** A patient's treatment plan: phases of priced items, optionally per tooth (FDI). Items are cancelled, never deleted. */
