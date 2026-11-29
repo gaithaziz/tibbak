@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "credentials_managed" boolean DEFAULT false NOT NULL;

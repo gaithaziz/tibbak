@@ -141,6 +141,13 @@
       "when": 1795957835449,
       "tag": "0019_superadmin_grants_2",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795958108627,
+      "tag": "0020_members_credentials_managed",
+      "breakpoints": true
     }
   ]
 }

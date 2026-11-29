@@ -1,0 +1,241 @@
+import { hashPassword } from "better-auth/crypto";
+import { and, count, eq, ne } from "drizzle-orm";
+import { generateOneTimePassword, practitionerLimit } from "@/features/admin/rules";
+import { audit } from "@/server/audit";
+import type { StaffActor } from "@/server/action";
+import type { Tx } from "@/server/db";
+import { accounts, clinics, members, sessions, users } from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
+import { can } from "@/server/permissions/can";
+import { ForbiddenError } from "@/server/permissions/errors";
+import type { RoleKey } from "@/server/permissions/matrix";
+
+/**
+ * Team management (docs/MVP-COMPLETION-PLAN.md › M1.3). Owner only (`settings.manage`). The owner role is
+ * never granted or taken away here (the platform does that), so a clinic can't lock itself out.
+ */
+
+export const ASSIGNABLE_ROLES = [
+  "doctor",
+  "receptionist",
+  "accountant",
+  "assistant",
+] as const satisfies readonly RoleKey[];
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+export type TeamError =
+  "email_in_use" | "seat_limit" | "not_found" | "owner_protected" | "self" | "not_managed";
+
+function assertOwner(actor: StaffActor) {
+  if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
+    throw new ForbiddenError();
+}
+
+async function seats(tx: Tx, clinicId: string) {
+  const [clinic] = await tx
+    .select({ plan: clinics.plan, extra: clinics.extraPractitioners })
+    .from(clinics)
+    .where(eq(clinics.id, clinicId));
+  const [used] = await tx
+    .select({ n: count() })
+    .from(members)
+    .where(
+      and(eq(members.clinicId, clinicId), eq(members.status, "active"), eq(members.isPractitioner, true)),
+    );
+  return { limit: clinic ? practitionerLimit(clinic.plan, clinic.extra) : 0, used: Number(used?.n ?? 0) };
+}
+
+export async function listTeam(tx: Tx, actor: StaffActor) {
+  assertOwner(actor);
+  const rows = await tx
+    .select({
+      memberId: members.id,
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      role: members.role,
+      isPractitioner: members.isPractitioner,
+      status: members.status,
+      managed: members.credentialsManaged,
+      twoFactorEnabled: users.twoFactorEnabled,
+    })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(eq(members.clinicId, actor.clinicId))
+    .orderBy(members.createdAt);
+  return { rows, seats: await seats(tx, actor.clinicId) };
+}
+
+export type AddResult =
+  { ok: true; email: string; oneTimePassword: string } | { ok: false; error: TeamError };
+
+/** Adds a person with a one-time password (shown once; they must change it at first sign-in). */
+export async function addMember(
+  tx: Tx,
+  actor: StaffActor,
+  input: { name: string; email: string; role: AssignableRole; isPractitioner: boolean },
+): Promise<AddResult> {
+  assertOwner(actor);
+  const email = input.email.trim().toLowerCase();
+  const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
+  // An existing account may belong to another clinic; joining it to this one comes with email invites (M1.4).
+  if (existing) return { ok: false, error: "email_in_use" };
+  if (input.isPractitioner) {
+    const s = await seats(tx, actor.clinicId);
+    if (s.limit !== null && s.used >= s.limit) return { ok: false, error: "seat_limit" };
+  }
+  const password = generateOneTimePassword();
+  const userId = uuidv7();
+  await tx
+    .insert(users)
+    .values({ id: userId, email, name: input.name.trim(), emailVerified: true, mustChangePassword: true });
+  await tx.insert(accounts).values({
+    id: uuidv7(),
+    userId,
+    accountId: userId,
+    providerId: "credential",
+    password: await hashPassword(password),
+  });
+  const [member] = await tx
+    .insert(members)
+    .values({
+      clinicId: actor.clinicId,
+      userId,
+      role: input.role,
+      isPractitioner: input.isPractitioner,
+      status: "active",
+      credentialsManaged: true,
+    })
+    .returning({ id: members.id });
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "member.add",
+    entity: "member",
+    entityId: member.id,
+  });
+  return { ok: true, email, oneTimePassword: password };
+}
+
+async function target(tx: Tx, actor: StaffActor, memberId: string) {
+  const [m] = await tx
+    .select()
+    .from(members)
+    .where(and(eq(members.id, memberId), eq(members.clinicId, actor.clinicId)));
+  return m ?? null;
+}
+
+type Change = { ok: true } | { ok: false; error: TeamError };
+
+export async function changeRole(
+  tx: Tx,
+  actor: StaffActor,
+  memberId: string,
+  role: AssignableRole,
+): Promise<Change> {
+  assertOwner(actor);
+  const m = await target(tx, actor, memberId);
+  if (!m) return { ok: false, error: "not_found" };
+  if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  await tx.update(members).set({ role }).where(eq(members.id, m.id));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "member.role",
+    entity: "member",
+    entityId: m.id,
+    reason: `${m.role} → ${role}`,
+  });
+  return { ok: true };
+}
+
+/** Practitioner seats are limited by the plan; the refusal never removes anyone. */
+export async function setPractitioner(
+  tx: Tx,
+  actor: StaffActor,
+  memberId: string,
+  value: boolean,
+): Promise<Change> {
+  assertOwner(actor);
+  const m = await target(tx, actor, memberId);
+  if (!m) return { ok: false, error: "not_found" };
+  if (value && !m.isPractitioner && m.status === "active") {
+    const s = await seats(tx, actor.clinicId);
+    if (s.limit !== null && s.used >= s.limit) return { ok: false, error: "seat_limit" };
+  }
+  await tx.update(members).set({ isPractitioner: value }).where(eq(members.id, m.id));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "member.practitioner",
+    entity: "member",
+    entityId: m.id,
+    reason: String(value),
+  });
+  return { ok: true };
+}
+
+/** Disabling signs the person out everywhere; their history stays. Nobody can disable the owner or themselves. */
+export async function setActive(
+  tx: Tx,
+  actor: StaffActor,
+  memberId: string,
+  active: boolean,
+): Promise<Change> {
+  assertOwner(actor);
+  const m = await target(tx, actor, memberId);
+  if (!m) return { ok: false, error: "not_found" };
+  if (m.userId === actor.userId) return { ok: false, error: "self" };
+  if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  if (active && m.isPractitioner) {
+    const s = await seats(tx, actor.clinicId);
+    if (s.limit !== null && s.used >= s.limit) return { ok: false, error: "seat_limit" };
+  }
+  await tx
+    .update(members)
+    .set({ status: active ? "active" : "disabled" })
+    .where(and(eq(members.id, m.id), ne(members.role, "owner")));
+  if (!active) await tx.delete(sessions).where(eq(sessions.userId, m.userId));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: active ? "member.enable" : "member.disable",
+    entity: "member",
+    entityId: m.id,
+  });
+  return { ok: true };
+}
+
+export type PasswordResult =
+  { ok: true; email: string; oneTimePassword: string } | { ok: false; error: TeamError };
+
+/** A new one-time password, only for accounts this clinic created: others may belong to another clinic too. */
+export async function resetPassword(tx: Tx, actor: StaffActor, memberId: string): Promise<PasswordResult> {
+  assertOwner(actor);
+  const m = await target(tx, actor, memberId);
+  if (!m) return { ok: false, error: "not_found" };
+  if (m.userId === actor.userId) return { ok: false, error: "self" };
+  if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  if (!m.credentialsManaged) return { ok: false, error: "not_managed" };
+  const password = generateOneTimePassword();
+  await tx
+    .update(accounts)
+    .set({ password: await hashPassword(password) })
+    .where(and(eq(accounts.userId, m.userId), eq(accounts.providerId, "credential")));
+  await tx.update(users).set({ mustChangePassword: true }).where(eq(users.id, m.userId));
+  await tx.delete(sessions).where(eq(sessions.userId, m.userId));
+  const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, m.userId));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "member.password_reset",
+    entity: "member",
+    entityId: m.id,
+  });
+  return { ok: true, email: u?.email ?? "", oneTimePassword: password };
+}

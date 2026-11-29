@@ -120,6 +120,11 @@ export const members = pgTable(
     /** Overrides the role's default discount limit (docs/DOMAIN.md › Roles and permissions). */
     discountLimitPct: integer("discount_limit_pct"),
     status: text("status").$type<MemberStatus>().notNull().default("invited"),
+    /**
+     * The clinic created this person's account (one-time password), so its owner may issue a new one.
+     * Never true for an account that existed before, which could belong to another clinic too.
+     */
+    credentialsManaged: boolean("credentials_managed").notNull().default(false),
     ...timestamps,
   },
   (t) => [

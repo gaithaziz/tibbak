@@ -294,6 +294,10 @@
         "unknown": "Couldn't save. Try again.",
         "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
       }
+    },
+    "team": {
+      "title": "Team",
+      "hint": "Who works in the clinic, their roles and practitioner seats"
     }
   },
   "Appointments": {
@@ -778,6 +782,44 @@
       "same": "Choose a password different from the temporary one.",
       "wrong": "The temporary password is wrong.",
       "signed_out": "Your session ended. Sign in again."
+    }
+  },
+  "Team": {
+    "title": "Team",
+    "back": "Settings",
+    "members": "Members",
+    "seats": "Practitioner seats {used} of {limit}",
+    "add": "Add a member",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "practitioner": "Treats patients (uses a practitioner seat)",
+    "seatsFull": "Practitioner seats are full. Upgrade the plan or ask the Tebbak team for more.",
+    "create": "Add",
+    "cancel": "Cancel",
+    "done": "Done",
+    "disabled": "Disabled",
+    "you": "You",
+    "disable": "Disable",
+    "enable": "Re-enable",
+    "newPassword": "New one-time password",
+    "otp": {
+      "title": "One-time password",
+      "body": "Shown once. Hand it to the person; they must change it at first sign-in.",
+      "email": "Email",
+      "password": "Password"
+    },
+    "errors": {
+      "unknown": "Something went wrong. Try again.",
+      "forbidden": "You can't do this.",
+      "invalid": "Check the details entered.",
+      "read_only": "The clinic is in read-only mode.",
+      "email_in_use": "That email already has an account.",
+      "seat_limit": "Your plan's practitioner seats are full. Upgrade the plan or contact the Tebbak team.",
+      "not_found": "Member not found.",
+      "owner_protected": "The owner can't be changed from here.",
+      "self": "You can't do this to yourself.",
+      "not_managed": "The clinic didn't create this account; the person resets their own password."
     }
   }
 }

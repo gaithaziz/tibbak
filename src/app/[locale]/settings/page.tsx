@@ -20,7 +20,7 @@ export default function SettingsPage() {
             <Page>
               <PageHeader title={t("title")} />
               <ul className="grid gap-4 sm:grid-cols-2">
-                {(["services", "hours"] as const).map((key) => (
+                {(["services", "hours", "team"] as const).map((key) => (
                   <li key={key}>
                     <Link
                       href={`/settings/${key}`}
