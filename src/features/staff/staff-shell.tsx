@@ -11,7 +11,8 @@ import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
 import { and, gt, isNull, max } from "drizzle-orm";
 import type { Locale } from "@/i18n/routing";
-import { formatTime } from "@/lib/format";
+import { formatDate, formatTime } from "@/lib/format";
+import { GRACE_DAYS, coverageEnd } from "@/features/admin/rules";
 import { withTenant } from "@/server/db";
 import { supportGrants } from "@/server/db/schema";
 
@@ -60,6 +61,7 @@ export async function StaffShell({
           .where(and(isNull(supportGrants.endedAt), gt(supportGrants.expiresAt, new Date())));
         return row?.until ?? null;
       });
+  const renewalNotice = renewalMessage(ctx.clinic, locale as Locale, t);
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
   const canBook = can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true });
@@ -171,6 +173,14 @@ export async function StaffShell({
             {t(ctx.support ? "viewing" : "banner", { time: formatTime(supportUntil, locale as Locale) })}
           </p>
         )}
+        {renewalNotice && (
+          <p
+            role="status"
+            className="border-b border-amber-line bg-amber-bg px-4 py-2 text-[14px] text-amber-text sm:px-8"
+          >
+            {renewalNotice}
+          </p>
+        )}
         {ctx.clinic.status === "read_only" && (
           <p
             role="status"
@@ -219,4 +229,28 @@ export async function AccessMessage({ reason }: { reason: "not_member" | "clinic
       </div>
     </main>
   );
+}
+
+const TRIAL_WARNING_DAYS = 7;
+
+/** Tells everyone what's coming: the trial ending soon, or an overdue renewal and the day read-only mode starts. */
+function renewalMessage(
+  clinic: { status: string; trialEndsAt: Date | null; paidUntil: Date | null },
+  locale: Locale,
+  t: (key: "trialEnding" | "pastDue", values: { date: string }) => string,
+): string | null {
+  const end = coverageEnd(clinic);
+  if (!end) return null;
+  if (clinic.status === "past_due") {
+    return t("pastDue", { date: formatDate(new Date(end.getTime() + GRACE_DAYS * 86_400_000), locale) });
+  }
+  const daysLeft = (end.getTime() - Date.now()) / 86_400_000;
+  if (
+    (clinic.status === "trial" || clinic.status === "active") &&
+    daysLeft >= 0 &&
+    daysLeft <= TRIAL_WARNING_DAYS
+  ) {
+    return t("trialEnding", { date: formatDate(end, locale) });
+  }
+  return null;
 }

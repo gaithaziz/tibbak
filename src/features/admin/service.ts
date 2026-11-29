@@ -172,6 +172,8 @@ export async function createClinic(
     const email = input.owner.email.trim().toLowerCase();
     let [user] = await tx.select().from(users).where(eq(users.email, email));
     let oneTimePassword: string | null = null;
+    // An account that is now shared with another clinic can no longer be reset by the clinic that made it.
+    if (user) await tx.update(users).set({ managedByClinicId: null }).where(eq(users.id, user.id));
     if (!user) {
       oneTimePassword = generateOneTimePassword();
       [user] = await tx

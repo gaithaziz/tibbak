@@ -18,11 +18,16 @@ describe("lifecycleStatus", () => {
     expect(lifecycleStatus({ ...base, status: "past_due" }, d("2026-12-10T00:00:00Z"))).toBe("read_only");
     expect(lifecycleStatus({ ...base, status: "read_only" }, d("2027-01-15T00:00:00Z"))).toBe("suspended");
   });
-  it("is active while paid, and never moves a clinic back up without a payment", () => {
+  it("never changes a status inside the covered period, so manual changes survive the nightly pass", () => {
     const paid = { trialEndsAt: base.trialEndsAt, paidUntil: d("2027-01-01T00:00:00Z") };
-    expect(lifecycleStatus({ ...paid, status: "trial" }, d("2026-12-15T00:00:00Z"))).toBe("active");
-    expect(lifecycleStatus({ ...paid, status: "read_only" }, d("2026-12-15T00:00:00Z"))).toBe("active");
-    expect(lifecycleStatus({ ...paid, status: "suspended" }, d("2026-12-15T00:00:00Z"))).toBe("suspended");
+    for (const status of ["trial", "active", "past_due", "read_only", "suspended"] as const) {
+      expect(lifecycleStatus({ ...paid, status }, d("2026-12-15T00:00:00Z"))).toBe(status);
+    }
+    expect(lifecycleStatus({ ...base, status: "active" }, d("2026-11-15T00:00:00Z"))).toBe("active");
+  });
+  it("still moves down after coverage ends and never moves back up without a payment", () => {
+    const paid = { trialEndsAt: base.trialEndsAt, paidUntil: d("2027-01-01T00:00:00Z") };
+    expect(lifecycleStatus({ ...paid, status: "active" }, d("2027-01-05T00:00:00Z"))).toBe("past_due");
     expect(lifecycleStatus({ ...base, status: "suspended" }, d("2026-12-05T00:00:00Z"))).toBe("suspended");
   });
   it("never archives on its own", () => {

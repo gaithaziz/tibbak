@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Better Auth tables (platform-level, not per clinic, so no RLS). Property names must match
@@ -17,6 +17,11 @@ export const users = pgTable("users", {
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   /** Set when someone else chose the password (one-time password from the platform or the owner). */
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  /**
+   * The clinic whose owner created this account (one-time password), who may issue a new one. Cleared when
+   * the platform gives the person a role in another clinic, so no clinic can reset a shared account.
+   */
+  managedByClinicId: uuid("managed_by_clinic_id"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

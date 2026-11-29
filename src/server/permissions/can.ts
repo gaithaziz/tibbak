@@ -5,6 +5,8 @@ export type MemberForPermissions = {
   role: RoleKey;
   /** Per-member discount limit; overrides the role default. */
   discountLimitPct?: number | null;
+  /** A platform admin looking in under a support grant: never allowed to write or upload. */
+  readOnly?: boolean;
 };
 
 export type PermissionContext = {
@@ -29,6 +31,7 @@ export function can(member: MemberForPermissions, key: PermissionKey, ctx: Permi
   const grant = grantOf(member, key);
   if (!grant) return false;
   const mode = ctx.mode ?? "read";
+  if (member.readOnly && mode !== "read") return false;
 
   switch (grant.level) {
     case "full":

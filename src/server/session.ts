@@ -12,7 +12,7 @@ const OPEN_STATUSES = new Set(["trial", "active", "past_due", "read_only"]);
 
 type StaffData = {
   clinic: NonNullable<Awaited<ReturnType<typeof getCurrentClinic>>>;
-  member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>>;
+  member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>> & { readOnly?: boolean };
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   /** Set when a Tebbak platform admin is looking in under a support grant: read-only, nothing is written. */
   support?: { expiresAt: Date };
@@ -62,7 +62,7 @@ export async function getStaffContext(): Promise<StaffContext> {
       .from(members)
       .where(and(eq(members.role, "owner"), eq(members.status, "active")))
       .limit(1);
-    return owner ? { member: owner, support: { expiresAt: grant.expiresAt } } : null;
+    return owner ? { member: { ...owner, readOnly: true }, support: { expiresAt: grant.expiresAt } } : null;
   });
   if (!found) return { kind: "not_member" };
   if (!found.support && !OPEN_STATUSES.has(clinic.status)) return { kind: "clinic_closed" };

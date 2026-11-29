@@ -79,7 +79,8 @@ async function Home() {
         // Tomorrow's reminders (manual mode). Built here as well as by the daily job, so the list is
         // right even if the job hasn't run; idempotent.
         const reminderRows = await withTenant(ctx.clinic.id, async (tx) => {
-          await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
+          // A support session only looks: it never builds the list.
+          if (!ctx.support) await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
           return listReminders(tx, actor, addDays(dateKey, 1));
         });
         const canFlow: Record<string, boolean> = {};

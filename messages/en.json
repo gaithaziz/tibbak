@@ -24,7 +24,9 @@
     "security": "Security",
     "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed.",
     "banner": "The Tebbak support team is viewing this clinic (read-only) until {time}.",
-    "viewing": "Support access: read-only until {time}. Nothing can be changed."
+    "viewing": "Support access: read-only until {time}. Nothing can be changed.",
+    "trialEnding": "The clinic's subscription ends on {date}. Contact the Tebbak team to renew.",
+    "pastDue": "The clinic's renewal is overdue. Unless it is renewed by {date}, the clinic becomes read-only."
   },
   "Login": {
     "title": "Sign in",
@@ -876,12 +878,13 @@
       "forbidden": "You can't do this.",
       "invalid": "Check the details entered.",
       "read_only": "The clinic is in read-only mode.",
-      "email_in_use": "That email already has an account.",
       "seat_limit": "Your plan's practitioner seats are full. Upgrade the plan or contact the Tebbak team.",
       "not_found": "Member not found.",
       "owner_protected": "The owner can't be changed from here.",
       "self": "You can't do this to yourself.",
-      "not_managed": "The clinic didn't create this account; the person resets their own password."
+      "not_managed": "The clinic didn't create this account; the person resets their own password.",
+      "email_unavailable": "This email can't be added. Try another one or contact the Tebbak team.",
+      "too_many": "Too many attempts. Try again later."
     }
   }
 }

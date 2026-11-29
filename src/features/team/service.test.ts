@@ -113,7 +113,7 @@ describe.skipIf(!appUrl || !ownerUrl)("team management (real Postgres)", () => {
         isPractitioner: false,
       }),
     );
-    expect(dup).toEqual({ ok: false, error: "email_in_use" });
+    expect(dup).toEqual({ ok: false, error: "email_unavailable" });
   });
 
   it("enforces practitioner seats on add and on turning someone into one, and never removes anyone", async () => {
@@ -185,6 +185,32 @@ describe.skipIf(!appUrl || !ownerUrl)("team management (real Postgres)", () => {
     const mona = team.rows.find((r) => r.email === `mona-${tag}@test.test`)!;
     const res = await inClinic((tx) => resetPassword(tx, asOwner, mona.memberId));
     expect(res.ok).toBe(true);
+  });
+
+  it("limits repeated refusals so emails can't be probed", async () => {
+    let last: unknown;
+    for (let i = 0; i < 6; i++) {
+      last = await inClinic((tx) =>
+        addMember(tx, asOwner, {
+          name: "x",
+          email: `OLD-${tag}@test.test`,
+          role: "doctor",
+          isPractitioner: false,
+        }),
+      );
+    }
+    expect(last).toEqual({ ok: false, error: "too_many" });
+  });
+
+  it("stops a clinic resetting an account that is now shared with another clinic", async () => {
+    const team = await inClinic((tx) => listTeam(tx, asOwner));
+    const mona = team.rows.find((r) => r.email === `mona-${tag}@test.test`)!;
+    // The platform gives Mona a role elsewhere: the flag is cleared.
+    await owner.update(users).set({ managedByClinicId: null }).where(eq(users.id, mona.userId));
+    expect(await inClinic((tx) => resetPassword(tx, asOwner, mona.memberId))).toEqual({
+      ok: false,
+      error: "not_managed",
+    });
   });
 
   it("can't touch a member of another clinic", async () => {

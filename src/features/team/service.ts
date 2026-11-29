@@ -1,10 +1,10 @@
 import { hashPassword } from "better-auth/crypto";
-import { and, count, eq, ne } from "drizzle-orm";
+import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { generateOneTimePassword, practitionerLimit } from "@/features/admin/rules";
 import { audit } from "@/server/audit";
 import type { StaffActor } from "@/server/action";
 import type { Tx } from "@/server/db";
-import { accounts, clinics, members, sessions, users } from "@/server/db/schema";
+import { accounts, auditLog, clinics, members, sessions, users } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
@@ -24,7 +24,7 @@ export const ASSIGNABLE_ROLES = [
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export type TeamError =
-  "email_in_use" | "seat_limit" | "not_found" | "owner_protected" | "self" | "not_managed";
+  "email_unavailable" | "too_many" | "seat_limit" | "not_found" | "owner_protected" | "self" | "not_managed";
 
 function assertOwner(actor: StaffActor) {
   if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
@@ -56,7 +56,7 @@ export async function listTeam(tx: Tx, actor: StaffActor) {
       role: members.role,
       isPractitioner: members.isPractitioner,
       status: members.status,
-      managed: members.credentialsManaged,
+      managed: sql<boolean>`coalesce(${users.managedByClinicId} = ${members.clinicId}, false)`,
       twoFactorEnabled: users.twoFactorEnabled,
     })
     .from(members)
@@ -79,7 +79,29 @@ export async function addMember(
   const email = input.email.trim().toLowerCase();
   const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
   // An existing account may belong to another clinic; joining it to this one comes with email invites (M1.4).
-  if (existing) return { ok: false, error: "email_in_use" };
+  // The refusal is deliberately vague, and repeated refusals are limited, so owners can't probe which emails
+  // have accounts elsewhere.
+  if (existing) {
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.clinicId, actor.clinicId),
+          eq(auditLog.action, "member.add_refused"),
+          gt(auditLog.at, new Date(Date.now() - 3_600_000)),
+        ),
+      );
+    if (Number(recent?.n ?? 0) >= 5) return { ok: false, error: "too_many" };
+    await audit(tx, {
+      clinicId: actor.clinicId,
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "member.add_refused",
+      entity: "member",
+    });
+    return { ok: false, error: "email_unavailable" };
+  }
   if (input.isPractitioner) {
     const s = await seats(tx, actor.clinicId);
     if (s.limit !== null && s.used >= s.limit) return { ok: false, error: "seat_limit" };
@@ -88,7 +110,14 @@ export async function addMember(
   const userId = uuidv7();
   await tx
     .insert(users)
-    .values({ id: userId, email, name: input.name.trim(), emailVerified: true, mustChangePassword: true });
+    .values({
+      id: userId,
+      email,
+      name: input.name.trim(),
+      emailVerified: true,
+      mustChangePassword: true,
+      managedByClinicId: actor.clinicId,
+    });
   await tx.insert(accounts).values({
     id: uuidv7(),
     userId,
@@ -104,7 +133,6 @@ export async function addMember(
       role: input.role,
       isPractitioner: input.isPractitioner,
       status: "active",
-      credentialsManaged: true,
     })
     .returning({ id: members.id });
   await audit(tx, {
@@ -220,7 +248,11 @@ export async function resetPassword(tx: Tx, actor: StaffActor, memberId: string)
   if (!m) return { ok: false, error: "not_found" };
   if (m.userId === actor.userId) return { ok: false, error: "self" };
   if (m.role === "owner") return { ok: false, error: "owner_protected" };
-  if (!m.credentialsManaged) return { ok: false, error: "not_managed" };
+  const [account] = await tx
+    .select({ managedBy: users.managedByClinicId })
+    .from(users)
+    .where(eq(users.id, m.userId));
+  if (account?.managedBy !== actor.clinicId) return { ok: false, error: "not_managed" };
   const password = generateOneTimePassword();
   await tx
     .update(accounts)

@@ -287,3 +287,13 @@ Automated WhatsApp (Embedded Signup, coexistence, confirm/cancel webhooks, deliv
 - Built: logo upload on `/settings/clinic` (owner only). The browser shrinks the image to at most 256px PNG; a server action checks the file's real bytes (PNG, JPEG or WebP, 400 KB max, never SVG), stores it in the private bucket under `clinics/{id}/logo/{version}.ext`, replaces and deletes the old object, audited. `/api/logo/{slug}` serves it (public like the clinic name, cacheable because the URL carries the version, `nosniff` and a locked-down CSP). The logo replaces the letter mark in the sidebar, phone bar and sign-in page, and shows on receipts when there is one.
 - Tests: byte sniffing (SVG and GIF refused), owner only, size and type limits, store, replace (old object deleted) and remove against real Postgres and S3Mock. Browser: uploaded a 600px image, it was shrunk to 256px (5 KB), shown in the header and the picker, served with 200 and `image/png`; removed afterwards.
 - Decision: logo goes through a server action (small file), not the signed-URL path used for patient files, so a bad file never reaches storage and the key is chosen by the server.
+
+### M1 review fixes · branch feat/m1-2-superadmin-console (continued)
+Code review (high) of M1 found eight issues; all fixed.
+- **Platform role and two-step secrets:** migration 0021 replaces its full SELECT on `two_factors` with column grants (`id`, `user_id`); a test proves selecting `secret` fails.
+- **Lifecycle:** inside the covered period the nightly job changes nothing, so a manual `read_only`/`past_due` (or an `active` clinic without `paid_until`) survives; it only moves down after coverage ends. Tests updated.
+- **Shared accounts:** "managed by clinic" moved from the member row to `users.managed_by_clinic_id`; the platform clears it when it makes an existing account an owner of another clinic, so the first clinic can no longer reset it. Tests for both.
+- **Support access:** members under a support grant are `readOnly`, which `can()` enforces for write and upload (not only `runStaff`); Today skips the reminder build for them.
+- **Banners:** trial or subscription ending within 7 days, and past due with the date read-only mode starts.
+- **Minor:** adding an email that already has an account gives a vague refusal, audited and limited to 5 per hour per clinic; the replaced logo object is deleted after the transaction commits.
+- Left as is: support audit rows still carry the owner's role (the actor user id is the admin's, and the platform log has the grant and its reason).

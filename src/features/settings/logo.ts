@@ -5,7 +5,7 @@ import { clinics } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
-import { clinicLogoKey, deleteObject, putObject } from "@/server/storage";
+import { clinicLogoKey, putObject } from "@/server/storage";
 import type { Actor } from "./service";
 
 /** The clinic logo: a small image (the browser shrinks it), owner only, stored privately and served by /api/logo. */
@@ -27,8 +27,10 @@ export function sniffImage(bytes: Uint8Array): (typeof LOGO_MIMES)[number] | nul
   return null;
 }
 
+/** `staleKey` is the replaced object; delete it only after the transaction has committed. */
 export type LogoResult =
-  { ok: true; logoKey: string | null } | { ok: false; error: "too_large" | "bad_type" };
+  | { ok: true; logoKey: string | null; staleKey: string | null }
+  | { ok: false; error: "too_large" | "bad_type" };
 
 function assertOwner(actor: Actor) {
   if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
@@ -55,8 +57,7 @@ export async function saveLogo(tx: Tx, actor: Actor, bytes: Uint8Array): Promise
     entity: "clinic",
     entityId: actor.clinicId,
   });
-  if (before?.key) await deleteObject(before.key);
-  return { ok: true, logoKey: key };
+  return { ok: true, logoKey: key, staleKey: before?.key ?? null };
 }
 
 export async function removeLogo(tx: Tx, actor: Actor): Promise<LogoResult> {
@@ -74,6 +75,5 @@ export async function removeLogo(tx: Tx, actor: Actor): Promise<LogoResult> {
     entity: "clinic",
     entityId: actor.clinicId,
   });
-  if (before?.key) await deleteObject(before.key);
-  return { ok: true, logoKey: null };
+  return { ok: true, logoKey: null, staleKey: before?.key ?? null };
 }

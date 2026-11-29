@@ -84,4 +84,12 @@ describe("accountant", () => {
   it("gets the cash box and finance, no clinical screens", () => {
     expect(navFor(as("accountant"))).toEqual(["cashbox", "finance"]);
   });
+
+  it("a read-only member (support access) can read everything but never write or upload", () => {
+    const support = { id: "m", role: "owner" as const, readOnly: true };
+    expect(can(support, "patients.manage")).toBe(true);
+    expect(can(support, "patients.manage", { mode: "write" })).toBe(false);
+    expect(can(support, "settings.manage", { mode: "write" })).toBe(false);
+    expect(can(support, "payments.collect", { mode: "upload" })).toBe(false);
+  });
 });

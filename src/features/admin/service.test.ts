@@ -191,6 +191,34 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     expect(grant.endedAt).not.toBeNull();
   });
 
+  it("the platform role can delete two-step rows but never read their secrets", async () => {
+    await expect(platform.select({ secret: twoFactors.secret }).from(twoFactors)).rejects.toThrow();
+    await expect(
+      platform.select({ id: twoFactors.id, userId: twoFactors.userId }).from(twoFactors),
+    ).resolves.toBeDefined();
+  });
+
+  it("clears the managed flag when an existing account becomes an owner elsewhere", async () => {
+    await owner.update(users).set({ managedByClinicId: clinicId }).where(eq(users.id, ownerUserId));
+    const other = await createClinic(platform, admin, {
+      slug: `${slug}-2`,
+      nameAr: "ثانية",
+      specialtyPack: "general",
+      plan: "basic",
+      branchName: "ب",
+      owner: { name: "المالك", email, isPractitioner: false },
+    });
+    expect(other.ok).toBe(true);
+    if (other.ok) {
+      const [u] = await owner.select().from(users).where(eq(users.id, ownerUserId));
+      expect(u.managedByClinicId).toBeNull();
+      await owner.execute(sql`delete from audit_log where clinic_id = ${other.clinicId}`);
+      await owner.execute(sql`delete from branches where clinic_id = ${other.clinicId}`);
+      await owner.delete(members).where(eq(members.clinicId, other.clinicId));
+      await owner.delete(clinics).where(eq(clinics.id, other.clinicId));
+    }
+  });
+
   it("resets two-step login and issues a one-time password, signing the person out", async () => {
     await owner
       .insert(twoFactors)

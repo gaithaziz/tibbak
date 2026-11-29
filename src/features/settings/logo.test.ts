@@ -5,7 +5,7 @@ import { createDb, runAsTenant, type Db } from "@/server/db";
 import { clinics } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
-import { getObjectBytes, isStorageConfigured } from "@/server/storage";
+import { deleteObject, getObjectBytes, isStorageConfigured } from "@/server/storage";
 import { LOGO_MAX_BYTES, removeLogo, saveLogo, sniffImage } from "./logo";
 import type { Actor } from "./service";
 
@@ -63,9 +63,13 @@ describe.skipIf(!appUrl || !ownerUrl || !isStorageConfigured())("clinic logo (re
     const second = await inClinic((tx) => saveLogo(tx, asOwner, PNG));
     if (!second.ok || !second.logoKey) throw new Error("second upload failed");
     expect(second.logoKey).not.toBe(first.logoKey);
-    expect(await getObjectBytes(first.logoKey)).toBeNull();
-    await inClinic((tx) => removeLogo(tx, asOwner));
-    expect(await getObjectBytes(second.logoKey)).toBeNull();
+    // The replaced object is handed back for deletion after commit, not deleted inside the transaction.
+    expect(second.staleKey).toBe(first.logoKey);
+    expect(await getObjectBytes(first.logoKey)).not.toBeNull();
+    await deleteObject(first.logoKey);
+    const removed = await inClinic((tx) => removeLogo(tx, asOwner));
+    expect(removed.ok && removed.staleKey).toBe(second.logoKey);
+    await deleteObject(second.logoKey);
     const [row] = await owner.select({ key: clinics.logoKey }).from(clinics).where(eq(clinics.id, clinicId));
     expect(row.key).toBeNull();
   });

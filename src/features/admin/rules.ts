@@ -17,14 +17,17 @@ export function coverageEnd(c: Pick<Lifecycle, "trialEndsAt" | "paidUntil">): Da
 }
 
 /**
- * The status a clinic should have on `now`, from its dates alone. Never archives (that's manual, after the
+ * The status a clinic should have on `now`, from its dates alone: it only ever moves down once coverage has
+ * run out. Never archives (that's manual, after the
  * legal retention period) and never moves a suspended clinic back without a payment.
  */
 export function lifecycleStatus(c: Lifecycle, now: Date): ClinicStatus {
   if (c.status === "archived") return "archived";
   const end = coverageEnd(c);
   if (!end) return c.status;
-  if (now <= end) return c.paidUntil ? (c.status === "suspended" ? "suspended" : "active") : "trial";
+  // Inside the covered period nothing changes by date: a payment (or an admin) is what moves a clinic up,
+  // and a manual status such as read_only must survive the nightly pass.
+  if (now <= end) return c.status;
   const overdueDays = (now.getTime() - end.getTime()) / DAY_MS;
   const target: ClinicStatus =
     overdueDays <= GRACE_DAYS ? "past_due" : overdueDays <= READ_ONLY_DAYS ? "read_only" : "suspended";
