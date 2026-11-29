@@ -10,6 +10,8 @@ import { listPlans } from "@/features/plans/service";
 import { listChartEntries } from "@/features/dental/service";
 import { listAssignments, listLibrary } from "@/features/exercises/service";
 import { listPrescriptions } from "@/features/prescriptions/service";
+import { listFindings } from "@/features/body/service";
+import { listPhotos } from "@/features/body/photos";
 import { RecordView } from "@/features/clinical/record-view";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
@@ -48,6 +50,8 @@ async function Record({
           "dental",
           "exercises",
           "prescriptions",
+          "body",
+          "photos",
         ])
         .catch("notes"),
     })
@@ -70,6 +74,8 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            findings: tab === "body" ? await listFindings(tx, actor, patientId.data) : null,
+            photos: tab === "photos" ? await listPhotos(tx, actor, patientId.data) : null,
             prescriptions:
               tab === "prescriptions" ? await listPrescriptions(tx, actor, patientId.data) : null,
             exercises:
@@ -108,6 +114,8 @@ async function Record({
             memberId={ctx.member.id}
             canWrite={data.canWrite}
             forms={data.forms}
+            findings={data.findings?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}
+            photos={data.photos}
             prescriptions={data.prescriptions}
             exercises={data.exercises}
             clinicName={locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr}

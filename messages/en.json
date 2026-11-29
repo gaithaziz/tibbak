@@ -571,7 +571,9 @@
       "plan": "Plan",
       "dental": "Teeth",
       "exercises": "Exercises",
-      "prescriptions": "Prescriptions"
+      "prescriptions": "Prescriptions",
+      "body": "Body",
+      "photos": "Progress photos"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -1112,6 +1114,77 @@
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."
+    }
+  },
+  "Body": {
+    "front": "Front",
+    "back": "Back",
+    "pick": "Pick a body region.",
+    "none": "No active findings in this region.",
+    "hasFindings": "active findings",
+    "kind": "Type",
+    "status": "Status",
+    "note": "Note",
+    "add": "Add",
+    "history": "History",
+    "kinds": {
+      "pain": "Pain",
+      "injury": "Injury",
+      "swelling": "Swelling",
+      "limitation": "Limited movement",
+      "other": "Other"
+    },
+    "statuses": {
+      "active": "Active",
+      "resolved": "Resolved"
+    },
+    "errors": {
+      "invalid": "Couldn't save. Check the selection."
+    },
+    "regions": {
+      "head": "Head",
+      "neck": "Neck",
+      "chest": "Chest",
+      "abdomen": "Abdomen",
+      "shoulder_r": "Shoulder (right)",
+      "shoulder_l": "Shoulder (left)",
+      "arm_r": "Upper arm (right)",
+      "arm_l": "Upper arm (left)",
+      "forearm_r": "Forearm (right)",
+      "forearm_l": "Forearm (left)",
+      "hand_r": "Hand (right)",
+      "hand_l": "Hand (left)",
+      "hip_r": "Hip (right)",
+      "hip_l": "Hip (left)",
+      "thigh_r": "Thigh (right)",
+      "thigh_l": "Thigh (left)",
+      "knee_r": "Knee (right)",
+      "knee_l": "Knee (left)",
+      "shin_r": "Lower leg (right)",
+      "shin_l": "Lower leg (left)",
+      "foot_r": "Foot (right)",
+      "foot_l": "Foot (left)",
+      "head_back": "Head (back)",
+      "neck_back": "Neck (back)",
+      "upper_back": "Upper back",
+      "lower_back": "Lower back",
+      "glutes": "Glutes",
+      "shoulder_back_r": "Shoulder (back) (right)",
+      "shoulder_back_l": "Shoulder (back) (left)",
+      "hamstring_r": "Hamstring (right)",
+      "hamstring_l": "Hamstring (left)",
+      "calf_r": "Calf (right)",
+      "calf_l": "Calf (left)"
+    },
+    "photos": {
+      "title": "Progress photos",
+      "region": "Region",
+      "other": "Unspecified",
+      "upload": "Upload a photo",
+      "none": "No photos yet.",
+      "before": "Before",
+      "after": "After",
+      "compare": "Compare"
     }
   }
 }

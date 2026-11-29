@@ -228,6 +228,32 @@ export const prescriptionItems = pgTable(
   (t) => [index("prescription_items_idx").on(t.clinicId, t.prescriptionId), tenantIsolation()],
 );
 
+export type FindingKind = "pain" | "injury" | "swelling" | "limitation" | "other";
+
+/**
+ * The body chart as a log of findings on a region (front or back view). The current picture is the latest entry per
+ * region and kind; "resolved" clears one. Append-only, never edited or deleted.
+ */
+export const bodyFindings = pgTable(
+  "body_findings",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    region: text("region").notNull(),
+    kind: text("kind").$type<FindingKind>().notNull(),
+    status: text("status").$type<"active" | "resolved">().notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("body_findings_idx").on(t.clinicId, t.patientId, t.region), tenantIsolation()],
+);
+
 export type ToothCondition = "healthy" | "decay" | "filling" | "crown" | "root_canal" | "missing" | "implant";
 export type ToothStatus = "existing" | "planned" | "done";
 
@@ -322,6 +348,8 @@ export const files = pgTable(
     /** Display name only (never part of the storage key). */
     originalName: text("original_name"),
     tooth: integer("tooth"),
+    /** Body region of a photo (src/features/body/regions.ts), for photo series. */
+    region: text("region"),
     uploadedBy: uuid("uploaded_by").references(() => members.id),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
     ...timestamps,

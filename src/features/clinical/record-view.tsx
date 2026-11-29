@@ -4,6 +4,10 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { BodyChart } from "@/features/body/body-chart";
+import { PhotosTab } from "@/features/body/photos-tab";
+import type { PhotoRow } from "@/features/body/photos";
+import type { FindingEntry } from "@/features/body/state";
 import { PrescriptionsTab } from "@/features/prescriptions/rx-tab";
 import type { PrescriptionView } from "@/features/prescriptions/service";
 import { ExercisesTab } from "@/features/exercises/exercises-tab";
@@ -37,6 +41,8 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  findings,
+  photos,
   prescriptions,
   exercises,
   clinicName,
@@ -48,13 +54,26 @@ export async function RecordView({
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental" | "exercises" | "prescriptions";
+  tab:
+    | "notes"
+    | "tests"
+    | "files"
+    | "forms"
+    | "progress"
+    | "plan"
+    | "dental"
+    | "exercises"
+    | "prescriptions"
+    | "body"
+    | "photos";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  findings: (Omit<FindingEntry, "createdAt"> & { createdAt: string })[] | null;
+  photos: PhotoRow[] | null;
   prescriptions: PrescriptionView[] | null;
   exercises: { assignments: AssignmentView[]; library: { id: string; name: string }[] } | null;
   clinicName: string;
@@ -79,6 +98,8 @@ export async function RecordView({
     ["prescriptions", t("tabs.prescriptions")],
     ...(getPack(pack).widgets.includes("tooth_chart") ? ([["dental", t("tabs.dental")]] as const) : []),
     ...(getPack(pack).widgets.includes("exercises") ? ([["exercises", t("tabs.exercises")]] as const) : []),
+    ...(getPack(pack).widgets.includes("body_chart") ? ([["body", t("tabs.body")]] as const) : []),
+    ...(getPack(pack).widgets.includes("photo_series") ? ([["photos", t("tabs.photos")]] as const) : []),
     ["progress", t("tabs.progress")],
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
@@ -170,6 +191,14 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "body" && findings && (
+            <BodyChart patientId={patient.id} entries={findings} canWrite={canChart} />
+          )}
+
+          {tab === "photos" && photos && (
+            <PhotosTab patientId={patient.id} photos={photos} canUpload={canUpload} locale={locale} />
+          )}
 
           {tab === "prescriptions" && prescriptions && (
             <PrescriptionsTab

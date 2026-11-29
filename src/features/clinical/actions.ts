@@ -85,6 +85,7 @@ const uploadInput = z.object({
   mime: z.string().max(100),
   sizeBytes: z.number().int().positive(),
   originalName: z.string().max(200).nullish(),
+  region: z.string().max(40).nullish(),
 });
 
 /** Step 1: permission + limits, then a short-lived signed PUT URL. */

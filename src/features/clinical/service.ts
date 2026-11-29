@@ -15,6 +15,7 @@ import {
   type OrderType,
 } from "@/server/db/schema";
 import { dateKeyOf } from "@/lib/tz";
+import { isRegion } from "@/features/body/regions";
 import { ALLOWED_MIME, patientFileKey } from "@/server/storage";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -302,6 +303,8 @@ export type UploadRequest = {
   /** Attach as the result of this order. */
   orderId?: string | null;
   tooth?: number | null;
+  /** Body region of a progress photo (src/features/body/regions.ts). */
+  region?: string | null;
 };
 
 export type UploadResult =
@@ -357,6 +360,7 @@ export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Pro
     sizeBytes: input.sizeBytes,
     originalName: input.originalName?.slice(0, 120) ?? null,
     tooth: input.tooth ?? null,
+    region: input.kind === "photo" && input.region && isRegion(input.region) ? input.region : null,
     uploadedBy: a.memberId,
   });
   if (input.orderId)
