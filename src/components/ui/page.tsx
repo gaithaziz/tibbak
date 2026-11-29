@@ -41,3 +41,25 @@ export function PageHeader({
     </div>
   );
 }
+
+/**
+ * What shows while a staff page loads: the shape of the shell and a few blocks, so nothing jumps when the
+ * real content arrives (ui-ux-pro-max: reserve space for async content). Static, no shimmer.
+ */
+export function PageSkeleton() {
+  return (
+    <div aria-hidden className="min-h-screen bg-surface-3 md:flex">
+      <div className="hidden w-64 shrink-0 border-e border-line bg-surface md:block" />
+      <div className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mb-6 h-8 w-48 rounded-control bg-surface-2" />
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="h-32 rounded-card border border-line bg-surface lg:col-span-6" />
+          <div className="h-32 rounded-card border border-line bg-surface lg:col-span-3" />
+          <div className="h-32 rounded-card border border-line bg-surface lg:col-span-3" />
+          <div className="h-72 rounded-card border border-line bg-surface lg:col-span-8" />
+          <div className="h-72 rounded-card border border-line bg-surface lg:col-span-4" />
+        </div>
+      </div>
+    </div>
+  );
+}

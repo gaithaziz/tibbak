@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
@@ -21,15 +22,11 @@ export async function RemindersToSend({
   const pending = rows.filter((r) => r.status === "pending_manual").length;
 
   return (
-    <section aria-label={t("title")} className="mt-10 max-w-3xl">
-      <h2 className="mb-3 flex items-baseline gap-2 text-[16px] font-semibold">
-        {t("title")}
-        <span className="num text-[14px] font-normal text-muted">{pending}</span>
-      </h2>
+    <Card title={t("title")} count={pending}>
       {rows.length === 0 ? (
-        <p className="text-[14px] text-muted">{t("empty")}</p>
+        <p className="px-5 py-6 text-[14px] text-muted">{t("empty")}</p>
       ) : (
-        <ul className="divide-y divide-line-soft rounded-card border border-line">
+        <ul className="divide-y divide-line-soft">
           {rows.map((r) => {
             const text = ta("template", {
               patient: r.patient.nameAr,
@@ -71,6 +68,6 @@ export async function RemindersToSend({
           })}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

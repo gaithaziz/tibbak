@@ -109,7 +109,7 @@ export function CalendarDay({
   return (
     <>
       {/* Phones: "my day" as one list (docs/DESIGN.md › Layout). The grid below is for tablets and up. */}
-      <ul className="mt-2 divide-y divide-line-soft rounded-card border border-line sm:hidden">
+      <ul className="mt-2 divide-y divide-line-soft rounded-card border border-line bg-surface sm:hidden">
         {sorted.length === 0 && <li className="px-4 py-6 text-[14px] text-muted">{t("dayEmpty")}</li>}
         {sorted.map((a) => {
           const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
@@ -144,7 +144,7 @@ export function CalendarDay({
           );
         })}
       </ul>
-      <div className="mt-5 hidden overflow-x-auto rounded-card border border-line sm:block">
+      <div className="mt-5 hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
         <div className="flex min-w-fit">
           <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-line-soft bg-surface">
             <div className="h-10 border-b border-line" />

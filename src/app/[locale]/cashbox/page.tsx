@@ -1,4 +1,4 @@
-import { Page, PageHeader } from "@/components/ui/page";
+import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { CloseCashBoxForm } from "@/features/billing/close-form";
@@ -16,7 +16,7 @@ export async function generateMetadata() {
 
 export default function CashboxPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="cashbox" allowed={(ctx) => can(ctx.member, "cashbox.manage", { mode: "write" })}>
         {async (ctx, locale) => {
           const t = await getTranslations("Cashbox");
@@ -51,7 +51,10 @@ export default function CashboxPage() {
               </p>
 
               {box.closed ? (
-                <section className="mt-6 rounded-card border border-line p-5" aria-label={t("closedTitle")}>
+                <section
+                  className="mt-6 rounded-card border border-line bg-surface p-5"
+                  aria-label={t("closedTitle")}
+                >
                   <h2 className="text-[17px] font-semibold">{t("closedTitle")}</h2>
                   <dl className="mt-3 grid grid-cols-3 gap-4 text-[15px]">
                     <div>
@@ -74,7 +77,10 @@ export default function CashboxPage() {
                   )}
                 </section>
               ) : (
-                <section className="mt-6 rounded-card border border-line p-5" aria-label={t("closeTitle")}>
+                <section
+                  className="mt-6 rounded-card border border-line bg-surface p-5"
+                  aria-label={t("closeTitle")}
+                >
                   <h2 className="text-[17px] font-semibold">{t("closeTitle")}</h2>
                   <p className="mt-1 text-[15px] text-muted">
                     {t("expected")}:{" "}

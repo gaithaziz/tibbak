@@ -1,4 +1,4 @@
-import { Page, PageHeader } from "@/components/ui/page";
+import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { HoursEditor } from "@/features/settings/hours-editor";
@@ -15,7 +15,7 @@ export async function generateMetadata() {
 
 export default function HoursPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
         {async (ctx) => {
           const t = await getTranslations("Settings.hours");

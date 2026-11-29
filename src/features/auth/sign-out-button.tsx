@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getPathname } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
@@ -12,7 +12,15 @@ import { authClient } from "@/lib/auth-client";
  * - A full load, not router.replace: Next keeps visited pages alive in the background, and on a
  *   shared reception computer nothing the previous person typed may survive sign-out.
  */
-export function SignOutButton({ label, className }: { label: string; className: string }) {
+export function SignOutButton({
+  label,
+  className,
+  icon,
+}: {
+  label: string;
+  className: string;
+  icon?: ReactNode;
+}) {
   const locale = useLocale();
   const [pending, setPending] = useState(false);
   return (
@@ -26,6 +34,7 @@ export function SignOutButton({ label, className }: { label: string; className: 
         window.location.replace(getPathname({ href: "/login", locale }));
       }}
     >
+      {icon}
       {label}
     </button>
   );

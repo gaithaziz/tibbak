@@ -1,4 +1,4 @@
-import { Page, PageHeader } from "@/components/ui/page";
+import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ActiveToggle } from "@/features/settings/active-toggle";
@@ -17,7 +17,7 @@ export async function generateMetadata() {
 
 export default function ServicesPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
         {async (ctx, locale) => {
           const t = await getTranslations("Settings.services");
@@ -45,7 +45,7 @@ export default function ServicesPage() {
                   <p className="mt-1 text-muted">{t("empty.body")}</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-card border border-line">
+                <div className="overflow-x-auto rounded-card border border-line bg-surface">
                   <table className="w-full text-[15px]">
                     <thead className="border-b border-line text-[13px] text-muted">
                       <tr className="text-start">

@@ -87,7 +87,10 @@ export async function RecordView({
       )}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <aside aria-label={t("details")} className="self-start rounded-card border border-line p-5">
+        <aside
+          aria-label={t("details")}
+          className="self-start rounded-card border border-line bg-surface p-5"
+        >
           <h2 className="text-[16px] font-semibold">{t("details")}</h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
             <dt className="text-muted">{tp("phone")}</dt>
@@ -142,7 +145,7 @@ export async function RecordView({
                     {notes.map((n) => (
                       <li
                         key={n.id}
-                        className={`rounded-card border px-4 py-3 ${n.amendsNoteId ? "border-amber-line bg-amber-bg" : "border-line"}`}
+                        className={`rounded-card border px-4 py-3 ${n.amendsNoteId ? "border-amber-line bg-amber-bg" : "border-line bg-surface"}`}
                       >
                         <p className="whitespace-pre-wrap text-[15px]">{n.body}</p>
                         <p className="mt-2 text-[13px] text-muted">

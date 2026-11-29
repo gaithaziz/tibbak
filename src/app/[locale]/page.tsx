@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -21,7 +22,7 @@ import { getHostTarget } from "@/server/tenant";
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Home />
     </Suspense>
   );

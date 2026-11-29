@@ -26,12 +26,13 @@ const looksLikePhone = (q: string) => /^[\d٠-٩\s+]{6,}$/.test(q.trim());
 type Chosen = { practitionerId: string; start: string };
 
 /** The «موعد جديد» button plus the booking dialog (opened by it, by `N`, or by a click on the calendar). */
-export function NewAppointment({ className }: { className: string }) {
+export function NewAppointment({ className, children }: { className: string; children?: React.ReactNode }) {
   const t = useTranslations("Appointments.new");
   const tc = useTranslations("Appointments");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [options, setOptions] = useState<BookingOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [patient, setPatient] = useState<PatientHit | null>(null);
@@ -101,7 +102,11 @@ export function NewAppointment({ className }: { className: string }) {
 
   // Open from the calendar (a click on a free spot) and with the N key.
   useEffect(() => {
-    const onOpen = (e: Event) => open((e as CustomEvent<OpenDetail>).detail);
+    // The shell renders one instance for the sidebar and one for the phone top bar; only the visible one answers.
+    const visible = () => trigger.current !== null && trigger.current.offsetParent !== null;
+    const onOpen = (e: Event) => {
+      if (visible()) open((e as CustomEvent<OpenDetail>).detail);
+    };
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       const typing =
@@ -111,6 +116,7 @@ export function NewAppointment({ className }: { className: string }) {
           el.tagName === "SELECT" ||
           el.isContentEditable);
       if (
+        visible() &&
         e.key.toLowerCase() === "n" &&
         !typing &&
         !e.metaKey &&
@@ -223,9 +229,13 @@ export function NewAppointment({ className }: { className: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => open()} className={className}>
-        {t("button")}
-        <kbd className="ms-2 rounded-chip bg-white/20 px-1.5 text-[12px]">N</kbd>
+      <button ref={trigger} type="button" onClick={() => open()} className={className}>
+        {children ?? (
+          <>
+            {t("button")}
+            <kbd className="ms-2 rounded-chip bg-white/20 px-1.5 text-[12px]">N</kbd>
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}

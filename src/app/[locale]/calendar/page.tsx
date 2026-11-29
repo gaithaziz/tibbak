@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { Page, PageHeader } from "@/components/ui/page";
+import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { z } from "zod";
 import { CalendarDay } from "@/features/appointments/calendar-day";
 import { CalendarWeek } from "@/features/appointments/calendar-week";
@@ -24,7 +24,7 @@ export async function generateMetadata() {
 
 export default function CalendarPage({ searchParams }: PageProps<"/[locale]/calendar">) {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <StaffGate
         active="calendar"
         allowed={(ctx) => can(ctx.member, "appointments.view_book", { ownedByMember: true })}

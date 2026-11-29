@@ -1,3 +1,4 @@
+import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -21,7 +22,7 @@ export async function generateMetadata() {
 
 export default function PatientsPage({ searchParams }: PageProps<"/[locale]/patients">) {
   return (
-    <Suspense fallback={<div className="min-h-screen" />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Patients searchParams={searchParams} />
     </Suspense>
   );

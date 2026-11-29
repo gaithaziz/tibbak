@@ -89,7 +89,8 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 - **One page header.** `PageHeader`: 22px title and quiet context (date, branch) on the start side, the page's actions on the end side, 24px below.
 - **Rhythm.** 4px grid; 40px between page sections, 24px under the page header, list rows 56px, form rows 44px.
 
-- **Top bar** (every staff screen): clinic mark + name · role-based nav · (search where relevant) · date · primary action · user chip (name + role).
+- **App shell** (every staff screen): on desktop a 256px **sidebar at the start edge**: clinic mark and name, the primary action «موعد جديد» (`N`), the role-based menu with line icons (one set, 18px, 1.5 stroke, `components/ui/icons.tsx`), and at the bottom the signed-in person with their role, security and sign out. On phones: a slim top bar (clinic, «+», person and role) and a **bottom tab bar** with the same menu. Page background is the warm `--surface-3`; content sits in white **cards** (`components/ui/card.tsx`: hairline, 14px radius, no shadow, header 56px, content padding 20px).
+- **Today** (dashboard): numbers first (appointments today with the segmented bar, first free slot, collected today), then the **schedule** as the one rich moment (doctors on an hour scale, now-line, a "with X / next 11:00" line per doctor), the **Coming** list with «وصل», and a **queue rail** («في العيادة الآن») holding waiting, with the doctor and to pay with their forward actions and the longest wait in amber. On phones the queue comes before the lists.
 - Navs by role: receptionist اليوم · التقويم · المرضى · الصندوق · doctor اليوم · التقويم · المرضى · owner adds المالية · الإعدادات.
 - Patient side panel slides in from the **end side** (left in Arabic) over a dimmed page.
 - Dialogs centre on desktop and become bottom sheets on phones.

@@ -98,7 +98,15 @@
       "invalid": "Couldn't do that.",
       "unknown": "Couldn't do that. Try again.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-    }
+    },
+    "appointmentsToday": "appointments today",
+    "queue": "In the clinic now",
+    "queueEmpty": "Nobody is in the clinic right now.",
+    "noFree": "No free slot soon",
+    "toPayCount": "{n} waiting to pay",
+    "nowWith": "With {name}",
+    "nextAt": "Next {time}",
+    "noMoreToday": "Nothing more today"
   },
   "Security": {
     "title": "Security",

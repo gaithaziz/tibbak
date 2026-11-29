@@ -92,7 +92,7 @@ export async function PatientList({
           )}
         </div>
       ) : (
-        <div className="rounded-card border border-line">
+        <div className="rounded-card border border-line bg-surface">
           {/* Column headings only where there are columns (tablet and up). */}
           <div
             aria-hidden

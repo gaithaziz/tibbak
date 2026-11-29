@@ -48,7 +48,7 @@ export function HoursEditor({ initial }: { initial: WorkingHours }) {
 
   return (
     <div>
-      <ul className="divide-y divide-line-soft rounded-card border border-line">
+      <ul className="divide-y divide-line-soft rounded-card border border-line bg-surface">
         {WEEKDAYS.map((day) => {
           const ranges = hours[day];
           const open = ranges.length > 0;

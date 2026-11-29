@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
+import { Icon } from "@/components/ui/icons";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
@@ -17,7 +18,11 @@ const NAV_HREF: Record<NavKey, string> = {
   settings: "/settings",
 };
 
-/** Top bar for every staff screen (docs/DESIGN.md › Layout): clinic, role-based nav, user chip. */
+/**
+ * The app shell (docs/DESIGN.md › Layout): on desktop a fixed sidebar at the start edge with the clinic, the
+ * primary action, the role-based menu and the signed-in person; on phones a slim top bar and a bottom tab bar.
+ * The person and their role are always visible.
+ */
 export async function StaffShell({
   ctx,
   locale,
@@ -32,75 +37,143 @@ export async function StaffShell({
   const t = await getTranslations("Shell");
   const tNav = await getTranslations("Nav");
   const tRoles = await getTranslations("Roles");
+  const tNew = await getTranslations("Appointments.new");
   const nav = navFor(ctx.member);
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const initial = ctx.clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0);
+  const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
+  const canBook = can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true });
+  const mark = (
+    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-brand text-[17px] font-semibold text-white">
+      {initial}
+    </span>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}>
-      <header className="border-b border-line">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 text-[16px] font-semibold sm:flex-none">
-            <span className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-control bg-brand text-white">
-              {initial}
-            </span>
-            <span className="truncate">{clinicName}</span>
+    <div
+      className="min-h-screen bg-surface-3 md:flex"
+      style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
+    >
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-line bg-surface md:flex">
+        <div className="flex items-center gap-3 px-5 py-5">
+          {mark}
+          <span className="min-w-0 text-[16px] font-semibold leading-snug">{clinicName}</span>
+        </div>
+        {canBook && (
+          <div className="px-4 pb-4">
+            <NewAppointment className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-button bg-brand px-4 font-medium text-white hover:bg-brand-hover">
+              <Icon name="plus" size={18} />
+              {tNew("button")}
+              <kbd className="ms-1 rounded-chip bg-white/20 px-1.5 text-[12px]">N</kbd>
+            </NewAppointment>
           </div>
-          {/* Phones: the nav becomes its own scrolling row under the clinic name. */}
-          <nav
-            aria-label={t("navLabel")}
-            className="order-1 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:overflow-visible"
-          >
-            {nav.map((key) => (
-              <Link
-                key={key}
-                href={NAV_HREF[key]}
-                aria-current={key === active ? "page" : undefined}
-                className={`shrink-0 whitespace-nowrap px-3 py-1.5 ${
-                  key === active
-                    ? "rounded-control bg-surface-2 font-medium text-ink"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {tNav(key)}
-              </Link>
-            ))}
-          </nav>
-          <div className="hidden flex-1 sm:block" />
-          {can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
-            <NewAppointment className="whitespace-nowrap rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover" />
-          )}
-          {/* The signed-in person and their role are always visible (docs/DESIGN.md principle 6). */}
-          <div className="order-2 flex w-full items-center gap-2 sm:order-none sm:w-auto">
-            <span className="hidden size-[30px] items-center justify-center rounded-full bg-surface-2 text-[14px] font-semibold sm:inline-flex">
-              {ctx.user.name.replace(/^د\.\s*/, "").charAt(0)}
+        )}
+        <nav aria-label={t("navLabel")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
+          {nav.map((key) => (
+            <Link
+              key={key}
+              href={NAV_HREF[key]}
+              aria-current={key === active ? "page" : undefined}
+              className={`flex h-10 items-center gap-3 rounded-control px-3 text-[15px] ${
+                key === active
+                  ? "bg-surface-2 font-medium text-ink shadow-[inset_0_0_0_1px_var(--line)]"
+                  : "text-ink-2 hover:bg-surface-3 hover:text-ink"
+              }`}
+            >
+              <Icon name={key} className={key === active ? "text-brand" : "text-muted"} />
+              {tNav(key)}
+            </Link>
+          ))}
+        </nav>
+        <div className="border-t border-line-soft p-4">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[14px] font-semibold">
+              {personInitial}
             </span>
-            <div className="flex flex-1 items-baseline gap-2 leading-tight sm:flex-none sm:flex-col sm:gap-0">
-              <div className="text-[14px] font-medium">{ctx.user.name}</div>
-              <div className="text-[13px] text-muted">{tRoles(ctx.member.role)}</div>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-[14px] font-medium">{ctx.user.name}</p>
+              <p className="text-[13px] text-muted">{tRoles(ctx.member.role)}</p>
             </div>
+          </div>
+          <div className="mt-3 flex flex-col gap-0.5">
             <Link
               href="/account/security"
-              className="ms-2 rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
+              className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             >
+              <Icon name="shield" size={16} />
               {t("security")}
             </Link>
             <SignOutButton
               label={t("signOut")}
-              className="rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
+              icon={<Icon name="logout" size={16} />}
+              className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
           </div>
         </div>
-      </header>
-      {ctx.clinic.status === "read_only" && (
-        <p
-          role="status"
-          className="border-b border-red-fill bg-red-bg px-4 sm:px-8 py-2 text-[14px] text-red-text"
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Phone top bar */}
+        <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 py-2.5 md:hidden">
+          <div className="flex items-center gap-3">
+            {mark}
+            <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{clinicName}</span>
+            {canBook && (
+              <NewAppointment className="inline-flex size-11 items-center justify-center rounded-button bg-brand text-white">
+                <Icon name="plus" size={20} />
+                <span className="sr-only">{tNew("button")}</span>
+              </NewAppointment>
+            )}
+          </div>
+          <div className="mt-1.5 flex items-center gap-3 text-[13px] text-muted">
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-medium text-ink">{ctx.user.name}</span> · {tRoles(ctx.member.role)}
+            </span>
+            <Link
+              href="/account/security"
+              aria-label={t("security")}
+              className="inline-flex size-9 items-center justify-center"
+            >
+              <Icon name="shield" size={16} />
+            </Link>
+            <SignOutButton
+              label=""
+              icon={<Icon name="logout" size={16} />}
+              className="inline-flex size-9 items-center justify-center"
+            />
+          </div>
+        </header>
+
+        {ctx.clinic.status === "read_only" && (
+          <p
+            role="status"
+            className="border-b border-red-fill bg-red-bg px-4 py-2 text-[14px] text-red-text sm:px-8"
+          >
+            {t("readOnly")}
+          </p>
+        )}
+        <div className="flex-1 pb-20 md:pb-0">{children}</div>
+
+        {/* Phone tab bar */}
+        <nav
+          aria-label={t("navLabel")}
+          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+          style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
         >
-          {t("readOnly")}
-        </p>
-      )}
-      {children}
+          {nav.map((key) => (
+            <Link
+              key={key}
+              href={NAV_HREF[key]}
+              aria-current={key === active ? "page" : undefined}
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] ${key === active ? "font-medium text-brand" : "text-muted"}`}
+            >
+              <Icon name={key} size={20} />
+              {tNav(key)}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </div>
   );
 }
