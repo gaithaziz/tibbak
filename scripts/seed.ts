@@ -14,7 +14,7 @@ import { config } from "dotenv";
 import { eq } from "drizzle-orm";
 import { phoneSearchKey } from "../src/lib/format";
 import { createDb } from "../src/server/db";
-import { accounts, branches, clinics, members, patients, users } from "../src/server/db/schema";
+import { accounts, branches, clinics, members, patients, services, users } from "../src/server/db/schema";
 import { uuidv7 } from "../src/server/db/uuid";
 import type { RoleKey } from "../src/server/permissions/matrix";
 
@@ -79,6 +79,27 @@ async function main() {
         alerts: { allergies: p.allergies, conditions: [], medications: [] },
         whatsappOptIn: true,
         dataConsentAt: new Date(),
+      })),
+    );
+  }
+
+  // Dental services (PLAN.md §5), first run only
+  const existingServices = await db.select().from(services).where(eq(services.clinicId, clinic.id)).limit(1);
+  if (existingServices.length === 0) {
+    const dental: [string, string, number, number][] = [
+      ["تنظيف أسنان", "Cleaning", 30, 25],
+      ["حشوة", "Filling", 45, 35],
+      ["فحص", "Exam", 20, 15],
+      ["علاج عصب", "Root canal", 75, 120],
+    ];
+    await db.insert(services).values(
+      dental.map(([nameAr, nameEn, durationMin, jd]) => ({
+        clinicId: clinic.id,
+        nameAr,
+        nameEn,
+        durationMin,
+        priceFils: jd * 1000,
+        packKey: "dental",
       })),
     );
   }

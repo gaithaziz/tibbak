@@ -1,0 +1,148 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { saveHoursAction, type SettingsResult } from "./actions";
+import { WEEKDAYS, type WorkingHours } from "./hours";
+
+const time = "rounded-control border border-line-strong px-2 py-1.5 num focus:border-brand";
+
+/** Seven rows, each closed or up to two ranges (times are the branch's local wall-clock). */
+export function HoursEditor({ initial, branchName }: { initial: WorkingHours; branchName: string }) {
+  const t = useTranslations("Settings.hours");
+  const router = useRouter();
+  const [hours, setHours] = useState<WorkingHours>(initial);
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<SettingsResult | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  function setRange(day: (typeof WEEKDAYS)[number], index: number, which: 0 | 1, value: string) {
+    setSaved(false);
+    setHours((h) => ({
+      ...h,
+      [day]: h[day].map((r, i) => (i === index ? (which === 0 ? [value, r[1]] : [r[0], value]) : r)),
+    }));
+  }
+
+  function save() {
+    startTransition(async () => {
+      const res = await saveHoursAction(hours);
+      setResult(res);
+      setSaved(res.ok);
+      if (res.ok) router.refresh();
+    });
+  }
+
+  const issue =
+    result && !result.ok && result.error === "validation" ? Object.entries(result.fields)[0] : null;
+  const known = ["timeInvalid", "endBeforeStart", "overlap", "tooManyRanges"];
+  const problem =
+    result && !result.ok
+      ? result.error === "validation"
+        ? t(`errors.${known.includes(issue?.[1] ?? "") ? issue![1] : "invalid"}`, {
+            day: issue ? t(`days.${issue[0]}`) : "",
+          })
+        : t(`errors.${result.error}`)
+      : null;
+
+  return (
+    <div>
+      <p className="mt-1 text-[13px] text-muted">{branchName}</p>
+      <ul className="mt-5 divide-y divide-line-soft border-y border-line">
+        {WEEKDAYS.map((day) => {
+          const ranges = hours[day];
+          const open = ranges.length > 0;
+          return (
+            <li key={day} className="flex min-h-14 flex-wrap items-center gap-4 px-2 py-2">
+              <label className="flex w-36 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={open}
+                  className="size-4"
+                  onChange={(e) => {
+                    setSaved(false);
+                    setHours((h) => ({ ...h, [day]: e.target.checked ? [["09:00", "17:00"]] : [] }));
+                  }}
+                />
+                <span className="text-[15px] font-medium">{t(`days.${day}`)}</span>
+              </label>
+              {open ? (
+                <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2">
+                  {ranges.map((r, i) => (
+                    <div key={i} className="flex items-center gap-2" dir="ltr">
+                      <input
+                        type="time"
+                        aria-label={`${t(`days.${day}`)} ${t("from")}`}
+                        value={r[0]}
+                        onChange={(e) => setRange(day, i, 0, e.target.value)}
+                        className={time}
+                      />
+                      <span aria-hidden className="text-muted">
+                        –
+                      </span>
+                      <input
+                        type="time"
+                        aria-label={`${t(`days.${day}`)} ${t("to")}`}
+                        value={r[1]}
+                        onChange={(e) => setRange(day, i, 1, e.target.value)}
+                        className={time}
+                      />
+                      {i === 1 && (
+                        <button
+                          type="button"
+                          aria-label={t("removeRange")}
+                          onClick={() => {
+                            setSaved(false);
+                            setHours((h) => ({ ...h, [day]: h[day].slice(0, 1) }));
+                          }}
+                          className="px-1 text-muted hover:text-ink"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {ranges.length < 2 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSaved(false);
+                        setHours((h) => ({ ...h, [day]: [...h[day], ["17:00", "20:00"]] }));
+                      }}
+                      className="text-[13px] text-muted hover:text-ink"
+                    >
+                      + {t("addRange")}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <span className="text-[13px] text-muted">{t("closed")}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {problem && (
+        <p role="alert" className="mt-4 rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+          {problem}
+        </p>
+      )}
+      <div className="mt-5 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={save}
+          disabled={pending}
+          className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+        >
+          {pending ? t("saving") : t("save")}
+        </button>
+        {saved && (
+          <span role="status" className="text-[13px] text-good-text">
+            {t("saved")}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -55,6 +55,10 @@
     "clinic_closed": {
       "title": "This clinic is paused",
       "body": "Contact the clinic owner or the Tebbak team to reactivate it."
+    },
+    "noPermission": {
+      "title": "You don't have access to this page",
+      "body": "This page is for the clinic owner."
     }
   },
   "Today": {
@@ -164,6 +168,80 @@
       "signed_out": "Your session ended. Sign in again.",
       "unknown": "Couldn't save. Try again.",
       "nationalIdInvalid": "The ID number isn't valid."
+    }
+  },
+  "Settings": {
+    "title": "Settings",
+    "services": {
+      "title": "Services and prices",
+      "hint": "What the clinic offers, how long it takes and its price",
+      "back": "Settings",
+      "add": "New service",
+      "addTitle": "New service",
+      "edit": "Edit",
+      "editTitle": "Edit service",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English (optional)",
+      "duration": "Duration in minutes",
+      "price": "Price in JD",
+      "bookableOnline": "Bookable online",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "inactive": "Inactive",
+      "minutes": "{n} min",
+      "yes": "Yes",
+      "no": "No",
+      "empty": {
+        "title": "No services yet",
+        "body": "Add a service so it appears when booking appointments."
+      },
+      "errors": {
+        "nameRequired": "Enter the service name.",
+        "durationInvalid": "Duration must be 5 to 480 minutes.",
+        "priceInvalid": "The price isn't valid. Example: 35 or 35.5.",
+        "invalid": "This value isn't valid.",
+        "forbidden": "You don't have permission for this action.",
+        "signed_out": "Your session ended. Sign in again.",
+        "not_found": "We couldn't find this service.",
+        "unknown": "Couldn't save. Try again."
+      }
+    },
+    "hours": {
+      "title": "Working hours",
+      "hint": "The branch's days and opening times",
+      "back": "Settings",
+      "closed": "Closed",
+      "addRange": "Second range",
+      "removeRange": "Remove range",
+      "from": "from",
+      "to": "to",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "noBranch": "There is no branch yet.",
+      "days": {
+        "sat": "Saturday",
+        "sun": "Sunday",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday"
+      },
+      "errors": {
+        "timeInvalid": "Invalid time ({day}).",
+        "endBeforeStart": "The end must be after the start ({day}).",
+        "overlap": "The two ranges overlap ({day}).",
+        "tooManyRanges": "At most two ranges per day ({day}).",
+        "invalid": "This value isn't valid.",
+        "forbidden": "You don't have permission for this action.",
+        "signed_out": "Your session ended. Sign in again.",
+        "not_found": "We couldn't find the branch.",
+        "unknown": "Couldn't save. Try again."
+      }
     }
   }
 }

@@ -146,3 +146,13 @@ Append to the log after every task. Stop when the queue is finished or everythin
   - National ID accepts 5–20 letters/digits (passports included); the docs don't say. Balance block is hidden while there is no billing (DESIGN: hidden at zero).
   - Doctors see all patients on the list (`patients.manage` is full for doctors); "own patients" scoping applies to clinical data only.
 - Skipped / questions for the owner: browser check done as receptionist in Arabic and once in `/en`; doctor and accountant paths covered by service tests only. Another session's dev server was on port 3000, so I used it. A leftover local fake patient «مريض اختبار» (file ١٠٤٤) exists in the dev DB.
+
+### T2 · services and working hours · branch feat/t2-services
+- Status: done
+- Built: table `services` (migration `0004_services.sql`, RLS via `tenantIsolation()`, index starting with `clinic_id`), `/settings` index, `/settings/services` (list, add, edit, deactivate/activate, price typed in JD and stored as fils, duration 5–480 min, bookable-online flag), `/settings/hours` (seven weekdays, closed or up to two ranges, validated: HH:MM, end after start, no overlap) saved into `branches.working_hours` (closed days omitted). Shared `StaffGate` (`src/features/staff/staff-gate.tsx`) does host → session → membership → permission → shell for new pages. Dental services seeded idempotently. Audit: `settings.service.create/update/activate/deactivate`, `settings.hours.update`. Tests: schema, hours, service layer on real Postgres (owner works, every other role refused on read and write, clinic B isolated), plus a `services` case in `rls.test.ts`. Browser: receptionist refused (Arabic), owner list/add (٣٥٫٥٠٠ د.أ)/save hours in Arabic, list in `/en`.
+- Decisions made (and why):
+  - Owner-only through `settings.manage`, checked inside the service layer as well as the page.
+  - No DELETE revoke on `services`: it is configuration, deactivated rather than deleted. Revisit if invoices should reference services immutably.
+  - Hours editor edits the clinic's oldest branch (Basic has one branch); multi-branch selection waits for branch settings.
+  - Per-practitioner hours override: not in MVP, as the queue says. **Later item:** practitioners follow branch hours.
+- Skipped / questions for the owner: none blocking. Browser `type="time"` shows 12-hour AM/PM in the browser's own locale; a custom time picker would be needed to control that.

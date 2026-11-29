@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findActiveMember } from "@/server/members";
 import { createDb, runAsTenant, type Db } from "./index";
-import { auditLog, clinics, members, patients, users } from "./schema";
+import { auditLog, clinics, members, patients, services, users } from "./schema";
 import { uuidv7 } from "./uuid";
 
 /**
@@ -70,6 +70,23 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
     await owner.$client.end();
     await app.$client.end();
+  });
+
+  it("isolates services per clinic and refuses cross-clinic writes", async () => {
+    const [svc] = await owner
+      .insert(services)
+      .values({ clinicId: clinicA, nameAr: "فحص", durationMin: 20, priceFils: 15000 })
+      .returning();
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(services))).toEqual([]);
+    expect((await runAsTenant(app, clinicA, (tx) => tx.select().from(services))).map((r) => r.id)).toEqual([
+      svc.id,
+    ]);
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(services).values({ clinicId: clinicA, nameAr: "تسلل", durationMin: 10, priceFils: 1 }),
+      ),
+    ).rejects.toThrow();
+    await owner.delete(services).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
   });
 
   it("shows a clinic only its own patients", async () => {
