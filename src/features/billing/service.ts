@@ -1,0 +1,455 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { audit } from "@/server/audit";
+import { mainBranch } from "@/server/branch";
+import type { Tx } from "@/server/db";
+import {
+  cashBoxes,
+  invoiceItems,
+  invoices,
+  patients,
+  payments,
+  services,
+  type PaymentMethod,
+} from "@/server/db/schema";
+import { can, grantOf } from "@/server/permissions/can";
+import type { RoleKey } from "@/server/permissions/matrix";
+import { allocate, discountFor, invoiceTotal, outstanding, statusAfterPayment } from "./money";
+
+export type Actor = {
+  clinicId: string;
+  userId: string;
+  memberId: string;
+  role: RoleKey;
+  discountLimitPct?: number | null;
+};
+
+export class ForbiddenError extends Error {
+  constructor() {
+    super("forbidden");
+  }
+}
+
+const asMember = (a: Actor) => ({ id: a.memberId, role: a.role, discountLimitPct: a.discountLimitPct });
+const base = (a: Pick<Actor, "clinicId" | "userId" | "role">) => ({
+  clinicId: a.clinicId,
+  actorUserId: a.userId,
+  actorRole: a.role,
+});
+
+const OPEN = ["issued", "partially_paid"] as const;
+
+/** Largest discount % this member may give (0 = none), from their grant and per-member limit. */
+export function discountLimitFor(a: Actor): number {
+  const grant = grantOf(asMember(a), "payments.discount");
+  if (!grant) return 0;
+  if (grant.level === "limit") return a.discountLimitPct ?? grant.maxPct;
+  return 100;
+}
+
+async function nextInvoiceNumber(tx: Tx, clinicId: string): Promise<number> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${clinicId + ":invoice"}))`);
+  const [{ next }] = await tx
+    .select({ next: sql<number>`coalesce(max(${invoices.number}), 0) + 1` })
+    .from(invoices);
+  return Number(next);
+}
+
+/**
+ * Ending a session bills the visit: adds the service price to the patient's open invoice, or opens
+ * one. System behaviour of the flow, so it needs no payment permission; a visit is billed once.
+ */
+export async function addVisitToInvoice(
+  tx: Tx,
+  who: Pick<Actor, "clinicId" | "userId" | "role" | "memberId">,
+  visit: { appointmentId: string; patientId: string; serviceId: string },
+): Promise<void> {
+  const [already] = await tx
+    .select({ id: invoiceItems.id })
+    .from(invoiceItems)
+    .where(eq(invoiceItems.appointmentId, visit.appointmentId));
+  if (already) return;
+  const [service] = await tx.select().from(services).where(eq(services.id, visit.serviceId));
+  if (!service) return;
+
+  const [open] = await tx
+    .select()
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.patientId, visit.patientId),
+        inArray(invoices.status, [...OPEN]),
+        isNull(invoices.deletedAt),
+      ),
+    )
+    .orderBy(desc(invoices.issuedAt))
+    .limit(1);
+
+  let invoiceId: string;
+  if (open) {
+    invoiceId = open.id;
+    const subtotal = open.subtotalFils + service.priceFils;
+    const total = invoiceTotal(subtotal, open.discountFils);
+    await tx
+      .update(invoices)
+      .set({ subtotalFils: subtotal, totalFils: total, status: statusAfterPayment(total, open.paidFils) })
+      .where(eq(invoices.id, open.id));
+  } else {
+    const [row] = await tx
+      .insert(invoices)
+      .values({
+        clinicId: who.clinicId,
+        number: await nextInvoiceNumber(tx, who.clinicId),
+        patientId: visit.patientId,
+        status: service.priceFils === 0 ? "paid" : "issued",
+        subtotalFils: service.priceFils,
+        totalFils: service.priceFils,
+        createdBy: who.memberId,
+      })
+      .returning({ id: invoices.id });
+    invoiceId = row.id;
+  }
+  await tx.insert(invoiceItems).values({
+    clinicId: who.clinicId,
+    invoiceId,
+    serviceId: service.id,
+    appointmentId: visit.appointmentId,
+    description: service.nameAr,
+    qty: 1,
+    unitPriceFils: service.priceFils,
+  });
+  await audit(tx, {
+    ...base(who),
+    action: open ? "invoice.extend" : "invoice.create",
+    entity: "invoice",
+    entityId: invoiceId,
+    patientId: visit.patientId,
+  });
+}
+
+/**
+ * What "this visit" is worth on an open invoice: the latest item, capped at what is still owed.
+ * The rest of the outstanding amount is the previous balance (earlier visits on the same invoice).
+ */
+export function visitShare(inv: Pick<OpenInvoice, "items" | "outstandingFils">): number {
+  const last = inv.items.at(-1);
+  return Math.min(inv.outstandingFils, last ? last.qty * last.unitPriceFils : inv.outstandingFils);
+}
+
+/** Who still owes something among these patients (used to place completed visits in «للدفع»). */
+export async function patientsWithBalance(tx: Tx, patientIds: string[]): Promise<Set<string>> {
+  if (patientIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ patientId: invoices.patientId })
+    .from(invoices)
+    .where(
+      and(
+        inArray(invoices.patientId, patientIds),
+        inArray(invoices.status, [...OPEN]),
+        isNull(invoices.deletedAt),
+      ),
+    )
+    .groupBy(invoices.patientId);
+  return new Set(rows.map((r) => r.patientId));
+}
+
+/** The amount a patient owes: Σ (total − paid) over issued and partially paid invoices. */
+export async function patientBalance(tx: Tx, patientId: string): Promise<number> {
+  const [row] = await tx
+    .select({ balance: sql<number>`coalesce(sum(${invoices.totalFils} - ${invoices.paidFils}), 0)` })
+    .from(invoices)
+    .where(
+      and(eq(invoices.patientId, patientId), inArray(invoices.status, [...OPEN]), isNull(invoices.deletedAt)),
+    );
+  return Number(row.balance);
+}
+
+export type OpenInvoice = {
+  id: string;
+  number: number;
+  subtotalFils: number;
+  discountFils: number;
+  totalFils: number;
+  paidFils: number;
+  outstandingFils: number;
+  issuedAt: Date;
+  items: { description: string; qty: number; unitPriceFils: number }[];
+};
+
+async function openInvoices(tx: Tx, patientId: string): Promise<OpenInvoice[]> {
+  const rows = await tx
+    .select()
+    .from(invoices)
+    .where(
+      and(eq(invoices.patientId, patientId), inArray(invoices.status, [...OPEN]), isNull(invoices.deletedAt)),
+    )
+    .orderBy(asc(invoices.issuedAt), asc(invoices.number));
+  if (rows.length === 0) return [];
+  const items = await tx
+    .select()
+    .from(invoiceItems)
+    .where(
+      inArray(
+        invoiceItems.invoiceId,
+        rows.map((r) => r.id),
+      ),
+    )
+    .orderBy(asc(invoiceItems.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    subtotalFils: r.subtotalFils,
+    discountFils: r.discountFils,
+    totalFils: r.totalFils,
+    paidFils: r.paidFils,
+    outstandingFils: outstanding(r.totalFils, r.paidFils),
+    issuedAt: r.issuedAt,
+    items: items
+      .filter((i) => i.invoiceId === r.id)
+      .map((i) => ({ description: i.description, qty: i.qty, unitPriceFils: i.unitPriceFils })),
+  }));
+}
+
+/** Data for the collect-payment dialog. The newest open invoice is "this visit"; older ones are the previous balance. */
+export async function getCollection(tx: Tx, a: Actor, patientId: string) {
+  if (!can(asMember(a), "payments.collect", { mode: "read" })) throw new ForbiddenError();
+  const [patient] = await tx
+    .select({ nameAr: patients.nameAr, nameEn: patients.nameEn })
+    .from(patients)
+    .where(and(eq(patients.id, patientId), isNull(patients.deletedAt)));
+  if (!patient) return null;
+  const list = await openInvoices(tx, patientId);
+  const current = list.at(-1) ?? null;
+  const previous = list.slice(0, -1);
+  return {
+    patient,
+    current,
+    previous,
+    /** This visit's share of the newest invoice (see visitShare). */
+    visitShareFils: current ? visitShare(current) : 0,
+    totalOutstandingFils: list.reduce((s, i) => s + i.outstandingFils, 0),
+    /** Owed beyond this visit: earlier visits on the open invoice plus any older open invoices. */
+    previousOutstandingFils:
+      previous.reduce((s, i) => s + i.outstandingFils, 0) +
+      (current ? current.outstandingFils - visitShare(current) : 0),
+    maxDiscountPct: discountLimitFor(a),
+  };
+}
+
+export type CollectInput = {
+  patientId: string;
+  includePrevious: boolean;
+  discountPct: number;
+  discountReason?: string | null;
+  method: PaymentMethod;
+  amountFils: number;
+};
+
+export type CollectResult =
+  | { ok: true; paidFils: number; remainingFils: number }
+  | {
+      ok: false;
+      error:
+        | "no_invoice"
+        | "invalid_amount"
+        | "discount_over_limit"
+        | "discount_reason_required"
+        | "cash_box_closed"
+        | "no_branch";
+    };
+
+export async function getOrCreateCashBox(tx: Tx, clinicId: string, dateKey: string) {
+  const branch = await mainBranch(tx);
+  if (!branch) return null;
+  await tx
+    .insert(cashBoxes)
+    .values({ clinicId, branchId: branch.id, date: dateKey })
+    .onConflictDoNothing({ target: [cashBoxes.clinicId, cashBoxes.branchId, cashBoxes.date] });
+  const [box] = await tx
+    .select()
+    .from(cashBoxes)
+    .where(and(eq(cashBoxes.branchId, branch.id), eq(cashBoxes.date, dateKey)));
+  return box ?? null;
+}
+
+/** Takes a payment. Discounts are limited per member and audited with amount and reason. */
+export async function collectPayment(
+  tx: Tx,
+  a: Actor,
+  input: CollectInput,
+  dateKey: string,
+): Promise<CollectResult> {
+  if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
+  const list = await openInvoices(tx, input.patientId);
+  const current = list.at(-1);
+  if (!current) return { ok: false, error: "no_invoice" };
+
+  if (input.discountPct > 0) {
+    if (!grantOf(asMember(a), "payments.discount")) throw new ForbiddenError();
+    if (!can(asMember(a), "payments.discount", { mode: "write", percent: input.discountPct })) {
+      return { ok: false, error: "discount_over_limit" };
+    }
+    if (!input.discountReason?.trim()) return { ok: false, error: "discount_reason_required" };
+  }
+
+  const box = await getOrCreateCashBox(tx, a.clinicId, dateKey);
+  if (!box) return { ok: false, error: "no_branch" };
+  if (box.closedAt) return { ok: false, error: "cash_box_closed" };
+
+  // The discount is a percentage of what is being collected: this visit, or the whole balance.
+  let discount = 0;
+  if (input.discountPct > 0) {
+    const basis = input.includePrevious ? current.outstandingFils : visitShare(current);
+    discount = discountFor(basis, input.discountPct);
+    if (discount > 0) {
+      const newDiscount = current.discountFils + discount;
+      await tx
+        .update(invoices)
+        .set({ discountFils: newDiscount, totalFils: invoiceTotal(current.subtotalFils, newDiscount) })
+        .where(eq(invoices.id, current.id));
+      current.outstandingFils -= discount;
+      current.totalFils -= discount;
+      current.discountFils = newDiscount;
+      await audit(tx, {
+        ...base(a),
+        action: "payment.discount",
+        entity: "invoice",
+        entityId: current.id,
+        patientId: input.patientId,
+        reason: `${input.discountPct}% = ${discount} fils: ${input.discountReason!.trim().slice(0, 200)}`,
+      });
+    }
+  }
+
+  const targets = list.map((i) => ({
+    id: i.id,
+    outstandingFils: i.outstandingFils,
+  }));
+  const allocations = allocate(targets, input.amountFils);
+  if (!allocations) return { ok: false, error: "invalid_amount" };
+
+  for (const al of allocations) {
+    const inv = list.find((i) => i.id === al.id)!;
+    const paid = inv.paidFils + al.amountFils;
+    const [p] = await tx
+      .insert(payments)
+      .values({
+        clinicId: a.clinicId,
+        invoiceId: al.id,
+        patientId: input.patientId,
+        amountFils: al.amountFils,
+        method: input.method,
+        receivedBy: a.memberId,
+        cashBoxId: box.id,
+      })
+      .returning({ id: payments.id });
+    await tx
+      .update(invoices)
+      .set({ paidFils: paid, status: statusAfterPayment(inv.totalFils, paid) })
+      .where(eq(invoices.id, al.id));
+    await audit(tx, {
+      ...base(a),
+      action: "payment.collect",
+      entity: "payment",
+      entityId: p.id,
+      patientId: input.patientId,
+    });
+  }
+  const remaining = targets.reduce((s, t) => s + t.outstandingFils, 0) - input.amountFils;
+  const stillOwed = await patientBalance(tx, input.patientId);
+  return { ok: true, paidFils: input.amountFils, remainingFils: stillOwed || Math.max(0, remaining) };
+}
+
+export type CashBoxView = {
+  date: string;
+  closed: boolean;
+  totals: Record<PaymentMethod, number>;
+  collectedFils: number;
+  expectedCashFils: number;
+  countedCashFils: number | null;
+  differenceFils: number | null;
+  closedAt: Date | null;
+};
+
+function assertCashbox(a: Actor) {
+  if (!can(asMember(a), "cashbox.manage", { mode: "write" })) throw new ForbiddenError();
+}
+
+/** Takings for a day, by method, and the close state. Doesn't create the box. */
+export async function getCashBox(tx: Tx, a: Actor, dateKey: string): Promise<CashBoxView> {
+  assertCashbox(a);
+  const branch = await mainBranch(tx);
+  const [box] = branch
+    ? await tx
+        .select()
+        .from(cashBoxes)
+        .where(and(eq(cashBoxes.branchId, branch.id), eq(cashBoxes.date, dateKey)))
+    : [];
+  const totals: Record<PaymentMethod, number> = { cash: 0, card: 0, cliq: 0, insurance: 0, bank: 0 };
+  if (box) {
+    const rows = await tx
+      .select({ method: payments.method, sum: sql<number>`sum(${payments.amountFils})` })
+      .from(payments)
+      .where(eq(payments.cashBoxId, box.id))
+      .groupBy(payments.method);
+    for (const r of rows) totals[r.method] = Number(r.sum);
+  }
+  const collected = Object.values(totals).reduce((s, v) => s + v, 0);
+  const counted = box?.countedCashFils ?? null;
+  return {
+    date: dateKey,
+    closed: Boolean(box?.closedAt),
+    totals,
+    collectedFils: collected,
+    expectedCashFils: box?.closedAt ? (box.expectedCashFils ?? totals.cash) : totals.cash,
+    countedCashFils: counted,
+    differenceFils: counted === null ? null : counted - (box?.expectedCashFils ?? totals.cash),
+    closedAt: box?.closedAt ?? null,
+  };
+}
+
+/** Total collected today, for the Today summary (cash box roles only). */
+export async function collectedOn(tx: Tx, a: Actor, dateKey: string): Promise<number | null> {
+  if (!can(asMember(a), "cashbox.manage", { mode: "read" })) return null;
+  return (await getCashBox(tx, a, dateKey)).collectedFils;
+}
+
+export type CloseResult =
+  | { ok: true; differenceFils: number }
+  | { ok: false; error: "already_closed" | "invalid_amount" | "no_branch" };
+
+/** Closes the day's cash box once: counted vs expected cash, audited with the difference. */
+export async function closeCashBox(
+  tx: Tx,
+  a: Actor,
+  dateKey: string,
+  countedFils: number,
+): Promise<CloseResult> {
+  assertCashbox(a);
+  if (!Number.isInteger(countedFils) || countedFils < 0) return { ok: false, error: "invalid_amount" };
+  const box = await getOrCreateCashBox(tx, a.clinicId, dateKey);
+  if (!box) return { ok: false, error: "no_branch" };
+  if (box.closedAt) return { ok: false, error: "already_closed" };
+  const [{ cash }] = await tx
+    .select({ cash: sql<number>`coalesce(sum(${payments.amountFils}), 0)` })
+    .from(payments)
+    .where(and(eq(payments.cashBoxId, box.id), eq(payments.method, "cash")));
+  const expected = Number(cash);
+  await tx
+    .update(cashBoxes)
+    .set({
+      expectedCashFils: expected,
+      countedCashFils: countedFils,
+      closedBy: a.memberId,
+      closedAt: new Date(),
+    })
+    .where(and(eq(cashBoxes.id, box.id), isNull(cashBoxes.closedAt)));
+  const difference = countedFils - expected;
+  await audit(tx, {
+    ...base(a),
+    action: "cashbox.close",
+    entity: "cash_box",
+    entityId: box.id,
+    reason: `difference ${difference} fils (expected ${expected}, counted ${countedFils})`,
+  });
+  return { ok: true, differenceFils: difference };
+}

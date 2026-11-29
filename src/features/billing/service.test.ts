@@ -1,0 +1,331 @@
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, runAsTenant, type Db } from "@/server/db";
+import {
+  appointments,
+  auditLog,
+  branches,
+  cashBoxes,
+  clinics,
+  invoiceItems,
+  invoices,
+  members,
+  patients,
+  payments,
+  services,
+  users,
+} from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
+import type { RoleKey } from "@/server/permissions/matrix";
+import {
+  addVisitToInvoice,
+  closeCashBox,
+  collectPayment,
+  discountLimitFor,
+  ForbiddenError,
+  getCashBox,
+  getCollection,
+  patientBalance,
+  type Actor,
+  type CollectInput,
+} from "./service";
+
+const appUrl = process.env.TEST_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
+const DAY = "2030-01-06";
+
+describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
+  let owner: Db;
+  let app: Db;
+  const clinicA = uuidv7();
+  const clinicB = uuidv7();
+  const ids = { rec: uuidv7(), doc: uuidv7(), acc: uuidv7(), own: uuidv7() };
+  const userIds = Object.fromEntries(Object.keys(ids).map((k) => [k, uuidv7()])) as Record<
+    keyof typeof ids,
+    string
+  >;
+  const patientId = uuidv7();
+  const patient2 = uuidv7();
+  const serviceId = uuidv7();
+  let branchId = "";
+  const as = <T>(clinicId: string, fn: Parameters<typeof runAsTenant<T>>[2]) =>
+    runAsTenant(app, clinicId, fn);
+  const actor = (k: keyof typeof ids, role: RoleKey, clinicId = clinicA): Actor => ({
+    clinicId,
+    userId: userIds[k],
+    memberId: ids[k],
+    role,
+  });
+  const rec = actor("rec", "receptionist");
+  const acc = actor("acc", "accountant");
+  const own = actor("own", "owner");
+
+  let seq = 0;
+  // A completed visit for a patient, billed through the same function the Today flow uses.
+  async function visit(forPatient: string) {
+    const [row] = await owner
+      .insert(appointments)
+      .values({
+        clinicId: clinicA,
+        branchId,
+        patientId: forPatient,
+        practitionerId: ids.doc,
+        serviceId,
+        startsAt: new Date(Date.UTC(2031, 0, 1, 6) + seq * 3_600_000),
+        endsAt: new Date(Date.UTC(2031, 0, 1, 6, 30) + seq++ * 3_600_000),
+        status: "completed",
+      })
+      .returning();
+    await as(clinicA, (tx) =>
+      addVisitToInvoice(tx, rec, { appointmentId: row.id, patientId: forPatient, serviceId }),
+    );
+    return row.id;
+  }
+
+  const input = (over: Partial<CollectInput> = {}): CollectInput => ({
+    patientId,
+    includePrevious: true,
+    discountPct: 0,
+    method: "cash",
+    amountFils: 35_000,
+    ...over,
+  });
+  const collect = (a: Actor, i: CollectInput, day = DAY) =>
+    as(a.clinicId, (tx) => collectPayment(tx, a, i, day));
+
+  beforeAll(async () => {
+    owner = createDb(ownerUrl!, { max: 1 });
+    app = createDb(appUrl!, { max: 2 });
+    await migrate(owner, { migrationsFolder: "./drizzle" });
+    await owner.insert(clinics).values([
+      { id: clinicA, slug: `ba-${clinicA.slice(-8)}`, nameAr: "عيادة أ" },
+      { id: clinicB, slug: `bb-${clinicB.slice(-8)}`, nameAr: "عيادة ب" },
+    ]);
+    [{ id: branchId }] = await owner
+      .insert(branches)
+      .values({ clinicId: clinicA, name: "الفرع" })
+      .returning({ id: branches.id });
+    await owner
+      .insert(users)
+      .values(Object.entries(userIds).map(([k, id]) => ({ id, name: k, email: `${id}@test.test` })));
+    const roles: Record<keyof typeof ids, RoleKey> = {
+      rec: "receptionist",
+      doc: "doctor",
+      acc: "accountant",
+      own: "owner",
+    };
+    await owner.insert(members).values(
+      (Object.keys(ids) as (keyof typeof ids)[]).map((k) => ({
+        id: ids[k],
+        clinicId: clinicA,
+        userId: userIds[k],
+        role: roles[k],
+        isPractitioner: k === "doc",
+        status: "active" as const,
+      })),
+    );
+    await owner.insert(patients).values(
+      [patientId, patient2].map((id, i) => ({
+        id,
+        clinicId: clinicA,
+        fileNo: i + 1,
+        nameAr: `مريض ${i}`,
+        phone: `+96279100010${i}`,
+        phoneKey: `79100010${i}`,
+      })),
+    );
+    await owner
+      .insert(services)
+      .values({ id: serviceId, clinicId: clinicA, nameAr: "حشوة", durationMin: 30, priceFils: 35_000 });
+  });
+
+  afterAll(async () => {
+    if (!owner) return;
+    const c = sql`clinic_id in (${clinicA}, ${clinicB})`;
+    await owner.delete(auditLog).where(c);
+    await owner.execute(sql`delete from payments where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from cash_boxes where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from invoice_items where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from invoices where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from appointments where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.delete(services).where(c);
+    await owner.delete(patients).where(c);
+    await owner.delete(members).where(c);
+    await owner.delete(branches).where(c);
+    await owner.delete(users).where(sql`id in ${Object.values(userIds)}`);
+    await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
+    await owner.$client.end();
+    await app.$client.end();
+  });
+
+  it("bills a visit once, numbers invoices per clinic and extends the open invoice", async () => {
+    const first = await visit(patientId);
+    expect(await as(clinicA, (tx) => patientBalance(tx, patientId))).toBe(35_000);
+    // Billing the same visit again changes nothing.
+    await as(clinicA, (tx) => addVisitToInvoice(tx, rec, { appointmentId: first, patientId, serviceId }));
+    expect(await as(clinicA, (tx) => patientBalance(tx, patientId))).toBe(35_000);
+    await visit(patientId);
+    expect(await as(clinicA, (tx) => patientBalance(tx, patientId))).toBe(70_000);
+    const rows = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patientId}`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].number).toBe(1);
+    await visit(patient2);
+    const [other] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patient2}`);
+    expect(other.number).toBe(2);
+  });
+
+  it("a partial payment leaves the right balance, the rest closes the invoice", async () => {
+    const res = await collect(rec, input({ includePrevious: true, amountFils: 20_000 }));
+    expect(res).toEqual({ ok: true, paidFils: 20_000, remainingFils: 50_000 });
+    const [inv] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patientId}`);
+    expect(inv.status).toBe("partially_paid");
+    expect(inv.paidFils).toBe(20_000);
+    expect(await collect(rec, input({ amountFils: 50_001 }))).toEqual({ ok: false, error: "invalid_amount" });
+    expect(await collect(rec, input({ amountFils: 0 }))).toEqual({ ok: false, error: "invalid_amount" });
+    expect(await collect(rec, input({ amountFils: 50_000, method: "card" }))).toMatchObject({
+      ok: true,
+      remainingFils: 0,
+    });
+    const [paid] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patientId}`);
+    expect(paid.status).toBe("paid");
+  });
+
+  it("refuses a discount over the member's limit on the server; allows one within it", async () => {
+    await visit(patientId); // new open invoice of 35 000
+    expect(discountLimitFor(rec)).toBe(10);
+    expect(await collect(rec, input({ discountPct: 11, discountReason: "x", amountFils: 1000 }))).toEqual({
+      ok: false,
+      error: "discount_over_limit",
+    });
+    expect(await collect(rec, input({ discountPct: 10, amountFils: 1000 }))).toEqual({
+      ok: false,
+      error: "discount_reason_required",
+    });
+    const [untouched] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patientId} and status <> 'paid'`);
+    expect(untouched.discountFils).toBe(0);
+    // 10% of 35 000 = 3 500 → 31 500 to pay.
+    const ok = await collect(
+      rec,
+      input({ discountPct: 10, discountReason: "عميل دائم", amountFils: 31_500 }),
+    );
+    expect(ok).toEqual({ ok: true, paidFils: 31_500, remainingFils: 0 });
+    const [inv] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`id = ${untouched.id}`);
+    expect(inv).toMatchObject({ discountFils: 3_500, totalFils: 31_500, paidFils: 31_500, status: "paid" });
+    const [log] = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`action = 'payment.discount' and clinic_id = ${clinicA}`);
+    expect(log.reason).toContain("3500 fils");
+  });
+
+  it("owner and accountant may discount any amount; a doctor may not collect or discount", async () => {
+    expect(discountLimitFor(acc)).toBe(100);
+    expect(discountLimitFor(own)).toBe(100);
+    await visit(patientId);
+    expect(
+      await collect(acc, input({ discountPct: 50, discountReason: "إعفاء", amountFils: 17_500 })),
+    ).toMatchObject({ ok: true });
+    await expect(collect(actor("doc", "doctor"), input())).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      as(clinicA, (tx) => getCollection(tx, actor("doc", "doctor"), patientId)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("collecting only this visit uses its share, leaving earlier visits as the previous balance", async () => {
+    await visit(patient2); // now 70 000 owed on one invoice
+    const c = await as(clinicA, (tx) => getCollection(tx, rec, patient2));
+    expect(c?.current?.outstandingFils).toBe(70_000);
+    expect(c?.previousOutstandingFils).toBe(35_000);
+    // 10% of this visit only (3 500), not of the whole 70 000.
+    const r = await collect(rec, {
+      ...input({ patientId: patient2 }),
+      includePrevious: false,
+      discountPct: 10,
+      discountReason: "x",
+      amountFils: 31_500,
+    });
+    expect(r).toMatchObject({ ok: true, remainingFils: 35_000 });
+  });
+
+  it("closes the cash box once, with the difference audited; no payments after closing", async () => {
+    const day = "2030-02-03";
+    await visit(patientId);
+    await collect(rec, input({ amountFils: 10_000, method: "cash" }), day);
+    await collect(rec, input({ amountFils: 5_000, method: "card" }), day);
+    const before = await as(clinicA, (tx) => getCashBox(tx, rec, day));
+    expect(before).toMatchObject({ closed: false, collectedFils: 15_000, expectedCashFils: 10_000 });
+    expect(before.totals).toMatchObject({ cash: 10_000, card: 5_000, cliq: 0 });
+    expect(await as(clinicA, (tx) => closeCashBox(tx, rec, day, 9_500))).toEqual({
+      ok: true,
+      differenceFils: -500,
+    });
+    expect(await as(clinicA, (tx) => closeCashBox(tx, rec, day, 9_500))).toEqual({
+      ok: false,
+      error: "already_closed",
+    });
+    expect(await collect(rec, input({ amountFils: 1_000 }), day)).toEqual({
+      ok: false,
+      error: "cash_box_closed",
+    });
+    const after = await as(clinicA, (tx) => getCashBox(tx, rec, day));
+    expect(after).toMatchObject({ closed: true, countedCashFils: 9_500, differenceFils: -500 });
+    const [log] = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`action = 'cashbox.close' and clinic_id = ${clinicA}`);
+    expect(log.reason).toContain("difference -500");
+    const boxes = await owner
+      .select()
+      .from(cashBoxes)
+      .where(sql`date = ${day}`);
+    expect(boxes).toHaveLength(1); // one per branch per day
+  });
+
+  it("only cash-box roles may see or close it", async () => {
+    await expect(as(clinicA, (tx) => getCashBox(tx, actor("doc", "doctor"), DAY))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(
+      as(clinicA, (tx) => closeCashBox(tx, actor("doc", "doctor"), DAY, 0)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("isolates clinics and never hard-deletes financial rows", async () => {
+    const b = actor("own", "owner", clinicB);
+    expect(await as(clinicB, (tx) => tx.select().from(invoices))).toEqual([]);
+    expect(await as(clinicB, (tx) => tx.select().from(payments))).toEqual([]);
+    expect(await as(clinicB, (tx) => tx.select().from(cashBoxes))).toEqual([]);
+    expect(await as(clinicB, (tx) => tx.select().from(invoiceItems))).toEqual([]);
+    expect(await as(clinicB, (tx) => patientBalance(tx, patientId))).toBe(0);
+    expect(await as(clinicB, (tx) => getCollection(tx, b, patientId))).toBeNull();
+    for (const t of [invoices, invoiceItems, payments, cashBoxes]) {
+      await expect(as(clinicA, (tx) => tx.delete(t))).rejects.toThrow();
+    }
+    await expect(
+      as(clinicB, (tx) =>
+        tx
+          .insert(invoices)
+          .values({ clinicId: clinicA, number: 99, patientId, subtotalFils: 0, totalFils: 0 }),
+      ),
+    ).rejects.toThrow();
+  });
+});

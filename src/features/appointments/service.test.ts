@@ -122,6 +122,9 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
     if (!owner) return;
     const ids = sql`clinic_id in (${clinicA}, ${clinicB})`;
     await owner.delete(auditLog).where(ids);
+    for (const table of ["payments", "cash_boxes", "invoice_items", "invoices"]) {
+      await owner.execute(sql.raw(`delete from ${table} where clinic_id in ('${clinicA}', '${clinicB}')`));
+    }
     await owner.execute(sql`delete from appointments where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.delete(services).where(ids);
     await owner.delete(patients).where(ids);

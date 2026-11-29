@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { formatAge, formatDate, formatFileNo, formatNumber, formatPhone } from "@/lib/format";
+import { CollectDialog } from "@/features/billing/collect-dialog";
+import { formatAge, formatDate, formatFileNo, formatMoney, formatNumber, formatPhone } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type { patients } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
@@ -138,16 +139,19 @@ export async function PatientPanel({
   patient,
   role,
   memberId,
+  balanceFils,
   closeHref,
   locale,
 }: {
   patient: PatientRow;
   role: RoleKey;
   memberId: string;
+  balanceFils: number;
   closeHref: string;
   locale: Locale;
 }) {
   const t = await getTranslations("Patients");
+  const tb = await getTranslations("Billing");
   const member = { id: memberId, role };
   const canEdit = can(member, "patients.manage", { mode: "write" });
   const canDelete = can(member, "settings.manage", { mode: "write" });
@@ -228,6 +232,26 @@ export async function PatientPanel({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+            )}
+          </section>
+        )}
+
+        {balanceFils > 0 && (
+          <section
+            aria-label={tb("balanceOwed")}
+            className="flex items-center gap-3 border-b border-line px-6 py-4"
+          >
+            <div className="flex-1">
+              <p className="text-[12px] text-muted">{tb("balanceOwed")}</p>
+              <p className="num text-[20px] font-semibold text-amber-text">
+                {formatMoney(balanceFils, locale)}
+              </p>
+            </div>
+            {can(member, "payments.collect", { mode: "write" }) && (
+              <CollectDialog
+                patientId={patient.id}
+                triggerClassName="rounded-button bg-ink px-4 py-2 font-medium text-white"
+              />
             )}
           </section>
         )}

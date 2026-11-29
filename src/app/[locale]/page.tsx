@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { collectedOn, patientsWithBalance } from "@/features/billing/service";
 import {
   getBookingOptions,
   firstFreeSlot,
@@ -48,6 +49,14 @@ async function Home() {
           appointments: await listDay(tx, actor, dateKey),
           firstFree: await firstFreeSlot(tx, actor, now),
         }));
+        const billing = await withTenant(ctx.clinic.id, async (tx) => ({
+          unpaid: await patientsWithBalance(tx, [...new Set(data.appointments.map((a) => a.patient.id))]),
+          collected: await collectedOn(
+            tx,
+            { ...actor, discountLimitPct: ctx.member.discountLimitPct },
+            dateKey,
+          ),
+        }));
         const canFlow: Record<string, boolean> = {};
         for (const p of data.options.practitioners) {
           canFlow[p.memberId] = can(ctx.member, "appointments.view_book", {
@@ -64,6 +73,9 @@ async function Home() {
             ranges={data.hours[weekdayOf(dateKey)] ?? []}
             firstFree={data.firstFree}
             canFlow={canFlow}
+            unpaid={billing.unpaid}
+            collected={billing.collected}
+            canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
             locale={locale}
           />
         );

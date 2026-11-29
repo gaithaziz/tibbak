@@ -180,3 +180,17 @@ Append to the log after every task. Stop when the queue is finished or everythin
   - No optimistic updates or undo toast (DESIGN mentions them); the queue asked for refresh only.
   - Accountants have no `view_book`, so their home shows the "no access" page until the cash box screen exists.
 - Skipped / questions: none blocking.
+
+### T5 · billing · branch feat/t5-billing
+- Status: done
+- Built: tables `invoices`, `invoice_items`, `payments`, `cash_boxes` (migrations `0007_billing.sql`, `0008_billing_revoke.sql`: RLS, DELETE revoked on all four, check constraints `total = subtotal − discount`, `paid ≤ total`, positive payments, one cash box per branch per day, one invoice item per visit). Ending a session (Today flow) now bills the visit: creates the patient's open invoice or extends it (idempotent). Pure money rules with tests (`money.ts`: percent discount rounded half-up in integer fils, change, oldest-first allocation, status after payment). Service (`features/billing/service.ts`): collect payment (discount limit enforced server-side, reason required, partial payments, refused once the day's box is closed), patient balance, cash box totals by method, close once with counted vs expected and the difference audited. UI: collect-payment dialog (visit line, previous-balance toggle, % discount with reason, method, amount now, received/change, partial → debt note), wired to «تحصيل» on Today (للدفع now means completed visits whose patient still owes) and to the patient side panel (balance block, hidden at zero); Today shows real «المحصّل اليوم» for cash-box roles; `/cashbox` page (totals by method, counted cash, close with confirm). Tests: 173 pass, including billing on real Postgres (discount over limit refused, partial pays, accountant/owner unlimited, doctor refused, cash box closes once, RLS and no hard delete) and an RLS case for all four tables.
+- Decisions made (and why):
+  - One open invoice per patient: later visits extend it. So "previous balance" means earlier visits on that invoice; the toggle switches the collected amount and the discount base between this visit only and the whole balance.
+  - Discount = percentage of what is being collected, stored on the invoice (`discount_fils`); audited in `reason` as "N% = X fils: why" (the audit table has no amount column and the queue forbids changing existing tables).
+  - Collect needs `payments.collect`; discount needs `payments.discount` within `discountLimitPct ?? role limit`; over the limit returns `discount_over_limit` (no write).
+  - Payments are refused after the day's cash box is closed. Cash box day = Amman local date; one per branch (oldest branch).
+  - `expected_cash` is stored only at close (computed from cash payments); before that it is computed live.
+  - Package sessions (DOMAIN: use a session if an active package exists) are not built: packages come with the physio pack.
+  - No tax split, JoFotara number or WhatsApp receipt yet (`TODO(legal)`: tax rule unconfirmed). Method `bank` exists in the model but not in the dialog.
+  - After a payment the card leaves «للدفع» and its dialog unmounts, so there is no "done" screen; the summary total updates instead.
+- Skipped / questions for the owner: print receipt and WhatsApp receipt (DESIGN); invoice void flow (owner only, with reason) not built; owner's top bar shows المالية instead of الصندوق, so the owner reaches `/cashbox` by URL only.

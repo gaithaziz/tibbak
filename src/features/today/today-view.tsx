@@ -6,7 +6,8 @@ import type { Locale } from "@/i18n/routing";
 import { formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { dayBounds, parseHm } from "@/lib/tz";
 import { AutoRefresh } from "./auto-refresh";
-import { CollectPlaceholder, FlowButton, type FlowKind } from "./flow-button";
+import { CollectDialog } from "@/features/billing/collect-dialog";
+import { FlowButton, type FlowKind } from "./flow-button";
 import { DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
 
 type Props = {
@@ -18,6 +19,11 @@ type Props = {
   firstFree: { start: Date; practitionerId: string } | null;
   /** Which practitioners the signed-in member may run the flow for (own-scope roles: themselves). */
   canFlow: Record<string, boolean>;
+  /** Patients with an unpaid balance (decides «للدفع»). */
+  unpaid: Set<string>;
+  /** Collected today; null for roles that may not see money. */
+  collected: number | null;
+  canCollect: boolean;
   locale: Locale;
 };
 
@@ -31,11 +37,14 @@ export async function TodayView({
   ranges,
   firstFree,
   canFlow,
+  unpaid,
+  collected,
+  canCollect,
   locale,
 }: Props) {
   const t = await getTranslations("Today");
   const ta = await getTranslations("Appointments");
-  const { columns, counts, longestWait } = buildToday(appointments, now, DEFAULT_AMBER_MIN);
+  const { columns, counts, longestWait } = buildToday(appointments, now, DEFAULT_AMBER_MIN, unpaid);
   const n = (v: number) => formatNumber(v, locale);
   const doctor = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
 
@@ -103,10 +112,14 @@ export async function TodayView({
             </dd>
             {firstFree && <p className="text-[12px] text-muted">{doctor(firstFree.practitionerId)}</p>}
           </div>
-          <div>
-            <dt className="text-[12px] text-muted">{t("collectedToday")}</dt>
-            <dd className="num text-[24px] font-semibold leading-tight">{formatMoney(0, locale)}</dd>
-          </div>
+          {collected !== null && (
+            <div>
+              <dt className="text-[12px] text-muted">{t("collectedToday")}</dt>
+              <dd className="num text-[24px] font-semibold leading-tight">
+                {formatMoney(collected, locale)}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -172,9 +185,13 @@ export async function TodayView({
                         {a.status === "booked" && a.startsAt.getTime() - now.getTime() < 24 * 3_600_000 && (
                           <span className="text-[12px] text-amber-text">{t("unconfirmed")}</span>
                         )}
-                        <span className={`ms-auto ${allowed ? reveal : ""}`}>
-                          {allowed && col.kind === "collect" && (
-                            <CollectPlaceholder className={`${button} bg-ink text-white`} />
+                        <span className={`ms-auto ${allowed || canCollect ? reveal : ""}`}>
+                          {canCollect && col.kind === "collect" && (
+                            <CollectDialog
+                              patientId={a.patient.id}
+                              triggerClassName={`${button} bg-ink text-white`}
+                              label={t("actions.collect")}
+                            />
                           )}
                           {allowed && col.kind !== "collect" && (
                             <FlowButton

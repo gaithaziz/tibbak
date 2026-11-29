@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { patientBalance } from "@/features/billing/service";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
 import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
@@ -76,12 +77,13 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     data = await withTenant(ctx.clinic.id, async (tx) => ({
       list: await listPatients(tx, actor, { q, page }),
       open: p ? await openPatient(tx, actor, p) : null,
+      balance: p ? await patientBalance(tx, p) : 0,
     }));
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;
   }
-  const { list, open } = data;
+  const { list, open, balance } = data;
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -95,6 +97,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           patient={open}
           role={ctx.member.role}
           memberId={ctx.member.id}
+          balanceFils={balance}
           closeHref={closeHref}
           locale={locale}
         />

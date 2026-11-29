@@ -39,19 +39,3 @@ export function FlowButton({ id, kind, className }: { id: string; kind: FlowKind
     </>
   );
 }
-
-/** Collect payment arrives with billing; until then the button explains itself. */
-export function CollectPlaceholder({ className }: { className: string }) {
-  const t = useTranslations("Today");
-  return (
-    <button
-      type="button"
-      disabled
-      title={t("collectSoon")}
-      aria-describedby={undefined}
-      className={`${className} opacity-50`}
-    >
-      {t("actions.collect")}
-    </button>
-  );
-}

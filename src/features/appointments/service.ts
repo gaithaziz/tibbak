@@ -1,11 +1,13 @@
 import { and, asc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 import { audit } from "@/server/audit";
+import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
-import { appointments, branches, members, patients, services, users } from "@/server/db/schema";
+import { appointments, members, patients, services, users } from "@/server/db/schema";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
 import { dayBounds } from "@/lib/tz";
+import { addVisitToInvoice } from "@/features/billing/service";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
 import { ACTIVE_STATUSES, canMove, nextStatus } from "./state";
 
@@ -102,17 +104,6 @@ export async function getBookingOptions(tx: Tx, a: Actor) {
   const practitioners =
     scope === "own" ? practitionerRows.filter((p) => p.memberId === a.memberId) : practitionerRows;
   return { services: serviceRows as ServiceOption[], practitioners: practitioners as PractitionerOption[] };
-}
-
-/** Basic plan has one branch; the oldest live branch is used until branch pickers exist. */
-async function mainBranch(tx: Tx) {
-  const [branch] = await tx
-    .select()
-    .from(branches)
-    .where(isNull(branches.deletedAt))
-    .orderBy(asc(branches.createdAt))
-    .limit(1);
-  return branch ?? null;
 }
 
 /** Opening hours for the calendar and slot finder (any role that can see appointments). */
@@ -491,6 +482,14 @@ export async function flowAppointment(
     entityId: id,
     patientId: appt.patientId,
   });
+  if (action === "end_session") {
+    // Completing a visit bills it: creates or extends the patient's open invoice.
+    await addVisitToInvoice(tx, a, {
+      appointmentId: id,
+      patientId: appt.patientId,
+      serviceId: appt.serviceId,
+    });
+  }
   return { ok: true };
 }
 

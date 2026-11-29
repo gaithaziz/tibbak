@@ -3,7 +3,20 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findActiveMember } from "@/server/members";
 import { createDb, runAsTenant, type Db } from "./index";
-import { appointments, auditLog, branches, clinics, members, patients, services, users } from "./schema";
+import {
+  appointments,
+  auditLog,
+  branches,
+  cashBoxes,
+  clinics,
+  invoiceItems,
+  invoices,
+  members,
+  patients,
+  payments,
+  services,
+  users,
+} from "./schema";
 import { uuidv7 } from "./uuid";
 
 /**
@@ -124,6 +137,52 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     await expect(runAsTenant(app, clinicA, (tx) => tx.delete(appointments))).rejects.toThrow();
     await owner.execute(sql`delete from appointments where clinic_id = ${clinicA}`);
     await owner.delete(services).where(sql`clinic_id = ${clinicA}`);
+    await owner.delete(branches).where(sql`clinic_id = ${clinicA}`);
+  });
+
+  it("isolates invoices, items, payments and cash boxes per clinic; no hard deletes", async () => {
+    const [branch] = await owner.insert(branches).values({ clinicId: clinicA, name: "ف" }).returning();
+    const [member] = await owner
+      .select()
+      .from(members)
+      .where(sql`clinic_id = ${clinicA}`)
+      .limit(1);
+    const [inv] = await owner
+      .insert(invoices)
+      .values({ clinicId: clinicA, number: 1, patientId: patientA, subtotalFils: 1000, totalFils: 1000 })
+      .returning();
+    await owner
+      .insert(invoiceItems)
+      .values({ clinicId: clinicA, invoiceId: inv.id, description: "x", unitPriceFils: 1000 });
+    const [box] = await owner
+      .insert(cashBoxes)
+      .values({ clinicId: clinicA, branchId: branch.id, date: "2030-01-06" })
+      .returning();
+    await owner.insert(payments).values({
+      clinicId: clinicA,
+      invoiceId: inv.id,
+      patientId: patientA,
+      amountFils: 500,
+      method: "cash",
+      receivedBy: member.id,
+      cashBoxId: box.id,
+    });
+    for (const table of [invoices, invoiceItems, cashBoxes, payments]) {
+      expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(table))).toEqual([]);
+      expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(table))).toHaveLength(1);
+      await expect(runAsTenant(app, clinicA, (tx) => tx.delete(table))).rejects.toThrow();
+    }
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx
+          .insert(invoices)
+          .values({ clinicId: clinicA, number: 2, patientId: patientA, subtotalFils: 0, totalFils: 0 }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from payments where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from invoice_items where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from invoices where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from cash_boxes where clinic_id = ${clinicA}`);
     await owner.delete(branches).where(sql`clinic_id = ${clinicA}`);
   });
 

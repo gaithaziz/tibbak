@@ -54,6 +54,15 @@ describe("buildToday", () => {
   });
 });
 
+describe("buildToday with billing", () => {
+  it("lists only completed visits whose patient still owes in «للدفع»", () => {
+    const list = [appt("a", "completed", -60), appt("b", "completed", -30)];
+    const t = buildToday(list, now, 15, new Set(["pb"]));
+    expect(t.columns.toPay.map((x) => x.id)).toEqual(["b"]);
+    expect(t.counts.done).toBe(2); // both visits are finished
+  });
+});
+
 describe("waitingMinutes", () => {
   it("rounds down and never goes negative", () => {
     expect(waitingMinutes(new Date(now.getTime() - 119_000), now)).toBe(1);

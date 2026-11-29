@@ -20,7 +20,13 @@ export function waitingMinutes(arrivedAt: Date | null, now: Date): number {
 }
 
 /** Splits today's appointments into the four flow columns and the numbers for the summary bar. */
-export function buildToday(appointments: AppointmentView[], now: Date, amberMin = DEFAULT_AMBER_MIN) {
+export function buildToday(
+  appointments: AppointmentView[],
+  now: Date,
+  amberMin = DEFAULT_AMBER_MIN,
+  /** Patients who still owe money. When given, only their completed visits are «للدفع»; others are done. */
+  unpaidPatientIds?: Set<string>,
+) {
   const byStart = (a: AppointmentView, b: AppointmentView) => a.startsAt.getTime() - b.startsAt.getTime();
   const columns: TodayColumns = {
     coming: appointments.filter((a) => a.status === "booked" || a.status === "confirmed").sort(byStart),
@@ -28,7 +34,9 @@ export function buildToday(appointments: AppointmentView[], now: Date, amberMin 
       .filter((a) => a.status === "arrived")
       .sort((a, b) => (a.arrivedAt?.getTime() ?? 0) - (b.arrivedAt?.getTime() ?? 0)),
     withDoctor: appointments.filter((a) => a.status === "in_session").sort(byStart),
-    toPay: appointments.filter((a) => a.status === "completed").sort(byStart),
+    toPay: appointments
+      .filter((a) => a.status === "completed" && (!unpaidPatientIds || unpaidPatientIds.has(a.patient.id)))
+      .sort(byStart),
   };
   const noShow = appointments.filter((a) => a.status === "no_show").length;
   const waits = columns.waiting.map((a) => ({ id: a.id, minutes: waitingMinutes(a.arrivedAt, now) }));
@@ -42,7 +50,7 @@ export function buildToday(appointments: AppointmentView[], now: Date, amberMin 
       coming: columns.coming.length,
       waiting: columns.waiting.length,
       withDoctor: columns.withDoctor.length,
-      done: columns.toPay.length,
+      done: appointments.filter((a) => a.status === "completed").length,
       noShow,
       total: appointments.length,
     },

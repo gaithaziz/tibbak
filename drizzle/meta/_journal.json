@@ -50,6 +50,20 @@
       "when": 1795916153451,
       "tag": "0006_appointments_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795918730293,
+      "tag": "0007_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795918730670,
+      "tag": "0008_billing_revoke",
+      "breakpoints": true
     }
   ]
 }

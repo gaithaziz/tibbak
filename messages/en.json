@@ -75,7 +75,6 @@
     "waiting": "Waiting {n} min",
     "unconfirmed": "Unconfirmed",
     "openCalendar": "Open calendar",
-    "collectSoon": "Collecting is enabled with invoices",
     "emptyTitle": "No appointments today",
     "emptyBody": "Book one with the «New appointment» button or from the calendar.",
     "columns": {
@@ -373,5 +372,68 @@
     "day": "Day",
     "week": "Week",
     "dayEmpty": "No appointments."
+  },
+  "Billing": {
+    "title": "Collect payment",
+    "collect": "Collect",
+    "collecting": "Collecting…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "nothingOwed": "This patient owes nothing.",
+    "invoiceNo": "Invoice",
+    "previousBalance": "Previous balance",
+    "discount": "Discount",
+    "discountPct": "Discount % (up to {max})",
+    "discountReason": "Reason for the discount",
+    "total": "To pay",
+    "method": "Payment method",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "cliq": "CliQ",
+      "insurance": "Insurance"
+    },
+    "payNow": "Paid now",
+    "received": "Amount received",
+    "change": "Change to give back",
+    "partial": "The remaining {amount} is recorded as the patient's debt.",
+    "done": "Payment collected",
+    "debtLeft": "Still owed: {amount}",
+    "balanceOwed": "Owed by the patient",
+    "errors": {
+      "forbidden": "You don't have permission for this action.",
+      "signed_out": "Your session ended. Sign in again.",
+      "invalid": "Couldn't load the data.",
+      "unknown": "Couldn't collect. Try again.",
+      "no_invoice": "This patient has no open invoice.",
+      "invalid_amount": "The amount isn't valid or is more than owed.",
+      "discount_over_limit": "The discount is above your limit.",
+      "discount_reason_required": "Enter the reason for the discount.",
+      "cash_box_closed": "Today's cash box is closed. Payments can't be taken after closing.",
+      "no_branch": "There is no branch."
+    }
+  },
+  "Cashbox": {
+    "title": "Cash box",
+    "collected": "Total collected today",
+    "expected": "Expected cash",
+    "counted": "Counted cash",
+    "difference": "Difference",
+    "closeTitle": "Close today's cash box",
+    "close": "Close cash box",
+    "confirmClose": "Confirm closing",
+    "confirmBody": "After closing, no payments can be taken today and it can't be reopened.",
+    "closedTitle": "Today's cash box is closed",
+    "closedAt": "Closed at {time}",
+    "errors": {
+      "invalid_amount": "Enter a valid amount.",
+      "already_closed": "The cash box is already closed.",
+      "forbidden": "You don't have permission for this action.",
+      "signed_out": "Your session ended. Sign in again.",
+      "invalid": "Enter a valid amount.",
+      "no_branch": "There is no branch.",
+      "unknown": "Couldn't close. Try again."
+    }
   }
 }
