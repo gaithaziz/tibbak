@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type CSSProperties } from "react";
 import { LoginForm } from "@/features/auth/login-form";
-import { getCurrentClinic } from "@/server/tenant";
+import { getCurrentClinic, getHostTarget } from "@/server/tenant";
 
 export async function generateMetadata() {
   const t = await getTranslations("Login");
@@ -21,6 +21,7 @@ export default function LoginPage() {
 
 /** The form only renders for a real clinic; unknown subdomains get "not found". */
 async function ClinicLogin() {
+  if ((await getHostTarget()).kind === "admin") return <AdminLogin />;
   const clinic = await getCurrentClinic();
   if (!clinic) notFound();
   const t = await getTranslations("Login");
@@ -42,6 +43,28 @@ async function ClinicLogin() {
         </div>
       </div>
       <LoginForm />
+    </div>
+  );
+}
+
+/** admin.<domain>: Tebbak's own sign-in, ink only, and never "remember this computer". */
+async function AdminLogin() {
+  const t = await getTranslations("Admin");
+  return (
+    <div
+      className="w-full max-w-sm rounded-dialog border border-line bg-surface p-7"
+      style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
+    >
+      <div className="mb-6 flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-button bg-ink text-lg font-semibold text-white">
+          ط
+        </span>
+        <div>
+          <h1 className="text-[18px] font-semibold leading-tight">{t("title")}</h1>
+          <p className="text-[14px] text-muted">{t("loginSubtitle")}</p>
+        </div>
+      </div>
+      <LoginForm allowTrustDevice={false} />
     </div>
   );
 }

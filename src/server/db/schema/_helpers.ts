@@ -8,6 +8,12 @@ import { uuidv7 } from "../uuid";
  */
 export const appUser = pgRole("app_user").existing();
 
+/**
+ * The super-admin's role (src/features/admin only, docs/ARCHITECTURE.md › Multi-tenancy). Created outside
+ * migrations like app_user. It gets explicit grants and policies; it never sees patient rows.
+ */
+export const platformAdmin = pgRole("platform_admin").existing();
+
 /** The clinic set by withTenant() for the current transaction (NULL when unset → no rows). */
 export const currentClinicId = sql`nullif(current_setting('app.clinic_id', true), '')::uuid`;
 

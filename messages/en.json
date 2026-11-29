@@ -617,5 +617,26 @@
     "placeholder": "Find a patient",
     "label": "Quick patient search",
     "none": "No results"
+  },
+  "Admin": {
+    "brand": "Tebbak",
+    "title": "Platform admin",
+    "role": "Platform admin",
+    "clinics": "Clinics",
+    "loginSubtitle": "Tebbak team sign-in",
+    "not_admin": {
+      "title": "This page is for the Tebbak team",
+      "body": "Your account isn't a platform admin. Sign in from your clinic's address."
+    },
+    "unavailable": {
+      "title": "The admin console isn't enabled",
+      "body": "The admin database connection isn't configured on this server."
+    },
+    "requiredTitle": "Protect the admin account",
+    "requiredBody": "This account manages every clinic, so a code from your phone is required at every sign-in.",
+    "placeholder": {
+      "title": "The clinics list is being built",
+      "body": "The list, creating clinics and the subscription lifecycle come next."
+    }
   }
 }

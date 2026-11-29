@@ -7,6 +7,8 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   /** Migrations and seeding only: the table-owner role. Never used by the running app. */
   DATABASE_URL_MIGRATOR: z.url().optional(),
+  /** Super-admin only: the platform_admin role (src/features/admin). Optional so clinic-only deployments still start. */
+  DATABASE_URL_PLATFORM: z.url().optional(),
   /** Clinics live on <slug>.<APP_BASE_DOMAIN>; super-admin on admin.<APP_BASE_DOMAIN>. */
   APP_BASE_DOMAIN: z.string().min(1).default("localhost:3000"),
   /** Signs session cookies. 32+ random characters; different per environment. */

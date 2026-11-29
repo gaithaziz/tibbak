@@ -22,6 +22,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/tebbak_test
       TEST_DATABASE_URL_MIGRATOR: postgres://tebbak_migrator:migrator_ci@localhost:5432/tebbak_test
+      TEST_DATABASE_URL_PLATFORM: postgres://platform_admin:platform_admin_ci@localhost:5432/tebbak_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,8 +31,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Create app role
-        run: PGPASSWORD=migrator_ci psql -h localhost -U tebbak_migrator -d tebbak_test -c "CREATE ROLE app_user LOGIN PASSWORD 'app_user_ci';"
+      - name: Create app and platform roles
+        run: |
+          PGPASSWORD=migrator_ci psql -h localhost -U tebbak_migrator -d tebbak_test -c "CREATE ROLE app_user LOGIN PASSWORD 'app_user_ci';"
+          PGPASSWORD=migrator_ci psql -h localhost -U tebbak_migrator -d tebbak_test -c "CREATE ROLE platform_admin LOGIN PASSWORD 'platform_admin_ci';"
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

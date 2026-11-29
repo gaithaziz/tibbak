@@ -10,7 +10,9 @@ import {
   listDay,
   type Actor,
 } from "@/features/appointments/service";
+import { AdminGate } from "@/features/admin/admin-gate";
 import { StaffGate } from "@/features/staff/staff-gate";
+import { Page, PageHeader } from "@/components/ui/page";
 import { TodayView } from "@/features/today/today-view";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
@@ -31,6 +33,7 @@ export default function HomePage() {
 async function Home() {
   const target = await getHostTarget();
   if (target.kind === "root") return <Landing />;
+  if (target.kind === "admin") return <AdminHome />;
   if (target.kind !== "clinic") notFound();
 
   return (
@@ -114,5 +117,23 @@ async function Landing() {
       <h1 className="mt-3 text-[22px] font-semibold">{t("name")}</h1>
       <p className="text-muted">{t("tagline")}</p>
     </main>
+  );
+}
+
+/** The console's home. M1.2 replaces this with the clinics list. */
+async function AdminHome() {
+  const t = await getTranslations("Admin");
+  return (
+    <AdminGate>
+      {() => (
+        <Page>
+          <PageHeader title={t("clinics")} />
+          <div className="rounded-card border border-line bg-surface px-6 py-10 text-center">
+            <h2 className="text-[17px] font-semibold">{t("placeholder.title")}</h2>
+            <p className="mt-1 text-muted">{t("placeholder.body")}</p>
+          </div>
+        </Page>
+      )}
+    </AdminGate>
   );
 }

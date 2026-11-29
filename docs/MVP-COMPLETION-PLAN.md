@@ -245,3 +245,12 @@ Goal: a pilot clinic can enter real patients safely. Accounts and legal start no
 ## Later (not MVP)
 
 Automated WhatsApp (Embedded Signup, coexistence, confirm/cancel webhooks, delivery log, Meta template library), doctor commissions, insurance claims, JoFotara, multi-branch and custom roles, custom WhatsApp templates, automated subscription billing, patient portal, inventory, cross-clinic analytics. See `PLAN.md` §12.
+
+---
+
+## Log
+
+### M1.1 · super-admin sign-in · branch feat/m1-1-superadmin-auth
+- Status: done
+- Built: `platform_admin` DB role (docker init, CI, `.env.example`), table `platform_admins` (no access for `app_user`), audit policies for platform events, `platformDb()`, `getAdminContext()`, `AdminGate`/`AdminShell` (ink, no clinic colour), admin login on `admin.` without "remember this computer" or the clinic password hint, forced two-step setup, a console placeholder that M1.2 replaces, proxy gate for the admin host, seeded `admin@tebbak.test`. Tests: role separation on real Postgres (app role can't read the admin list, platform role can't read patients or members, platform audit rows invisible to clinics and immutable). Browser: staff account refused on `admin.`, admin forced through two-step setup, console opens.
+- Decisions: the platform role gets explicit grants table by table, never BYPASSRLS (Neon doesn't hand that out, and explicit grants keep the blast radius visible). The 2FA reset tool and "remember this computer" enforcement on the server side come with M1.2.

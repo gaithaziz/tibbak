@@ -8,6 +8,7 @@
  *   omar@smile.test   · doctor
  *   rahaf@smile.test  · receptionist
  *   outsider@other.test · has an account but is not on Smile's team
+ *   admin@tebbak.test   · platform admin on http://admin.localhost:3000 (two-step login set up at first sign-in)
  */
 import { hashPassword } from "better-auth/crypto";
 import { config } from "dotenv";
@@ -21,6 +22,7 @@ import {
   clinics,
   members,
   patients,
+  platformAdmins,
   services,
   users,
 } from "../src/server/db/schema";
@@ -38,6 +40,7 @@ const STAFF: { email: string; name: string; role?: RoleKey; practitioner?: boole
   { email: "omar@smile.test", name: "د. عمر النسور", role: "doctor", practitioner: true },
   { email: "rahaf@smile.test", name: "رهف خليل", role: "receptionist" },
   { email: "outsider@other.test", name: "حساب خارجي" },
+  { email: "admin@tebbak.test", name: "فريق طبّك" },
 ];
 
 async function main() {
@@ -188,6 +191,10 @@ async function main() {
       });
     }
   }
+
+  // The demo platform admin (super-admin console on admin.localhost)
+  const [platformUser] = await db.select().from(users).where(eq(users.email, "admin@tebbak.test"));
+  if (platformUser) await db.insert(platformAdmins).values({ userId: platformUser.id }).onConflictDoNothing();
 
   console.log(`Seeded «${clinic.nameAr}» → http://smile.localhost:3000 (logins: see scripts/seed.ts)`);
   await db.$client.end();

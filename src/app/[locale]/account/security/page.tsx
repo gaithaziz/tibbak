@@ -6,7 +6,10 @@ import { SignOutButton } from "@/features/auth/sign-out-button";
 import { TwoFactorSetup } from "@/features/auth/two-factor-setup";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
 import { redirect } from "@/i18n/navigation";
+import { getAdminContext } from "@/server/admin-session";
 import { getStaffContext } from "@/server/session";
+import { getHostTarget } from "@/server/tenant";
+import { AdminMessage, AdminShell } from "@/features/admin/admin-shell";
 
 export async function generateMetadata() {
   const t = await getTranslations("Security");
@@ -25,6 +28,7 @@ async function Security() {
   const locale = await getLocale();
   const t = await getTranslations("Security");
   const tShell = await getTranslations("Shell");
+  if ((await getHostTarget()).kind === "admin") return <AdminSecurity />;
   const ctx = await getStaffContext();
 
   switch (ctx.kind) {
@@ -69,6 +73,51 @@ async function Security() {
             )}
           </main>
         </StaffShell>
+      );
+  }
+}
+
+/** Two-step login for platform admins: always required, set up here before the console opens. */
+async function AdminSecurity() {
+  const locale = await getLocale();
+  const t = await getTranslations("Security");
+  const ta = await getTranslations("Admin");
+  const tShell = await getTranslations("Shell");
+  const ctx = await getAdminContext();
+  switch (ctx.kind) {
+    case "not_admin_host":
+      notFound();
+    case "signed_out":
+      return redirect({ href: "/login", locale });
+    case "not_admin":
+    case "unavailable":
+      return <AdminMessage reason={ctx.kind} />;
+    case "needs_two_factor":
+      return (
+        <main
+          className="flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10"
+          style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
+        >
+          <div className="w-full max-w-md rounded-dialog border border-line bg-surface p-7">
+            <p className="text-[13px] text-muted">{t("requiredEyebrow")}</p>
+            <h1 className="mt-0.5 text-[19px] font-semibold">{ta("requiredTitle")}</h1>
+            <p className="mb-6 mt-1 text-muted">{ta("requiredBody")}</p>
+            <TwoFactorSetup />
+            <SignOutButton label={tShell("signOut")} className="mt-4 text-[14px] text-muted hover:text-ink" />
+          </div>
+        </main>
+      );
+    case "ok":
+      return (
+        <AdminShell ctx={ctx}>
+          <main className="mx-auto w-full max-w-md px-6 py-10">
+            <h1 className="text-[20px] font-semibold">{t("title")}</h1>
+            <p className="mt-3 rounded-card border border-line bg-surface px-4 py-3">
+              <span className="font-medium text-good-text">{t("enabled")}</span>
+              <span className="mt-1 block text-[14px] text-muted">{t("enabledHelp")}</span>
+            </p>
+          </main>
+        </AdminShell>
       );
   }
 }

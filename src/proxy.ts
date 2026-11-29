@@ -6,7 +6,7 @@ import { routing } from "./i18n/routing";
 
 const intl = createMiddleware(routing);
 
-/** Pages a signed-out visitor may open on a clinic subdomain. */
+/** Pages a signed-out visitor may open on a clinic or the admin subdomain. */
 const PUBLIC_PATH = /^\/(en\/)?login\/?$/;
 
 /**
@@ -19,7 +19,7 @@ export default function proxy(request: NextRequest) {
   const target = parseHost(request.headers.get("host"), process.env.APP_BASE_DOMAIN ?? "localhost:3000");
   const { pathname } = request.nextUrl;
 
-  if (target.kind === "clinic" && !PUBLIC_PATH.test(pathname)) {
+  if ((target.kind === "clinic" || target.kind === "admin") && !PUBLIC_PATH.test(pathname)) {
     const hasSession = getSessionCookie(request, { cookiePrefix: "tebbak" });
     if (!hasSession) {
       const prefix = pathname === "/en" || pathname.startsWith("/en/") ? "/en" : "";

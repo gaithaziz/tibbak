@@ -92,12 +92,12 @@ Built (2026-11-29):
 - **Sign-in, sign-out and setup finish with a full page load** (`window.location.replace`), not `router.replace`: Next 16 keeps visited pages alive in the background, so typed passwords and codes would otherwise survive for the next person on a shared computer.
 - **Never `redirect()` from a server action into a localized page:** `next/root-params` isn't available while an action renders, so next-intl can't find the locale and the page 404s. Sign-out is a client button calling `/api/auth/sign-out`.
 
+Super-admin sign-in (built, M1.1): `admin.<domain>` uses the same Better Auth login. `getAdminContext()` (`src/server/admin-session.ts`) checks the session against `platform_admins`, read through the separate **`platform_admin` DB role** (`DATABASE_URL_PLATFORM`, `src/server/db/platform.ts`, imported only from `src/features/admin`). That role can read `platform_admins` and `users` and write/read platform events in `audit_log`; it has no grant on patients or members, and `app_user` has no access to `platform_admins`. Two-step login is always required for admins and the admin login never offers "remember this computer". Create the role outside migrations like `app_user` (docker init, CI step, Neon console).
+
 Read-only clinics: every mutating server action goes through `runStaff` (`src/server/action.ts`), which refuses writes while `clinics.status = read_only` (reads stay allowed) and the staff shell shows a banner.
 
 Not built yet:
-- Super-admin two-step login (always required, no "remember this computer") and the 2FA reset tool.
 - Staff invites and password reset (needs email: Resend). Until then the owner/platform sets passwords.
-- Super-admin sign-in on `admin.` (platform admins table).
 - **Before production:** behind Render's proxy, make sure Better Auth reads the client IP from `X-Forwarded-For` (`advanced.ipAddress`), otherwise every visitor shares one rate-limit bucket.
 
 ## Files
@@ -157,7 +157,7 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | staging | `*.staging.tebbak.online`, Neon branch | fake data only |
 | production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
-Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
+Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `DATABASE_URL_PLATFORM`, `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
 
 ## Deploy
 

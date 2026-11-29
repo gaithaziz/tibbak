@@ -8,3 +8,4 @@ export * from "./appointments";
 export * from "./billing";
 export * from "./clinical";
 export * from "./messages";
+export * from "./platform";

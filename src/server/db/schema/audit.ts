@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, currentClinicId, id } from "./_helpers";
+import { appUser, currentClinicId, id, platformAdmin } from "./_helpers";
 import { clinics } from "./clinics";
 
 /**
@@ -39,5 +39,13 @@ export const auditLog = pgTable(
       for: "select",
       using: sql`clinic_id = ${currentClinicId}`,
     }),
+    // The platform writes its own events (clinic_id NULL or the clinic it acted on) and reads the global log.
+    pgPolicy("audit_platform_insert", {
+      as: "permissive",
+      to: platformAdmin,
+      for: "insert",
+      withCheck: sql`true`,
+    }),
+    pgPolicy("audit_platform_read", { as: "permissive", to: platformAdmin, for: "select", using: sql`true` }),
   ],
 );

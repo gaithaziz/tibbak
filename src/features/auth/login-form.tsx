@@ -21,7 +21,7 @@ function errorFor(status: number | undefined, wrong: ErrorKey): ErrorKey {
  * 1. email + password (POST /api/auth/sign-in/email, rate-limited)
  * 2. 6-digit authenticator code, or a one-time emergency code, with "remember this computer".
  */
-export function LoginForm() {
+export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: boolean } = {}) {
   const t = useTranslations("Login");
   const locale = useLocale();
   const [step, setStep] = useState<Step>("password");
@@ -95,13 +95,16 @@ export function LoginForm() {
             className={`${inputClass} num text-center text-xl tracking-[0.4em]`}
           />
         </label>
-        <label className="flex items-start gap-2 text-[14px]">
-          <input type="checkbox" name="trust" className="mt-0.5 size-4 accent-[var(--brand)]" />
-          <span>
-            {t("trustDevice")}
-            <span className="block text-muted">{t("trustDeviceHint")}</span>
-          </span>
-        </label>
+        {/* Super-admins always enter a code: no "remember this computer" (ARCHITECTURE › Auth). */}
+        {allowTrustDevice && (
+          <label className="flex items-start gap-2 text-[14px]">
+            <input type="checkbox" name="trust" className="mt-0.5 size-4 accent-[var(--brand)]" />
+            <span>
+              {t("trustDevice")}
+              <span className="block text-muted">{t("trustDeviceHint")}</span>
+            </span>
+          </label>
+        )}
         {errorBox}
         <button
           type="submit"
@@ -149,7 +152,8 @@ export function LoginForm() {
       >
         {pending ? t("signingIn") : t("submit")}
       </button>
-      <p className="text-[14px] text-muted">{t("forgot")}</p>
+      {/* Clinic staff ask their owner; platform admins have no one above them to ask. */}
+      {allowTrustDevice && <p className="text-[14px] text-muted">{t("forgot")}</p>}
     </form>
   );
 }
