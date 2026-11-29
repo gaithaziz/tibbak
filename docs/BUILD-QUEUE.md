@@ -251,3 +251,7 @@ T1–T7 are all done on separate branches (`feat/t1-patients` → … → `feat/
 - Added for ease of use: quick patient search in the sidebar (`/` focuses it, Enter opens the first result), confirm buttons, receipts.
 - Verified in the browser: full visit flow (confirm → arrived → call in → end → collect → receipt → void), Arabic and English, desktop and phone, on Today, calendar, patients and panel, record, cash box, services, hours, receipt. Tests: 217.
 - Still open, as before: the "Later" list, Playwright e2e, script-src CSP.
+
+### Calendar month view and roomier timelines · branch feat/calendar-month
+- Added the **month view** (`?view=month`): previous/next month, count and first three appointments per day (dots on phones), closed days hatched, today highlighted, tap a day to open it; helpers `addMonths`/`daysInMonth` tested. Doctors still see only their own appointments.
+- **Timelines un-crowded:** Today's schedule now uses a fixed 104px per hour (opening hours only, not a fixed 8 to 6), scrolls sideways inside its card, opens centred on the now-line, pins the doctor column and shows names and times in blocks wide enough to hold them; the calendar day grid went from 72 to 108px per hour with clearer hour labels, half-hour lines and taller minimum blocks. Checked at 1280px, tablet width and 375px in Arabic, and the month view in English.

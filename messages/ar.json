@@ -382,7 +382,9 @@
     },
     "dayEmpty": "لا مواعيد.",
     "unconfirmed": "غير مؤكد",
-    "confirm": "تأكيد الموعد"
+    "confirm": "تأكيد الموعد",
+    "count": "{n} مواعيد",
+    "more": "+{n} أخرى"
   },
   "Calendar": {
     "title": "التقويم",
@@ -393,7 +395,9 @@
     "viewLabel": "طريقة العرض",
     "day": "يوم",
     "week": "أسبوع",
-    "dayEmpty": "لا مواعيد."
+    "dayEmpty": "لا مواعيد.",
+    "month": "شهر",
+    "monthGrid": "أيام الشهر"
   },
   "Billing": {
     "title": "تحصيل الدفعة",

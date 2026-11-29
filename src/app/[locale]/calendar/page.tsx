@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { z } from "zod";
 import { CalendarDay } from "@/features/appointments/calendar-day";
+import { CalendarMonth } from "@/features/appointments/calendar-month";
 import { CalendarWeek } from "@/features/appointments/calendar-week";
 import {
   getBookingOptions,
@@ -12,8 +13,17 @@ import {
 } from "@/features/appointments/service";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { Link } from "@/i18n/navigation";
-import { formatDate } from "@/lib/format";
-import { addDays, dateKeyOf, dayBounds, isDateKey, localToUtc, weekdayOf } from "@/lib/tz";
+import { formatDate, formatMonth } from "@/lib/format";
+import {
+  addDays,
+  addMonths,
+  dateKeyOf,
+  daysInMonth,
+  dayBounds,
+  isDateKey,
+  localToUtc,
+  weekdayOf,
+} from "@/lib/tz";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 
@@ -34,7 +44,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
           const params = z
             .object({
               d: z.string().refine(isDateKey).optional().catch(undefined),
-              view: z.enum(["day", "week"]).catch("day"),
+              view: z.enum(["day", "week", "month"]).catch("day"),
             })
             .parse(await searchParams);
           const todayKey = dateKeyOf(new Date());
@@ -44,8 +54,12 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
           // Weeks start on Saturday (Jordan's clinic week).
           const WEEK_ORDER = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
           const weekStartKey = addDays(dateKey, -WEEK_ORDER.indexOf(weekdayOf(dateKey)));
-          const rangeStart = view === "week" ? weekStartKey : dateKey;
-          const rangeEnd = addDays(rangeStart, view === "week" ? 7 : 1);
+          const monthStart = addMonths(dateKey, 0);
+          const monthOffset = WEEK_ORDER.indexOf(weekdayOf(monthStart));
+          const monthWeeks = Math.ceil((monthOffset + daysInMonth(monthStart)) / 7);
+          const rangeStart =
+            view === "month" ? addDays(monthStart, -monthOffset) : view === "week" ? weekStartKey : dateKey;
+          const rangeEnd = addDays(rangeStart, view === "month" ? monthWeeks * 7 : view === "week" ? 7 : 1);
 
           const actor: Actor = {
             clinicId: ctx.clinic.id,
@@ -76,16 +90,20 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
             });
           }
 
-          const step = view === "week" ? 7 : 1;
-          const link = (d: string, v = view) => `/calendar?d=${d}${v === "week" ? "&view=week" : ""}`;
+          const link = (d: string, v = view) => `/calendar?d=${d}${v === "day" ? "" : `&view=${v}`}`;
+          // Previous / next: a day, a week or a month depending on the view.
+          const shifted = (dir: 1 | -1) =>
+            view === "month" ? addMonths(dateKey, dir) : addDays(dateKey, dir * (view === "week" ? 7 : 1));
           const days = Array.from({ length: 7 }, (_, i) => {
             const key = addDays(weekStartKey, i);
             return { key, date: localToUtc(key, 12 * 60) };
           });
           const title =
-            view === "week"
-              ? `${formatDate(days[0].date, locale, { withYear: false })} – ${formatDate(days[6].date, locale)}`
-              : formatDate(localToUtc(dateKey, 12 * 60), locale, { weekday: true });
+            view === "month"
+              ? formatMonth(localToUtc(monthStart, 12 * 60), locale)
+              : view === "week"
+                ? `${formatDate(days[0].date, locale, { withYear: false })} – ${formatDate(days[6].date, locale)}`
+                : formatDate(localToUtc(dateKey, 12 * 60), locale, { weekday: true });
 
           return (
             <Page>
@@ -95,7 +113,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   <>
                     <nav aria-label={t("navLabel")} className="flex items-center gap-1 text-[15px]">
                       <Link
-                        href={link(addDays(dateKey, -step))}
+                        href={link(shifted(-1))}
                         aria-label={t("prev")}
                         className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
                       >
@@ -108,7 +126,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                         {t("today")}
                       </Link>
                       <Link
-                        href={link(addDays(dateKey, step))}
+                        href={link(shifted(1))}
                         aria-label={t("next")}
                         className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
                       >
@@ -120,7 +138,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                       aria-label={t("viewLabel")}
                       className="flex rounded-control bg-surface-2 p-0.5 text-[14px]"
                     >
-                      {(["day", "week"] as const).map((v) => (
+                      {(["day", "week", "month"] as const).map((v) => (
                         <Link
                           key={v}
                           href={link(dateKey, v)}
@@ -144,6 +162,20 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   appointments={appointments}
                   canBook={canBook}
                   canManage={canManage}
+                />
+              ) : view === "month" ? (
+                <CalendarMonth
+                  monthStart={monthStart}
+                  todayKey={todayKey}
+                  appointments={appointments}
+                  closedDays={
+                    new Set(
+                      ["sat", "sun", "mon", "tue", "wed", "thu", "fri"].filter(
+                        (d) => !(hours[d] ?? []).length,
+                      ),
+                    )
+                  }
+                  locale={locale}
                 />
               ) : (
                 <CalendarWeek

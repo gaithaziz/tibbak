@@ -11,6 +11,7 @@ import { dayBounds, parseHm } from "@/lib/tz";
 import { AutoRefresh } from "./auto-refresh";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import { ConfirmButton } from "./confirm-button";
+import { ScrollToNow } from "./scroll-to-now";
 import { FlowButton } from "./flow-button";
 import { DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
 
@@ -320,6 +321,9 @@ function QueueRow({
   );
 }
 
+/** Pixels per hour: wide enough that a 30-minute visit is readable. The card scrolls sideways when it must. */
+const HOUR_PX = 104;
+
 /** Doctors on an hour scale: finished grey, current brand, upcoming outlined, a black now-line. */
 async function Schedule({
   dateKey,
@@ -335,15 +339,18 @@ async function Schedule({
   const dayStart = dayBounds(dateKey).start.getTime();
   const min = (d: Date) => Math.round((d.getTime() - dayStart) / 60_000);
   const all = appointments.flatMap((a) => [min(a.startsAt), min(a.endsAt)]);
-  const first = Math.floor(Math.min(...ranges.map(([s]) => parseHm(s)), ...all, 8 * 60) / 60) * 60;
+  // The visible day is the opening hours (plus anything booked outside them), not a fixed 8 to 6.
+  const opens = ranges.map(([s]) => parseHm(s));
+  const closes = ranges.map(([, e]) => parseHm(e));
+  const first = Math.floor(Math.min(...(opens.length ? opens : [9 * 60]), ...all) / 60) * 60;
   const last = Math.min(
     24 * 60,
-    Math.ceil(Math.max(...ranges.map(([, e]) => parseHm(e)), ...all, 18 * 60) / 60) * 60,
+    Math.ceil(Math.max(...(closes.length ? closes : [17 * 60]), ...all) / 60) * 60,
   );
-  const span = last - first;
-  const pct = (m: number) => `${((m - first) / span) * 100}%`;
+  const hours = Array.from({ length: (last - first) / 60 }, (_, i) => first / 60 + i);
+  const px = (m: number) => ((m - first) / 60) * HOUR_PX;
+  const trackWidth = ((last - first) / 60) * HOUR_PX;
   const nowMin = min(now);
-  const hours = Array.from({ length: (last - first) / 60 + 1 }, (_, i) => first / 60 + i);
   const label = (a: AppointmentView) =>
     locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
   // One line per doctor: who they are with now, or what is next.
@@ -355,9 +362,10 @@ async function Schedule({
     );
     return next ? t("nextAt", { time: formatTime(next.startsAt, locale) }) : t("noMoreToday");
   };
+  const labelCol = "sticky start-0 z-20 w-28 shrink-0 border-e border-line-soft bg-surface pe-3 sm:w-40";
 
   return (
-    <Card title={t("timeline")} label={t("timeline")} bodyClassName="px-5 pb-5 pt-4">
+    <Card title={t("timeline")} label={t("timeline")} bodyClassName="py-2">
       {/* The same data as text, for screen readers. */}
       <ul className="sr-only">
         {appointments.map((a) => (
@@ -367,75 +375,85 @@ async function Schedule({
           </li>
         ))}
       </ul>
-      <div aria-hidden className="flex flex-col gap-2">
-        <div className="flex items-end gap-4">
-          <span className="hidden w-40 shrink-0 sm:block" />
-          <div className="relative h-5 flex-1">
-            {hours.slice(0, -1).map((h) => (
-              <span
-                key={h}
-                className="num absolute text-[13px] text-muted"
-                style={{ insetInlineStart: pct(h * 60) }}
-              >
-                {formatNumber(h % 12 || 12, locale)}
-              </span>
-            ))}
-          </div>
-        </div>
-        {practitioners.map((p) => {
-          const mine = appointments.filter((a) => a.practitionerId === p.memberId);
-          return (
-            <div key={p.memberId} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-              <div className="sm:w-40 sm:shrink-0">
-                <p className="truncate text-[14px] font-medium">{p.name}</p>
-                <p className="truncate text-[13px] text-muted">{statusLine(mine)}</p>
-              </div>
-              <div className="relative h-14 w-full rounded-control bg-surface-3 sm:flex-1">
-                {hours.slice(1, -1).map((h) => (
-                  <span
-                    key={h}
-                    className="absolute inset-y-0 w-px bg-line-soft"
-                    style={{ insetInlineStart: pct(h * 60) }}
-                  />
-                ))}
-                {mine.map((a) => {
-                  const style =
-                    a.status === "completed"
-                      ? "bg-[#E6E3DD] text-ink-2"
-                      : a.status === "in_session"
-                        ? "bg-brand text-white"
-                        : a.status === "arrived"
-                          ? "border-2 border-brand bg-surface text-ink"
-                          : a.status === "no_show"
-                            ? "border border-red-fill bg-red-bg text-red-text"
-                            : "border border-line-strong bg-surface text-ink";
-                  return (
-                    <div
-                      key={a.id}
-                      title={`${formatTime(a.startsAt, locale)} ${label(a)}`}
-                      className={`absolute inset-y-1.5 overflow-hidden rounded-chip px-2 py-1 text-[13px] leading-tight ${style}`}
-                      style={{
-                        insetInlineStart: pct(min(a.startsAt)),
-                        width: `${((min(a.endsAt) - min(a.startsAt)) / span) * 100}%`,
-                      }}
-                    >
-                      {((min(a.endsAt) - min(a.startsAt)) / span) * 100 >= 9 && (
-                        <span className="block truncate font-medium">{label(a)}</span>
-                      )}
-                    </div>
-                  );
-                })}
-                {nowMin >= first && nowMin <= last && (
-                  <span
-                    className="absolute inset-y-0 z-10 w-0.5 bg-ink"
-                    style={{ insetInlineStart: pct(nowMin) }}
-                  />
-                )}
-              </div>
+      <ScrollToNow className="overflow-x-auto">
+        <div aria-hidden className="w-max min-w-full px-5">
+          {/* Hour scale */}
+          <div className="flex">
+            <div className={`${labelCol} h-8`} />
+            <div className="relative h-8" style={{ width: trackWidth }}>
+              {hours.map((h) => (
+                <span
+                  key={h}
+                  className="num absolute top-1 -translate-x-1/2 text-[13px] text-muted rtl:translate-x-1/2"
+                  style={{ insetInlineStart: px(h * 60) }}
+                >
+                  {formatNumber(h % 12 || 12, locale)}
+                </span>
+              ))}
             </div>
-          );
-        })}
-      </div>
+          </div>
+
+          {practitioners.map((p) => {
+            const mine = appointments.filter((a) => a.practitionerId === p.memberId);
+            return (
+              <div key={p.memberId} className="flex border-t border-line-soft py-2">
+                <div className={`${labelCol} flex flex-col justify-center`}>
+                  <p className="truncate text-[15px] font-medium">{p.name}</p>
+                  <p className="truncate text-[13px] text-muted">{statusLine(mine)}</p>
+                </div>
+                <div className="relative h-16 rounded-control bg-surface-3" style={{ width: trackWidth }}>
+                  {hours.slice(1).map((h) => (
+                    <span
+                      key={h}
+                      className="absolute inset-y-0 w-px bg-line"
+                      style={{ insetInlineStart: px(h * 60) }}
+                    />
+                  ))}
+                  {mine.map((a) => {
+                    const width = px(min(a.endsAt)) - px(min(a.startsAt)) - 2;
+                    const style =
+                      a.status === "completed"
+                        ? "bg-[#E6E3DD] text-ink-2"
+                        : a.status === "in_session"
+                          ? "bg-brand text-white"
+                          : a.status === "arrived"
+                            ? "border-2 border-brand bg-surface text-ink"
+                            : a.status === "no_show"
+                              ? "border border-red-fill bg-red-bg text-red-text"
+                              : "border border-line-strong bg-surface text-ink";
+                    return (
+                      <div
+                        key={a.id}
+                        title={`${formatTime(a.startsAt, locale)} ${label(a)}`}
+                        className={`absolute inset-y-1.5 overflow-hidden rounded-chip px-2 py-1 leading-tight ${style}`}
+                        style={{ insetInlineStart: px(min(a.startsAt)) + 1, width }}
+                      >
+                        {width >= 60 ? (
+                          <>
+                            <span className="block truncate text-[14px] font-medium">{label(a)}</span>
+                            <span className="num block truncate text-[12px] opacity-80">
+                              {formatTime(a.startsAt, locale)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="num block text-[12px]">{formatTime(a.startsAt, locale)}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {nowMin >= first && nowMin <= last && (
+                    <span
+                      data-now
+                      className="absolute inset-y-0 z-10 w-0.5 bg-ink"
+                      style={{ insetInlineStart: px(nowMin) }}
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </ScrollToNow>
     </Card>
   );
 }

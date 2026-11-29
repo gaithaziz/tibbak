@@ -382,7 +382,9 @@
     },
     "dayEmpty": "No appointments.",
     "unconfirmed": "Unconfirmed",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "count": "{n} appointments",
+    "more": "+{n} more"
   },
   "Calendar": {
     "title": "Calendar",
@@ -393,7 +395,9 @@
     "viewLabel": "View",
     "day": "Day",
     "week": "Week",
-    "dayEmpty": "No appointments."
+    "dayEmpty": "No appointments.",
+    "month": "Month",
+    "monthGrid": "Days of the month"
   },
   "Billing": {
     "title": "Collect payment",

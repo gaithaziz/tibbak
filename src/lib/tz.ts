@@ -87,3 +87,14 @@ export function dayBounds(dateKey: string, tz: string = TIME_ZONE): { start: Dat
 
 export const isDateKey = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+
+/** The first day of the month containing `dateKey`, shifted by `n` months. */
+export function addMonths(dateKey: string, n: number): string {
+  const [y, m] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
+}
+
+export function daysInMonth(dateKey: string): number {
+  const [y, m] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}

@@ -10,7 +10,8 @@ import { OPEN_EVENT } from "./new-appointment";
 import type { AppointmentView } from "./service";
 import { isUnconfirmed } from "./state";
 
-const PX_PER_MIN = 1.2;
+/** 1.8px per minute = 108px per hour: a 15-minute step is 27px and a 20-minute visit fits a clear one-line block. */
+const PX_PER_MIN = 1.8;
 const SNAP_MIN = 15;
 
 type Props = {
@@ -147,12 +148,12 @@ export function CalendarDay({
       <div className="mt-5 hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
         <div className="flex min-w-fit">
           <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-line-soft bg-surface">
-            <div className="h-10 border-b border-line" />
+            <div className="h-12 border-b border-line" />
             <div className="relative" style={{ height }}>
               {hours.slice(0, -1).map((h) => (
                 <span
                   key={h}
-                  className="num absolute end-2 -translate-y-1/2 text-[12px] text-faint"
+                  className="num absolute end-2 -translate-y-1/2 text-[13px] text-muted"
                   style={{ top: (h * 60 - startMin) * PX_PER_MIN + (h * 60 === startMin ? 8 : 0) }}
                 >
                   {formatNumber(h % 12 || 12, locale)}
@@ -167,7 +168,7 @@ export function CalendarDay({
           >
             {practitioners.map((p) => (
               <div key={p.memberId} className="min-w-0 flex-1 border-e border-line-soft last:border-e-0">
-                <div className="flex h-10 items-center border-b border-line px-3 text-[15px] font-medium">
+                <div className="flex h-12 items-center border-b border-line px-3 text-[15px] font-medium">
                   {p.name}
                 </div>
                 <div
@@ -188,6 +189,14 @@ export function CalendarDay({
                       style={{ top: (h * 60 - startMin) * PX_PER_MIN }}
                     />
                   ))}
+                  {hours.slice(0, -1).map((h) => (
+                    <div
+                      key={`half-${h}`}
+                      data-bg="1"
+                      className="absolute inset-x-0 border-t border-dashed border-line-soft opacity-60"
+                      style={{ top: (h * 60 + 30 - startMin) * PX_PER_MIN }}
+                    />
+                  ))}
                   {closed.map(([a, b]) => (
                     <div
                       key={`${a}-${b}`}
@@ -201,7 +210,7 @@ export function CalendarDay({
                     .filter((a) => a.practitionerId === p.memberId)
                     .map((a) => {
                       const top = (minuteOf(a.startsAt) - startMin) * PX_PER_MIN;
-                      const h = Math.max(24, (minuteOf(a.endsAt) - minuteOf(a.startsAt)) * PX_PER_MIN - 2);
+                      const h = Math.max(32, (minuteOf(a.endsAt) - minuteOf(a.startsAt)) * PX_PER_MIN - 2);
                       const unconfirmed = now ? isUnconfirmed(a.status, a.startsAt, now) : false;
                       const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
                       return (
@@ -214,7 +223,7 @@ export function CalendarDay({
                           className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)}`}
                           style={{ top, height: h }}
                         >
-                          {h < 40 ? (
+                          {h < 44 ? (
                             <span className="flex items-baseline gap-1.5 truncate">
                               <span className="num text-[12px] opacity-80">
                                 {formatTime(a.startsAt, locale)}
@@ -254,7 +263,7 @@ export function CalendarDay({
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-ink"
-                style={{ top: 40 + (nowMin - startMin) * PX_PER_MIN }}
+                style={{ top: 48 + (nowMin - startMin) * PX_PER_MIN }}
               >
                 <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-ink px-1.5 py-0.5 text-[12px] text-white">
                   {formatTime(now!, locale)}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateKeyOf, dayBounds, localToUtc, minutesOfDay, weekdayOf } from "./tz";
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  dateKeyOf,
+  dayBounds,
+  localToUtc,
+  minutesOfDay,
+  weekdayOf,
+} from "./tz";
 
 describe("tz helpers", () => {
   it("converts Amman wall-clock to UTC (UTC+3 all year since 2022)", () => {
@@ -23,5 +32,19 @@ describe("tz helpers", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(weekdayOf("2026-11-29")).toBe("sun");
     expect(dayBounds("2026-11-29").start.toISOString()).toBe("2026-11-28T21:00:00.000Z");
+  });
+});
+
+describe("month helpers", () => {
+  it("moves by whole months from any day, across year ends", () => {
+    expect(addMonths("2026-11-29", 0)).toBe("2026-11-01");
+    expect(addMonths("2026-11-29", 1)).toBe("2026-12-01");
+    expect(addMonths("2026-12-15", 1)).toBe("2027-01-01");
+    expect(addMonths("2026-01-31", -1)).toBe("2025-12-01");
+  });
+  it("knows month lengths, leap years included", () => {
+    expect(daysInMonth("2026-11-05")).toBe(30);
+    expect(daysInMonth("2028-02-10")).toBe(29);
+    expect(daysInMonth("2026-02-10")).toBe(28);
   });
 });
