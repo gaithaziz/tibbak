@@ -67,7 +67,7 @@ export function LoginForm() {
   }
 
   const errorBox = error && (
-    <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+    <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
       {t(`errors.${error}`)}
     </p>
   );
@@ -77,8 +77,8 @@ export function LoginForm() {
     return (
       <form key={step} onSubmit={onCode} className="flex flex-col gap-4" noValidate>
         <div>
-          <h2 className="text-[15px] font-semibold">{t(isBackup ? "backupTitle" : "codeTitle")}</h2>
-          <p className="text-[13px] text-muted">{t(isBackup ? "backupHelp" : "codeHelp")}</p>
+          <h2 className="text-[16px] font-semibold">{t(isBackup ? "backupTitle" : "codeTitle")}</h2>
+          <p className="text-[14px] text-muted">{t(isBackup ? "backupHelp" : "codeHelp")}</p>
         </div>
         <label className="flex flex-col gap-1.5">
           <span className="sr-only">{t(isBackup ? "backupTitle" : "codeTitle")}</span>
@@ -95,7 +95,7 @@ export function LoginForm() {
             className={`${inputClass} num text-center text-xl tracking-[0.4em]`}
           />
         </label>
-        <label className="flex items-start gap-2 text-[13px]">
+        <label className="flex items-start gap-2 text-[14px]">
           <input type="checkbox" name="trust" className="mt-0.5 size-4 accent-[var(--brand)]" />
           <span>
             {t("trustDevice")}
@@ -116,7 +116,7 @@ export function LoginForm() {
             setError(null);
             setStep(isBackup ? "code" : "backup");
           }}
-          className="text-start text-[13px] font-medium text-brand"
+          className="text-start text-[14px] font-medium text-brand"
         >
           {t(isBackup ? "useApp" : "useBackup")}
         </button>
@@ -127,11 +127,11 @@ export function LoginForm() {
   return (
     <form onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-muted">{t("email")}</span>
+        <span className="text-[14px] text-muted">{t("email")}</span>
         <input name="email" type="email" autoComplete="username" required dir="ltr" className={inputClass} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] text-muted">{t("password")}</span>
+        <span className="text-[14px] text-muted">{t("password")}</span>
         <input
           name="password"
           type="password"
@@ -149,7 +149,7 @@ export function LoginForm() {
       >
         {pending ? t("signingIn") : t("submit")}
       </button>
-      <p className="text-[13px] text-muted">{t("forgot")}</p>
+      <p className="text-[14px] text-muted">{t("forgot")}</p>
     </form>
   );
 }

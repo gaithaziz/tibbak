@@ -1,3 +1,4 @@
+import { Page, PageHeader } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { HoursEditor } from "@/features/settings/hours-editor";
@@ -26,17 +27,17 @@ export default function HoursPage() {
           };
           const branch = await withTenant(ctx.clinic.id, (tx) => getBranchHours(tx, actor));
           return (
-            <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-8">
-              <Link href="/settings" className="text-[13px] text-muted hover:text-ink">
+            <Page narrow="md">
+              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
                 ‹ {t("back")}
               </Link>
-              <h1 className="mt-2 text-[22px] font-semibold">{t("title")}</h1>
+              <PageHeader title={t("title")} meta={branch?.name} />
               {branch ? (
                 <HoursEditor initial={branch.hours} branchName={branch.name} />
               ) : (
                 <p className="mt-10 text-muted">{t("noBranch")}</p>
               )}
-            </main>
+            </Page>
           );
         }}
       </StaffGate>

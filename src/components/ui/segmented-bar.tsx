@@ -20,7 +20,7 @@ export function SegmentedBar({
           visible.map((s) => (
             <div
               key={s.key}
-              className={`num flex min-w-7 items-center justify-center rounded-chip text-[12px] font-medium ${s.className}`}
+              className={`num flex min-w-7 items-center justify-center rounded-chip text-[13px] font-medium ${s.className}`}
               style={{ flexGrow: s.value, flexBasis: 0 }}
             >
               {numberFormat(s.value)}
@@ -28,7 +28,7 @@ export function SegmentedBar({
           ))
         )}
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
         {segments.map((s) => (
           <li key={s.key} className="flex items-center gap-1.5">
             <span aria-hidden className={`inline-block size-2.5 rounded-sm ${s.className}`} />

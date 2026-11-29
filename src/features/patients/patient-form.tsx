@@ -106,7 +106,7 @@ export function PatientFormDialog({
   const err = (name: string) => {
     const message = fieldError(name);
     return message ? (
-      <span role="alert" className="text-[12px] text-red-text-2">
+      <span role="alert" className="text-[13px] text-red-text-2">
         {message}
       </span>
     ) : null;
@@ -134,7 +134,7 @@ export function PatientFormDialog({
       >
         <form key={nonce} onSubmit={onSubmit} noValidate className="flex max-h-[90vh] flex-col">
           <div className="flex items-center justify-between border-b border-line px-6 py-4">
-            <h2 id={`patient-dialog-title-${mode}`} className="text-[17px] font-semibold">
+            <h2 id={`patient-dialog-title-${mode}`} className="text-[18px] font-semibold">
               {creating ? t("newTitle") : t("editTitle")}
             </h2>
             <button
@@ -149,14 +149,14 @@ export function PatientFormDialog({
 
           <div ref={body} className="flex flex-col gap-4 overflow-y-auto px-6 py-5">
             {topError && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {topError}
               </p>
             )}
             {duplicate && (
               <div
                 role="alert"
-                className="rounded-card border border-amber-line bg-amber-bg px-4 py-3 text-[13px]"
+                className="rounded-card border border-amber-line bg-amber-bg px-4 py-3 text-[14px]"
               >
                 <p className="font-medium text-amber-text">{t("duplicate.title")}</p>
                 <p className="mt-0.5 text-muted">
@@ -177,7 +177,7 @@ export function PatientFormDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("nameAr")} *</span>
+                <span className="text-[14px] font-medium">{t("nameAr")} *</span>
                 <input
                   name="nameAr"
                   defaultValue={patient?.nameAr}
@@ -188,7 +188,7 @@ export function PatientFormDialog({
                 {err("nameAr")}
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("nameEn")}</span>
+                <span className="text-[14px] font-medium">{t("nameEn")}</span>
                 <input
                   name="nameEn"
                   dir="ltr"
@@ -198,7 +198,7 @@ export function PatientFormDialog({
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("phone")} *</span>
+                <span className="text-[14px] font-medium">{t("phone")} *</span>
                 <input
                   name="phone"
                   dir="ltr"
@@ -212,7 +212,7 @@ export function PatientFormDialog({
                 {err("phone")}
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("sex")}</span>
+                <span className="text-[14px] font-medium">{t("sex")}</span>
                 <select name="sex" defaultValue={patient?.sex ?? ""} className={input}>
                   <option value="">—</option>
                   <option value="female">{t("female")}</option>
@@ -220,7 +220,7 @@ export function PatientFormDialog({
                 </select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("dob")}</span>
+                <span className="text-[14px] font-medium">{t("dob")}</span>
                 <input
                   name="dob"
                   type="date"
@@ -231,7 +231,7 @@ export function PatientFormDialog({
                 {err("dob")}
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("nationalId")}</span>
+                <span className="text-[14px] font-medium">{t("nationalId")}</span>
                 <input
                   name="nationalId"
                   dir="ltr"
@@ -262,7 +262,7 @@ export function PatientFormDialog({
               onChange={setMedications}
               removeLabel={t("remove")}
             />
-            <p className="-mt-2 text-[12px] text-muted">{t("tagsHint")}</p>
+            <p className="-mt-2 text-[13px] text-muted">{t("tagsHint")}</p>
 
             <label className="flex items-center gap-2">
               <input

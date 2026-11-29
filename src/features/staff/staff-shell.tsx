@@ -38,62 +38,64 @@ export async function StaffShell({
 
   return (
     <div className="flex min-h-screen flex-col" style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}>
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-4 py-3 sm:px-8 sm:py-3.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 text-[15px] font-semibold sm:flex-none">
-          <span className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-control bg-brand text-white">
-            {initial}
-          </span>
-          <span className="truncate">{clinicName}</span>
-        </div>
-        {/* Phones: the nav becomes its own scrolling row under the clinic name. */}
-        <nav
-          aria-label={t("navLabel")}
-          className="order-1 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:overflow-visible"
-        >
-          {nav.map((key) => (
-            <Link
-              key={key}
-              href={NAV_HREF[key]}
-              aria-current={key === active ? "page" : undefined}
-              className={`shrink-0 whitespace-nowrap px-3 py-1.5 ${
-                key === active
-                  ? "rounded-control bg-surface-2 font-medium text-ink"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {tNav(key)}
-            </Link>
-          ))}
-        </nav>
-        <div className="hidden flex-1 sm:block" />
-        {can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
-          <NewAppointment className="whitespace-nowrap rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover" />
-        )}
-        {/* The signed-in person and their role are always visible (docs/DESIGN.md principle 6). */}
-        <div className="order-2 flex w-full items-center gap-2 sm:order-none sm:w-auto">
-          <span className="hidden size-[30px] items-center justify-center rounded-full bg-surface-2 text-[13px] font-semibold sm:inline-flex">
-            {ctx.user.name.replace(/^د\.\s*/, "").charAt(0)}
-          </span>
-          <div className="flex flex-1 items-baseline gap-2 leading-tight sm:flex-none sm:flex-col sm:gap-0">
-            <div className="text-[13px] font-medium">{ctx.user.name}</div>
-            <div className="text-[12px] text-muted">{tRoles(ctx.member.role)}</div>
+      <header className="border-b border-line">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 text-[16px] font-semibold sm:flex-none">
+            <span className="inline-flex size-[30px] shrink-0 items-center justify-center rounded-control bg-brand text-white">
+              {initial}
+            </span>
+            <span className="truncate">{clinicName}</span>
           </div>
-          <Link
-            href="/account/security"
-            className="ms-2 rounded-control px-2.5 py-1.5 text-[13px] text-muted hover:bg-surface-2 hover:text-ink"
+          {/* Phones: the nav becomes its own scrolling row under the clinic name. */}
+          <nav
+            aria-label={t("navLabel")}
+            className="order-1 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto sm:overflow-visible"
           >
-            {t("security")}
-          </Link>
-          <SignOutButton
-            label={t("signOut")}
-            className="rounded-control px-2.5 py-1.5 text-[13px] text-muted hover:bg-surface-2 hover:text-ink"
-          />
+            {nav.map((key) => (
+              <Link
+                key={key}
+                href={NAV_HREF[key]}
+                aria-current={key === active ? "page" : undefined}
+                className={`shrink-0 whitespace-nowrap px-3 py-1.5 ${
+                  key === active
+                    ? "rounded-control bg-surface-2 font-medium text-ink"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {tNav(key)}
+              </Link>
+            ))}
+          </nav>
+          <div className="hidden flex-1 sm:block" />
+          {can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
+            <NewAppointment className="whitespace-nowrap rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover" />
+          )}
+          {/* The signed-in person and their role are always visible (docs/DESIGN.md principle 6). */}
+          <div className="order-2 flex w-full items-center gap-2 sm:order-none sm:w-auto">
+            <span className="hidden size-[30px] items-center justify-center rounded-full bg-surface-2 text-[14px] font-semibold sm:inline-flex">
+              {ctx.user.name.replace(/^د\.\s*/, "").charAt(0)}
+            </span>
+            <div className="flex flex-1 items-baseline gap-2 leading-tight sm:flex-none sm:flex-col sm:gap-0">
+              <div className="text-[14px] font-medium">{ctx.user.name}</div>
+              <div className="text-[13px] text-muted">{tRoles(ctx.member.role)}</div>
+            </div>
+            <Link
+              href="/account/security"
+              className="ms-2 rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              {t("security")}
+            </Link>
+            <SignOutButton
+              label={t("signOut")}
+              className="rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
+            />
+          </div>
         </div>
       </header>
       {ctx.clinic.status === "read_only" && (
         <p
           role="status"
-          className="border-b border-red-fill bg-red-bg px-4 sm:px-8 py-2 text-[13px] text-red-text"
+          className="border-b border-red-fill bg-red-bg px-4 sm:px-8 py-2 text-[14px] text-red-text"
         >
           {t("readOnly")}
         </p>
@@ -109,7 +111,7 @@ export async function AccessMessage({ reason }: { reason: "not_member" | "clinic
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface-3 px-4">
       <div className="w-full max-w-sm rounded-dialog border border-line bg-surface p-7">
-        <h1 className="text-[17px] font-semibold">{t(`${reason}.title`)}</h1>
+        <h1 className="text-[18px] font-semibold">{t(`${reason}.title`)}</h1>
         <p className="mt-1 text-muted">{t(`${reason}.body`)}</p>
         <SignOutButton
           label={t("signOut")}

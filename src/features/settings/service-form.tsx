@@ -60,7 +60,7 @@ export function ServiceFormDialog({
     if (!code) return null;
     const known = ["nameRequired", "durationInvalid", "priceInvalid"];
     return (
-      <span role="alert" className="text-[12px] text-red-text-2">
+      <span role="alert" className="text-[13px] text-red-text-2">
         {t(`errors.${known.includes(code) ? code : "invalid"}`)}
       </span>
     );
@@ -86,22 +86,22 @@ export function ServiceFormDialog({
         className="m-auto w-full max-w-md max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
       >
         <form key={nonce} onSubmit={onSubmit} noValidate className="flex flex-col">
-          <h2 className="border-b border-line px-6 py-4 text-[17px] font-semibold">
+          <h2 className="border-b border-line px-6 py-4 text-[18px] font-semibold">
             {creating ? t("addTitle") : t("editTitle")}
           </h2>
           <div className="flex flex-col gap-4 px-6 py-5">
             {topError && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {topError}
               </p>
             )}
             <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium">{t("nameAr")} *</span>
+              <span className="text-[14px] font-medium">{t("nameAr")} *</span>
               <input name="nameAr" defaultValue={service?.nameAr} autoComplete="off" className={field} />
               {err("nameAr")}
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium">{t("nameEn")}</span>
+              <span className="text-[14px] font-medium">{t("nameEn")}</span>
               <input
                 name="nameEn"
                 dir="ltr"
@@ -112,7 +112,7 @@ export function ServiceFormDialog({
             </label>
             <div className="grid grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("duration")} *</span>
+                <span className="text-[14px] font-medium">{t("duration")} *</span>
                 <input
                   name="durationMin"
                   dir="ltr"
@@ -123,7 +123,7 @@ export function ServiceFormDialog({
                 {err("durationMin")}
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">{t("price")} *</span>
+                <span className="text-[14px] font-medium">{t("price")} *</span>
                 <input
                   name="price"
                   dir="ltr"

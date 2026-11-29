@@ -19,7 +19,7 @@ export function ActiveToggle({ id, active }: { id: string; active: boolean }) {
           router.refresh();
         })
       }
-      className="rounded-control px-2.5 py-1 text-[13px] text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-60"
+      className="rounded-control px-2.5 py-1 text-[14px] text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-60"
     >
       {active ? t("deactivate") : t("activate")}
     </button>

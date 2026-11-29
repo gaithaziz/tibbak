@@ -111,11 +111,11 @@ export function CollectDialog({
         >
           <div className="flex items-center justify-between border-b border-line px-6 py-4">
             <div>
-              <h2 id="collect-title" className="text-[17px] font-semibold">
+              <h2 id="collect-title" className="text-[18px] font-semibold">
                 {t("title")}
               </h2>
               {data && (
-                <p className="text-[13px] text-muted">
+                <p className="text-[14px] text-muted">
                   {locale === "en" && data.patient.nameEn ? data.patient.nameEn : data.patient.nameAr}
                   {data.current && (
                     <>
@@ -138,7 +138,7 @@ export function CollectDialog({
 
           <div className="flex flex-col gap-4 overflow-y-auto px-6 py-5">
             {loadError && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {loadError}
               </p>
             )}
@@ -147,10 +147,10 @@ export function CollectDialog({
 
             {data?.current && done && (
               <div role="status" className="rounded-card border border-line p-4 text-center">
-                <p className="text-[17px] font-semibold">{t("done")}</p>
+                <p className="text-[18px] font-semibold">{t("done")}</p>
                 <p className="num mt-1 text-[24px] font-semibold">{m(done.paid)}</p>
                 {done.remaining > 0 && (
-                  <p className="mt-1 text-[13px] text-amber-text">
+                  <p className="mt-1 text-[14px] text-amber-text">
                     {t("debtLeft", { amount: m(done.remaining) })}
                   </p>
                 )}
@@ -159,7 +159,7 @@ export function CollectDialog({
 
             {data?.current && !done && (
               <>
-                <ul className="divide-y divide-line-soft rounded-card border border-line text-[14px]">
+                <ul className="divide-y divide-line-soft rounded-card border border-line text-[15px]">
                   {data.current.items.slice(-1).map((it, i) => (
                     <li key={i} className="flex justify-between px-3 py-2">
                       <span>{it.description}</span>
@@ -194,7 +194,7 @@ export function CollectDialog({
                 {data.maxDiscountPct > 0 && (
                   <div className="flex flex-wrap items-end gap-3">
                     <label className="flex w-28 flex-col gap-1">
-                      <span className="text-[12px] text-muted">
+                      <span className="text-[13px] text-muted">
                         {t("discountPct", { max: data.maxDiscountPct })}
                       </span>
                       <input
@@ -211,7 +211,7 @@ export function CollectDialog({
                     </label>
                     {pctNum > 0 && (
                       <label className="flex min-w-40 flex-1 flex-col gap-1">
-                        <span className="text-[12px] text-muted">{t("discountReason")}</span>
+                        <span className="text-[13px] text-muted">{t("discountReason")}</span>
                         <input
                           value={reason}
                           onChange={(e) => setReason(e.target.value)}
@@ -221,7 +221,7 @@ export function CollectDialog({
                       </label>
                     )}
                     {pctNum > data.maxDiscountPct && (
-                      <p role="alert" className="w-full text-[12px] text-red-text-2">
+                      <p role="alert" className="w-full text-[13px] text-red-text-2">
                         {t("errors.discount_over_limit")}
                       </p>
                     )}
@@ -229,14 +229,14 @@ export function CollectDialog({
                 )}
 
                 <div className="text-center">
-                  <p className="text-[13px] text-muted">{t("total")}</p>
+                  <p className="text-[14px] text-muted">{t("total")}</p>
                   <p className="num text-[34px] font-bold leading-tight">{m(due)}</p>
                 </div>
 
                 <div
                   role="group"
                   aria-label={t("method")}
-                  className="grid grid-cols-4 gap-1 rounded-control bg-surface-2 p-0.5 text-[13px]"
+                  className="grid grid-cols-4 gap-1 rounded-control bg-surface-2 p-0.5 text-[14px]"
                 >
                   {METHODS.map((k) => (
                     <button
@@ -253,7 +253,7 @@ export function CollectDialog({
 
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[12px] text-muted">{t("payNow")}</span>
+                    <span className="text-[13px] text-muted">{t("payNow")}</span>
                     <input
                       value={amount ?? filsToInput(due)}
                       onChange={(e) => setAmount(e.target.value)}
@@ -264,7 +264,7 @@ export function CollectDialog({
                   </label>
                   {method === "cash" && (
                     <label className="flex flex-col gap-1">
-                      <span className="text-[12px] text-muted">{t("received")}</span>
+                      <span className="text-[13px] text-muted">{t("received")}</span>
                       <input
                         value={received}
                         onChange={(e) => setReceived(e.target.value)}
@@ -276,16 +276,16 @@ export function CollectDialog({
                   )}
                 </div>
                 {method === "cash" && receivedFils !== null && amountFils !== null && (
-                  <p className="num text-[14px]">
+                  <p className="num text-[15px]">
                     {t("change")}:{" "}
                     <span className="font-semibold">{m(changeDue(receivedFils, amountFils))}</span>
                   </p>
                 )}
                 {valid && remaining > 0 && (
-                  <p className="text-[13px] text-amber-text">{t("partial", { amount: m(remaining) })}</p>
+                  <p className="text-[14px] text-amber-text">{t("partial", { amount: m(remaining) })}</p>
                 )}
                 {amountFils !== null && amountFils > owedAfterDiscount && (
-                  <p role="alert" className="text-[12px] text-red-text-2">
+                  <p role="alert" className="text-[13px] text-red-text-2">
                     {t("errors.invalid_amount")}
                   </p>
                 )}
@@ -293,7 +293,7 @@ export function CollectDialog({
             )}
 
             {error && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {error}
               </p>
             )}

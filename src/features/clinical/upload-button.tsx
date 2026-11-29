@@ -91,7 +91,7 @@ export function UploadButton({
         onChange={(e) => onPick(e.target.files?.[0])}
       />
       {error && (
-        <span role="alert" className="text-[12px] text-red-text-2">
+        <span role="alert" className="text-[13px] text-red-text-2">
           {error}
         </span>
       )}

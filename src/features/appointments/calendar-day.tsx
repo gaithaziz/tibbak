@@ -112,7 +112,7 @@ export function CalendarDay({
             {hours.slice(0, -1).map((h) => (
               <span
                 key={h}
-                className="num absolute end-2 -translate-y-1/2 text-[11px] text-faint"
+                className="num absolute end-2 -translate-y-1/2 text-[12px] text-faint"
                 style={{ top: (h * 60 - startMin) * PX_PER_MIN + (h * 60 === startMin ? 8 : 0) }}
               >
                 {formatNumber(h % 12 || 12, locale)}
@@ -124,7 +124,7 @@ export function CalendarDay({
         <div className="relative flex flex-1" style={{ minWidth: practitioners.length * (solo ? 280 : 180) }}>
           {practitioners.map((p) => (
             <div key={p.memberId} className="min-w-0 flex-1 border-e border-line-soft last:border-e-0">
-              <div className="flex h-10 items-center border-b border-line px-3 text-[14px] font-medium">
+              <div className="flex h-10 items-center border-b border-line px-3 text-[15px] font-medium">
                 {p.name}
               </div>
               <div
@@ -168,24 +168,24 @@ export function CalendarDay({
                         type="button"
                         onClick={() => setSelected(a)}
                         aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
-                        className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[13px] leading-tight ${blockClass(a, unconfirmed)}`}
+                        className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)}`}
                         style={{ top, height: h }}
                       >
                         {h < 40 ? (
                           <span className="flex items-baseline gap-1.5 truncate">
-                            <span className="num text-[11px] opacity-80">
+                            <span className="num text-[12px] opacity-80">
                               {formatTime(a.startsAt, locale)}
                             </span>
                             <span className="truncate font-medium">{label}</span>
                             {a.patient.allergies.length > 0 && (
-                              <span className="text-[11px] font-medium text-red-text-2">
+                              <span className="text-[12px] font-medium text-red-text-2">
                                 ● {t("allergyShort")}
                               </span>
                             )}
                           </span>
                         ) : (
                           <>
-                            <span className="num block text-[11px] opacity-80">
+                            <span className="num block text-[12px] opacity-80">
                               {formatTime(a.startsAt, locale)}
                               {a.patient.allergies.length > 0 && (
                                 <span className="ms-1.5 font-medium text-red-text-2">
@@ -195,7 +195,7 @@ export function CalendarDay({
                             </span>
                             <span className="block truncate font-medium">{label}</span>
                             {h > 50 && (
-                              <span className="block truncate text-[12px] opacity-80">
+                              <span className="block truncate text-[13px] opacity-80">
                                 {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
                               </span>
                             )}
@@ -213,7 +213,7 @@ export function CalendarDay({
               className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-ink"
               style={{ top: 40 + (nowMin - startMin) * PX_PER_MIN }}
             >
-              <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-ink px-1.5 py-0.5 text-[11px] text-white">
+              <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-ink px-1.5 py-0.5 text-[12px] text-white">
                 {formatTime(now!, locale)}
               </span>
             </div>

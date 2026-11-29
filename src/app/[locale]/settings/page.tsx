@@ -1,3 +1,4 @@
+import { Page, PageHeader } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -16,9 +17,9 @@ export default function SettingsPage() {
         {async () => {
           const t = await getTranslations("Settings");
           return (
-            <main className="mx-auto w-full max-w-3xl px-4 sm:px-8 py-8">
-              <h1 className="text-[22px] font-semibold">{t("title")}</h1>
-              <ul className="mt-6 divide-y divide-line-soft border-y border-line">
+            <Page narrow="md">
+              <PageHeader title={t("title")} />
+              <ul className=" divide-y divide-line-soft border-y border-line">
                 {(["services", "hours"] as const).map((key) => (
                   <li key={key}>
                     <Link
@@ -26,8 +27,8 @@ export default function SettingsPage() {
                       className="flex min-h-14 items-center justify-between px-2 hover:bg-surface-3"
                     >
                       <span>
-                        <span className="block text-[15px] font-medium">{t(`${key}.title`)}</span>
-                        <span className="block text-[13px] text-muted">{t(`${key}.hint`)}</span>
+                        <span className="block text-[16px] font-medium">{t(`${key}.title`)}</span>
+                        <span className="block text-[14px] text-muted">{t(`${key}.hint`)}</span>
                       </span>
                       <span aria-hidden className="text-muted">
                         ‹
@@ -36,7 +37,7 @@ export default function SettingsPage() {
                   </li>
                 ))}
               </ul>
-            </main>
+            </Page>
           );
         }}
       </StaffGate>

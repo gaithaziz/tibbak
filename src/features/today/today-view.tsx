@@ -1,10 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { Page, PageHeader } from "@/components/ui/page";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import type { AppointmentView, PractitionerOption } from "@/features/appointments/service";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatMoney, formatNumber, formatTime } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { dayBounds, parseHm } from "@/lib/tz";
 import { AutoRefresh } from "./auto-refresh";
 import { CollectDialog } from "@/features/billing/collect-dialog";
@@ -30,7 +31,7 @@ type Props = {
   locale: Locale;
 };
 
-const button = "rounded-button px-3 py-1.5 text-[13px] font-medium";
+const button = "rounded-button px-3 py-1.5 text-[14px] font-medium";
 
 export async function TodayView({
   dateKey,
@@ -65,11 +66,14 @@ export async function TodayView({
   ];
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 sm:px-8 py-6">
+    <Page>
       <AutoRefresh />
-      <h1 className="sr-only">{t("title")}</h1>
+      <PageHeader title={t("title")} meta={formatDate(now, locale, { weekday: true })} />
 
-      <section aria-label={t("summary")} className="grid gap-6 lg:grid-cols-[1fr_auto]">
+      <section
+        aria-label={t("summary")}
+        className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_auto]"
+      >
         <SegmentedBar
           numberFormat={n}
           segments={[
@@ -100,26 +104,28 @@ export async function TodayView({
             },
           ]}
         />
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-1 sm:gap-x-8">
-          <div>
-            <dt className="text-[12px] text-muted">{t("longestWait")}</dt>
+        <dl className="grid grid-cols-3 sm:flex">
+          <div className="min-w-0 sm:w-40">
+            <dt className="text-[14px] text-muted">{t("longestWait")}</dt>
             <dd
-              className={`num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px] ${longestWait?.amber ? "text-amber-text" : ""}`}
+              className={`num mt-1 whitespace-nowrap text-[22px] font-semibold leading-tight sm:text-[26px] ${longestWait?.amber ? "text-amber-text" : ""}`}
             >
               {longestWait ? t("minutesShort", { n: n(longestWait.minutes) }) : "—"}
             </dd>
           </div>
-          <div>
-            <dt className="text-[12px] text-muted">{t("firstFree")}</dt>
-            <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
+          <div className="min-w-0 border-s border-line ps-4 sm:w-40 sm:ps-6">
+            <dt className="text-[14px] text-muted">{t("firstFree")}</dt>
+            <dd className="num mt-1 whitespace-nowrap text-[22px] font-semibold leading-tight sm:text-[26px]">
               {firstFree ? formatTime(firstFree.start, locale) : "—"}
             </dd>
-            {firstFree && <p className="text-[12px] text-muted">{doctor(firstFree.practitionerId)}</p>}
+            {firstFree && (
+              <p className="mt-0.5 truncate text-[14px] text-muted">{doctor(firstFree.practitionerId)}</p>
+            )}
           </div>
           {collected !== null && (
-            <div>
-              <dt className="text-[12px] text-muted">{t("collectedToday")}</dt>
-              <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
+            <div className="min-w-0 border-s border-line ps-4 sm:w-48 sm:ps-6">
+              <dt className="text-[14px] text-muted">{t("collectedToday")}</dt>
+              <dd className="num mt-1 whitespace-nowrap text-[22px] font-semibold leading-tight sm:text-[26px]">
                 {formatMoney(collected, locale)}
               </dd>
             </div>
@@ -129,7 +135,7 @@ export async function TodayView({
 
       {appointments.length === 0 ? (
         <div className="mt-16 text-center">
-          <h2 className="text-[17px] font-semibold">{t("emptyTitle")}</h2>
+          <h2 className="text-[18px] font-semibold">{t("emptyTitle")}</h2>
           <p className="mt-1 text-muted">{t("emptyBody")}</p>
           <Link
             href="/calendar"
@@ -139,16 +145,16 @@ export async function TodayView({
           </Link>
         </div>
       ) : (
-        <section aria-label={t("flow")} className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section aria-label={t("flow")} className="mt-8 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
           {columnDefs.map((col) => (
             <div key={col.key} className={`rounded-card border border-line ${col.tint ?? ""}`}>
-              <h2 className="flex items-center justify-between border-b border-line px-4 py-3 text-[14px] font-semibold">
+              <h2 className="flex items-center justify-between border-b border-line px-4 py-3 text-[15px] font-semibold">
                 {col.title}
-                <span className="num text-[13px] font-normal text-muted">{n(columns[col.key].length)}</span>
+                <span className="num text-[14px] font-normal text-muted">{n(columns[col.key].length)}</span>
               </h2>
-              <ul className="flex min-h-24 flex-col divide-y divide-line-soft">
+              <ul className="flex flex-col divide-y divide-line-soft">
                 {columns[col.key].length === 0 && (
-                  <li className="px-4 py-6 text-center text-[13px] text-muted">{t("columnEmpty")}</li>
+                  <li className="px-4 py-5 text-[14px] text-faint">{t("columnEmpty")}</li>
                 )}
                 {columns[col.key].map((a) => {
                   const wait = a.status === "arrived" ? waitingMinutes(a.arrivedAt, now) : null;
@@ -163,31 +169,31 @@ export async function TodayView({
                       <div className="flex items-baseline gap-2">
                         <Link
                           href={`/patients?p=${a.patient.id}`}
-                          className="flex-1 truncate text-[15px] font-medium hover:underline"
+                          className="flex-1 truncate text-[16px] font-medium hover:underline"
                         >
                           {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
                         </Link>
-                        <span className="num text-[12px] text-muted">{formatTime(a.startsAt, locale)}</span>
+                        <span className="num text-[13px] text-muted">{formatTime(a.startsAt, locale)}</span>
                       </div>
-                      <p className="truncate text-[13px] text-muted">
+                      <p className="truncate text-[14px] text-muted">
                         {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr} ·{" "}
                         {doctor(a.practitionerId)}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         {a.patient.allergies.length > 0 && (
-                          <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                          <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                             {ta("allergy", { list: a.patient.allergies.join("، ") })}
                           </span>
                         )}
                         {wait !== null && (
                           <span
-                            className={`num text-[12px] ${amber ? "font-medium text-amber-text" : "text-muted"}`}
+                            className={`num text-[13px] ${amber ? "font-medium text-amber-text" : "text-muted"}`}
                           >
                             {t("waiting", { n: n(wait) })}
                           </span>
                         )}
                         {a.status === "booked" && a.startsAt.getTime() - now.getTime() < 24 * 3_600_000 && (
-                          <span className="text-[12px] text-amber-text">{t("unconfirmed")}</span>
+                          <span className="text-[13px] text-amber-text">{t("unconfirmed")}</span>
                         )}
                         <span className={`ms-auto ${allowed || canCollect ? reveal : ""}`}>
                           {canCollect && col.kind === "collect" && (
@@ -225,7 +231,7 @@ export async function TodayView({
         ranges={ranges}
         locale={locale}
       />
-    </main>
+    </Page>
   );
 }
 
@@ -254,12 +260,12 @@ async function Timeline({
   const hours = Array.from({ length: (last - first) / 60 + 1 }, (_, i) => first / 60 + i);
 
   return (
-    <section aria-label={t("timeline")} className="mt-8">
-      <h2 className="mb-3 text-[14px] font-semibold">{t("timeline")}</h2>
+    <section aria-label={t("timeline")} className="mt-10">
+      <h2 className="mb-3 text-[16px] font-semibold">{t("timeline")}</h2>
       <div className="flex flex-col gap-2">
         {practitioners.map((p) => (
           <div key={p.memberId} className="flex items-center gap-3">
-            <span className="w-32 shrink-0 truncate text-[13px]">{p.name}</span>
+            <span className="w-32 shrink-0 truncate text-[14px]">{p.name}</span>
             <div className="relative h-8 flex-1 rounded-chip bg-surface-3">
               {appointments
                 .filter((a) => a.practitionerId === p.memberId)
@@ -300,7 +306,7 @@ async function Timeline({
             {hours.slice(0, -1).map((h) => (
               <span
                 key={h}
-                className="num absolute text-[11px] text-faint"
+                className="num absolute text-[12px] text-faint"
                 style={{ insetInlineStart: pct(h * 60) }}
               >
                 {formatNumber(h % 12 || 12, locale)}

@@ -48,7 +48,7 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
 
   return (
     <div>
-      <p className="mt-1 text-[13px] text-muted">{branchName}</p>
+      <p className="mt-1 text-[14px] text-muted">{branchName}</p>
       <ul className="mt-5 divide-y divide-line-soft border-y border-line">
         {WEEKDAYS.map((day) => {
           const ranges = hours[day];
@@ -65,7 +65,7 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
                     setHours((h) => ({ ...h, [day]: e.target.checked ? [["09:00", "17:00"]] : [] }));
                   }}
                 />
-                <span className="text-[15px] font-medium">{t(`days.${day}`)}</span>
+                <span className="text-[16px] font-medium">{t(`days.${day}`)}</span>
               </label>
               {open ? (
                 <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2">
@@ -110,21 +110,21 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
                         setSaved(false);
                         setHours((h) => ({ ...h, [day]: [...h[day], ["17:00", "20:00"]] }));
                       }}
-                      className="text-[13px] text-muted hover:text-ink"
+                      className="text-[14px] text-muted hover:text-ink"
                     >
                       + {t("addRange")}
                     </button>
                   )}
                 </div>
               ) : (
-                <span className="text-[13px] text-muted">{t("closed")}</span>
+                <span className="text-[14px] text-muted">{t("closed")}</span>
               )}
             </li>
           );
         })}
       </ul>
       {problem && (
-        <p role="alert" className="mt-4 rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+        <p role="alert" className="mt-4 rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
           {problem}
         </p>
       )}
@@ -138,7 +138,7 @@ export function HoursEditor({ initial, branchName }: { initial: WorkingHours; br
           {pending ? t("saving") : t("save")}
         </button>
         {saved && (
-          <span role="status" className="text-[13px] text-good-text">
+          <span role="status" className="text-[14px] text-good-text">
             {t("saved")}
           </span>
         )}

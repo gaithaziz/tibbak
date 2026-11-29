@@ -18,7 +18,7 @@ export function DeletePatientButton({ id }: { id: string }) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="text-[13px] text-red-text-2 hover:underline"
+        className="text-[14px] text-red-text-2 hover:underline"
       >
         {t("delete.start")}
       </button>
@@ -28,7 +28,7 @@ export function DeletePatientButton({ id }: { id: string }) {
     <div
       role="alertdialog"
       aria-label={t("delete.title")}
-      className="rounded-card border border-line p-3 text-[13px]"
+      className="rounded-card border border-line p-3 text-[14px]"
     >
       <p className="font-medium">{t("delete.title")}</p>
       <p className="mt-0.5 text-muted">{t("delete.body")}</p>

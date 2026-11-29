@@ -70,14 +70,14 @@ export function AppointmentDetails({
       >
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           <div className="flex-1">
-            <h2 id="appt-title" className="text-[17px] font-semibold leading-tight">
+            <h2 id="appt-title" className="text-[18px] font-semibold leading-tight">
               {name}
             </h2>
-            <p className="num mt-1 text-[13px] text-muted">
+            <p className="num mt-1 text-[14px] text-muted">
               {formatDate(appt.startsAt, locale, { weekday: true })} · {formatTime(appt.startsAt, locale)}–
               {formatTime(appt.endsAt, locale)}
             </p>
-            <p className="text-[13px] text-muted">
+            <p className="text-[14px] text-muted">
               {locale === "en" && appt.service.nameEn ? appt.service.nameEn : appt.service.nameAr} · {doctor}
             </p>
           </div>
@@ -92,11 +92,11 @@ export function AppointmentDetails({
           </button>
         </div>
         {appt.patient.allergies.length > 0 && (
-          <p className="border-b border-line bg-red-bg px-5 py-2 text-[13px] font-medium text-red-text">
+          <p className="border-b border-line bg-red-bg px-5 py-2 text-[14px] font-medium text-red-text">
             {t("allergy", { list: appt.patient.allergies.join("، ") })}
           </p>
         )}
-        <div className="flex flex-col gap-3 px-5 py-4 text-[14px]">
+        <div className="flex flex-col gap-3 px-5 py-4 text-[15px]">
           <p>
             <span className="text-muted">{t("statusLabel")}: </span>
             <span className={appt.status === "no_show" ? "text-red-text-2" : ""}>
@@ -105,7 +105,7 @@ export function AppointmentDetails({
           </p>
           {appt.note && <p className="text-ink-2">{appt.note}</p>}
           {error && (
-            <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+            <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
               {error}
             </p>
           )}
@@ -114,7 +114,7 @@ export function AppointmentDetails({
             <div className="grid gap-3">
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-muted">{t("new.date")}</span>
+                  <span className="text-[13px] text-muted">{t("new.date")}</span>
                   <input
                     type="date"
                     dir="ltr"
@@ -124,7 +124,7 @@ export function AppointmentDetails({
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-muted">{t("new.clock")}</span>
+                  <span className="text-[13px] text-muted">{t("new.clock")}</span>
                   <input
                     type="time"
                     dir="ltr"
@@ -136,7 +136,7 @@ export function AppointmentDetails({
               </div>
               {practitioners.length > 1 && (
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-muted">{t("new.practitioner")}</span>
+                  <span className="text-[13px] text-muted">{t("new.practitioner")}</span>
                   <select value={doc} onChange={(e) => setDoc(e.target.value)} className={field}>
                     {practitioners.map((p) => (
                       <option key={p.memberId} value={p.memberId}>
@@ -183,7 +183,7 @@ export function AppointmentDetails({
               className="rounded-card border border-line p-3"
             >
               <p className="font-medium">{t("cancelAppt.title")}</p>
-              <p className="mt-0.5 text-[13px] text-muted">{t("cancelAppt.body")}</p>
+              <p className="mt-0.5 text-[14px] text-muted">{t("cancelAppt.body")}</p>
               <div className="mt-2 flex gap-2">
                 <button
                   type="button"
@@ -236,7 +236,7 @@ export function AppointmentDetails({
               )}
               <Link
                 href={`/patients?p=${appt.patient.id}`}
-                className="ms-auto text-[13px] text-muted underline hover:text-ink"
+                className="ms-auto text-[14px] text-muted underline hover:text-ink"
               >
                 {t("openPatient")}
               </Link>

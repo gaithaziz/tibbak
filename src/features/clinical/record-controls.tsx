@@ -14,7 +14,7 @@ import {
 
 const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
 const secondary =
-  "rounded-button border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2";
+  "rounded-button border border-line-strong px-3 py-1.5 text-[14px] font-medium hover:bg-surface-2";
 
 type Result = { ok: boolean; error?: string };
 
@@ -55,7 +55,7 @@ function useRun() {
 
 const Err = ({ message }: { message: string | null }) =>
   message ? (
-    <p role="alert" className="text-[13px] text-red-text-2">
+    <p role="alert" className="text-[14px] text-red-text-2">
       {message}
     </p>
   ) : null;
@@ -75,7 +75,7 @@ export function NoteComposer({ patientId }: { patientId: string }) {
         );
       }}
     >
-      <label className="text-[13px] font-medium" htmlFor="new-note">
+      <label className="text-[14px] font-medium" htmlFor="new-note">
         {t("new")}
       </label>
       <textarea
@@ -138,13 +138,13 @@ export function NoteActions({
           aria-label={amend ? t("amend") : t("edit")}
           className={field}
         />
-        {amend && <p className="text-[12px] text-muted">{t("amendHint")}</p>}
+        {amend && <p className="text-[13px] text-muted">{t("amendHint")}</p>}
         <Err message={error} />
         <div className="flex gap-2">
           <button
             type="submit"
             disabled={pending || !text.trim()}
-            className="rounded-button bg-brand px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-50"
+            className="rounded-button bg-brand px-3 py-1.5 text-[14px] font-medium text-white disabled:opacity-50"
           >
             {amend ? t("saveAmend") : t("save")}
           </button>
@@ -217,7 +217,7 @@ export function OrderForm({ patientId }: { patientId: string }) {
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="text-[12px] text-muted">{t("type")}</span>
+        <span className="text-[13px] text-muted">{t("type")}</span>
         <select value={type} onChange={(e) => setType(e.target.value as typeof type)} className={field}>
           {(["lab", "imaging", "other"] as const).map((k) => (
             <option key={k} value={k}>
@@ -227,11 +227,11 @@ export function OrderForm({ patientId }: { patientId: string }) {
         </select>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[12px] text-muted">{t("name")}</span>
+        <span className="text-[13px] text-muted">{t("name")}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} className={field} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[12px] text-muted">{t("due")}</span>
+        <span className="text-[13px] text-muted">{t("due")}</span>
         <input
           type="date"
           dir="ltr"

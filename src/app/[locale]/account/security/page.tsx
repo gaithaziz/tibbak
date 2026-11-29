@@ -42,11 +42,11 @@ async function Security() {
           style={{ "--brand": ctx.clinic.brandColor } as CSSProperties}
         >
           <div className="w-full max-w-md rounded-dialog border border-line bg-surface p-7">
-            <p className="text-[12px] text-muted">{t("requiredEyebrow")}</p>
+            <p className="text-[13px] text-muted">{t("requiredEyebrow")}</p>
             <h1 className="mt-0.5 text-[19px] font-semibold">{t("requiredTitle")}</h1>
             <p className="mb-6 mt-1 text-muted">{t("requiredBody")}</p>
             <TwoFactorSetup />
-            <SignOutButton label={tShell("signOut")} className="mt-4 text-[13px] text-muted hover:text-ink" />
+            <SignOutButton label={tShell("signOut")} className="mt-4 text-[14px] text-muted hover:text-ink" />
           </div>
         </main>
       );
@@ -58,7 +58,7 @@ async function Security() {
             {ctx.user.twoFactorEnabled ? (
               <p className="mt-3 rounded-card border border-line px-4 py-3">
                 <span className="font-medium text-good-text">{t("enabled")}</span>
-                <span className="mt-1 block text-[13px] text-muted">{t("enabledHelp")}</span>
+                <span className="mt-1 block text-[14px] text-muted">{t("enabledHelp")}</span>
               </p>
             ) : (
               <>

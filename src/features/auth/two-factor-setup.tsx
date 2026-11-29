@@ -22,7 +22,7 @@ function manualKey(uri: string): string {
 function Step({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="num inline-flex size-6 flex-none items-center justify-center rounded-full border-[1.5px] border-ink text-[12px]">
+      <span className="num inline-flex size-6 flex-none items-center justify-center rounded-full border-[1.5px] border-ink text-[13px]">
         {n}
       </span>
       <div className="min-w-0 flex-1">
@@ -86,7 +86,7 @@ export function TwoFactorSetup() {
   }
 
   const errorBox = error && (
-    <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+    <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
       {t(`errors.${error}`)}
     </p>
   );
@@ -95,7 +95,7 @@ export function TwoFactorSetup() {
     return (
       <form onSubmit={onPassword} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-muted">{t("confirmPassword")}</span>
+          <span className="text-[14px] text-muted">{t("confirmPassword")}</span>
           <input
             name="password"
             type="password"
@@ -118,7 +118,7 @@ export function TwoFactorSetup() {
     return (
       <form onSubmit={onCode} className="flex flex-col gap-5">
         <Step n="١" title={t("scanTitle")}>
-          <p className="text-[13px] text-muted">{t("scanHelp")}</p>
+          <p className="text-[14px] text-muted">{t("scanHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <div
               role="img"
@@ -126,9 +126,9 @@ export function TwoFactorSetup() {
               className="size-[168px] flex-none rounded-control border border-line bg-white"
               dangerouslySetInnerHTML={{ __html: qr }}
             />
-            <p className="text-[13px] text-muted">
+            <p className="text-[14px] text-muted">
               {t("manual")}
-              <span dir="ltr" className="num mt-1 block break-all text-[13px] text-ink">
+              <span dir="ltr" className="num mt-1 block break-all text-[14px] text-ink">
                 {manualKey(uri)}
               </span>
             </p>
@@ -160,10 +160,10 @@ export function TwoFactorSetup() {
   return (
     <div className="flex flex-col gap-4">
       <Step n="٣" title={t("codesTitle")}>
-        <p className="text-[13px] text-muted">{t("codesHelp")}</p>
+        <p className="text-[14px] text-muted">{t("codesHelp")}</p>
         <ul
           dir="ltr"
-          className="num mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control bg-surface-2 px-4 py-3 text-[13px]"
+          className="num mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-control bg-surface-2 px-4 py-3 text-[14px]"
         >
           {codes.map((c) => (
             <li key={c}>{c}</li>
@@ -186,7 +186,7 @@ export function TwoFactorSetup() {
           </button>
         </div>
       </Step>
-      <label className="flex items-center gap-2 text-[13px]">
+      <label className="flex items-center gap-2 text-[14px]">
         <input
           type="checkbox"
           checked={saved}

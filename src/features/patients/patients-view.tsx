@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { Page, PageHeader } from "@/components/ui/page";
 import { Link } from "@/i18n/navigation";
 import { isOverdue } from "@/features/clinical/rules";
 import { UploadButton } from "@/features/clinical/upload-button";
@@ -56,30 +57,33 @@ export async function PatientList({
   const t = await getTranslations("Patients");
   const looksLikePhone = /^[\d٠-٩\s+]{6,}$/.test(q);
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 sm:px-8 py-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[22px] font-semibold">{t("title")}</h1>
-        <div className="flex-1" />
-        <form action="/patients" role="search" className="flex">
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder={t("searchPlaceholder")}
-            aria-label={t("searchLabel")}
-            className="w-72 rounded-button border border-line-strong px-3 py-2 text-start focus:border-brand"
-          />
-        </form>
-        <PatientFormDialog
-          mode="create"
-          triggerClassName={primaryButton}
-          initialPhone={looksLikePhone ? q : undefined}
-        />
-      </div>
+    <Page>
+      <PageHeader
+        title={t("title")}
+        actions={
+          <>
+            <form action="/patients" role="search" className="flex">
+              <input
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchLabel")}
+                className="w-72 rounded-button border border-line-strong px-3 py-2 text-start focus:border-brand"
+              />
+            </form>
+            <PatientFormDialog
+              mode="create"
+              triggerClassName={primaryButton}
+              initialPhone={looksLikePhone ? q : undefined}
+            />
+          </>
+        }
+      />
 
       {rows.length === 0 ? (
         <div className="mt-16 text-center">
-          <h2 className="text-[17px] font-semibold">{q ? t("noResults.title") : t("empty.title")}</h2>
+          <h2 className="text-[18px] font-semibold">{q ? t("noResults.title") : t("empty.title")}</h2>
           <p className="mt-1 text-muted">{q ? t("noResults.body") : t("empty.body")}</p>
           {q && looksLikePhone && (
             <div className="mt-4 flex justify-center">
@@ -88,33 +92,49 @@ export async function PatientList({
           )}
         </div>
       ) : (
-        <ul className="mt-6 divide-y divide-line-soft border-y border-line">
-          {rows.map((p) => (
-            <li key={p.id}>
-              <Link
-                href={hrefFor(q, page, p.id)}
-                className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2 hover:bg-surface-3"
-              >
-                <span className="num w-14 text-[13px] text-muted">{formatFileNo(p.fileNo, locale)}</span>
-                <span className="min-w-0 flex-1 basis-40 text-[15px] font-medium">
-                  {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
-                </span>
-                {p.alerts.allergies.length > 0 && (
-                  <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
-                    {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
+        <div className="rounded-card border border-line">
+          {/* Column headings only where there are columns (tablet and up). */}
+          <div
+            aria-hidden
+            className="hidden grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_9rem] gap-x-4 border-b border-line px-4 py-2.5 text-[13px] text-muted sm:grid"
+          >
+            <span>{t("fileNo")}</span>
+            <span>{t("nameCol")}</span>
+            <span>{t("alerts")}</span>
+            <span className="text-end">{t("phone")}</span>
+          </div>
+          <ul className="divide-y divide-line-soft">
+            {rows.map((p) => (
+              <li key={p.id}>
+                <Link
+                  href={hrefFor(q, page, p.id)}
+                  className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_9rem]"
+                >
+                  <span className="num text-[14px] text-muted sm:order-none">
+                    {formatFileNo(p.fileNo, locale)}
                   </span>
-                )}
-                <span dir="ltr" className="num text-start text-[14px] text-ink-2 sm:w-32 sm:text-end">
-                  {formatPhone(p.phone)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  <span className="min-w-0 flex-1 basis-40 truncate text-[16px] font-medium sm:basis-auto">
+                    {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
+                  </span>
+                  <span className="min-w-0">
+                    {p.alerts.allergies.length > 0 && (
+                      <span className="inline-block max-w-full truncate rounded-chip bg-red-bg px-2 py-0.5 align-middle text-[13px] text-red-text">
+                        {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
+                      </span>
+                    )}
+                  </span>
+                  <span dir="ltr" className="num text-start text-[15px] text-ink-2 sm:text-end">
+                    {formatPhone(p.phone)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {(page > 1 || hasNext) && (
-        <nav aria-label={t("pagination")} className="mt-4 flex items-center justify-between text-[13px]">
+        <nav aria-label={t("pagination")} className="mt-4 flex items-center justify-between text-[14px]">
           {page > 1 ? (
             <Link href={hrefFor(q, page - 1)} className="text-muted hover:text-ink">
               {t("prev")}
@@ -132,7 +152,7 @@ export async function PatientList({
           )}
         </nav>
       )}
-    </section>
+    </Page>
   );
 }
 
@@ -176,13 +196,13 @@ export async function PatientPanel({
       >
         <header className="flex items-start gap-3 border-b border-line px-6 py-5">
           <div className="flex-1">
-            <p className="text-[12px] text-muted">
+            <p className="text-[13px] text-muted">
               {t("fileNo")} <span className="num">{formatFileNo(patient.fileNo, locale)}</span>
             </p>
             <h2 id="patient-panel-title" className="mt-0.5 text-[22px] font-semibold leading-tight">
               {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
             </h2>
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-[14px] text-muted">
               {[
                 patient.sex ? t(patient.sex) : null,
                 patient.dob ? formatAge(patient.dob, new Date(), locale) : null,
@@ -191,12 +211,12 @@ export async function PatientPanel({
                 .join(" · ")}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span dir="ltr" className="num text-[15px]">
+              <span dir="ltr" className="num text-[16px]">
                 {formatPhone(patient.phone)}
               </span>
               <a
                 href={`tel:${patient.phone}`}
-                className="rounded-control border border-line-strong px-2.5 py-1 text-[13px] hover:bg-surface-2"
+                className="rounded-control border border-line-strong px-2.5 py-1 text-[14px] hover:bg-surface-2"
               >
                 {t("call")}
               </a>
@@ -205,7 +225,7 @@ export async function PatientPanel({
                   href={`https://wa.me/${phoneDigits}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-control border border-wa-line bg-wa-bg px-2.5 py-1 text-[13px] text-wa-text"
+                  className="rounded-control border border-wa-line bg-wa-bg px-2.5 py-1 text-[14px] text-wa-text"
                 >
                   {t("whatsapp")}
                 </a>
@@ -215,7 +235,7 @@ export async function PatientPanel({
           {clinical && (
             <Link
               href={`/patients/${patient.id}`}
-              className="rounded-control px-2 py-1 text-[13px] text-brand hover:bg-surface-2"
+              className="rounded-control px-2 py-1 text-[14px] text-brand hover:bg-surface-2"
             >
               {t("openRecord")}
             </Link>
@@ -230,7 +250,7 @@ export async function PatientPanel({
         </header>
 
         {hasAlerts && (
-          <section aria-label={t("alerts")} className="border-b border-line bg-red-bg px-6 py-3 text-[13px]">
+          <section aria-label={t("alerts")} className="border-b border-line bg-red-bg px-6 py-3 text-[14px]">
             {alerts.allergies.length > 0 && (
               <p className="font-medium text-red-text">
                 {t("allergiesLabel")}: {alerts.allergies.join("، ")}
@@ -251,15 +271,15 @@ export async function PatientPanel({
 
         {pendingOrders.length > 0 && (
           <section aria-label={tc("orders.waiting")} className="border-b border-line px-6 py-4">
-            <h3 className="text-[13px] font-semibold text-muted">{tc("orders.waiting")}</h3>
+            <h3 className="text-[14px] font-semibold text-muted">{tc("orders.waiting")}</h3>
             <ul className="mt-2 flex flex-col gap-2">
               {pendingOrders.map((o) => {
                 const overdue = isOverdue({ status: o.status as "requested", dueAt: o.dueAt }, new Date());
                 return (
                   <li key={o.id} className="flex items-center gap-3">
-                    <span className={`flex-1 text-[14px] ${overdue ? "text-amber-text" : ""}`}>
+                    <span className={`flex-1 text-[15px] ${overdue ? "text-amber-text" : ""}`}>
                       {o.name}
-                      {overdue && <span className="ms-2 text-[12px]">{tc("orders.overdue")}</span>}
+                      {overdue && <span className="ms-2 text-[13px]">{tc("orders.overdue")}</span>}
                     </span>
                     {can(member, "orders.results", { mode: "upload" }) && (
                       <UploadButton
@@ -267,7 +287,7 @@ export async function PatientPanel({
                         orderId={o.id}
                         kind="pdf"
                         label={tc("orders.uploadResult")}
-                        className="rounded-button border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2"
+                        className="rounded-button border border-line-strong px-3 py-1.5 text-[14px] font-medium hover:bg-surface-2"
                       />
                     )}
                   </li>
@@ -283,7 +303,7 @@ export async function PatientPanel({
             className="flex items-center gap-3 border-b border-line px-6 py-4"
           >
             <div className="flex-1">
-              <p className="text-[12px] text-muted">{tb("balanceOwed")}</p>
+              <p className="text-[13px] text-muted">{tb("balanceOwed")}</p>
               <p className="num text-[20px] font-semibold text-amber-text">
                 {formatMoney(balanceFils, locale)}
               </p>
@@ -298,19 +318,19 @@ export async function PatientPanel({
         )}
 
         <section className="border-b border-line px-6 py-4">
-          <h3 className="text-[13px] font-semibold text-muted">{t("appointments")}</h3>
+          <h3 className="text-[14px] font-semibold text-muted">{t("appointments")}</h3>
           <p className="mt-1.5 text-muted">{t("appointmentsEmpty")}</p>
         </section>
 
         {clinical && (
           <section className="border-b border-line px-6 py-4">
-            <h3 className="text-[13px] font-semibold text-muted">{t("history")}</h3>
+            <h3 className="text-[14px] font-semibold text-muted">{t("history")}</h3>
             <p className="mt-1.5 text-muted">{t("historyEmpty")}</p>
           </section>
         )}
 
         {(patient.nameEn || patient.nationalId || patient.dob) && (
-          <section className="border-b border-line px-6 py-4 text-[13px] text-muted">
+          <section className="border-b border-line px-6 py-4 text-[14px] text-muted">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {patient.nameEn && (
                 <>

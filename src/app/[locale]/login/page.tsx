@@ -37,8 +37,8 @@ async function ClinicLogin() {
           {clinic.nameAr.replace(/^عيادة\s+/, "").charAt(0)}
         </span>
         <div>
-          <h1 className="text-[17px] font-semibold leading-tight">{name}</h1>
-          <p className="text-[13px] text-muted">{t("subtitle")}</p>
+          <h1 className="text-[18px] font-semibold leading-tight">{name}</h1>
+          <p className="text-[14px] text-muted">{t("subtitle")}</p>
         </div>
       </div>
       <LoginForm />

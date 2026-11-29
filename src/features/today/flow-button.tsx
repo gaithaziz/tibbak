@@ -32,7 +32,7 @@ export function FlowButton({ id, kind, className }: { id: string; kind: FlowKind
         {t(`actions.${kind}`)}
       </button>
       {error && (
-        <span role="alert" className="block text-[12px] text-red-text-2">
+        <span role="alert" className="block text-[13px] text-red-text-2">
           {error}
         </span>
       )}

@@ -59,7 +59,7 @@ The owner picks one colour (suggested from the logo in the wizard). The server d
 ### Type
 
 - Fonts (self-hosted with `next/font`): **IBM Plex Sans Arabic** (UI text, 400/500/600), **Alexandria** (all numbers: times, amounts, counts, dates; `font-variant-numeric: tabular-nums`), **IBM Plex Sans** (Latin).
-- Scale: 12 meta · 13 secondary · 14 body · 15 names in lists · 16–17 dialog titles and emphasis · 20–22 page titles · 24–26 stat values · 34 payment total.
+- Scale (Arabic reads smaller than Latin, so it sits one step up, per the unslop RTL rules): 13 meta and captions (never below 13; 12 only in dense calendar tags) · 14 secondary · 15 body · 16 names in lists · 17–18 dialog titles and emphasis · 20–22 page titles · 22–26 stat values · 34 payment total.
 - Weights: 400 body, 500 names and buttons, 600 titles and key numbers, 700 only for the payment total.
 
 ### Shape and space
@@ -84,6 +84,10 @@ The owner picks one colour (suggested from the logo in the wizard). The server d
 Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` / `en-JO` and timezone `Asia/Amman`. Never format inline.
 
 ## Layout
+
+- **One container.** Every staff screen uses `Page` (`src/components/ui/page.tsx`): max 1280px, 16px gutters on phones and 32px elsewhere, aligned with the top bar. Reading pages (settings, cash box, record) pass `narrow` and keep the column at the start edge; lists and tables use the full width with column headings.
+- **One page header.** `PageHeader`: 22px title and quiet context (date, branch) on the start side, the page's actions on the end side, 24px below.
+- **Rhythm.** 4px grid; 40px between page sections, 24px under the page header, list rows 56px, form rows 44px.
 
 - **Top bar** (every staff screen): clinic mark + name · role-based nav · (search where relevant) · date · primary action · user chip (name + role).
 - Navs by role: receptionist اليوم · التقويم · المرضى · الصندوق · doctor اليوم · التقويم · المرضى · owner adds المالية · الإعدادات.

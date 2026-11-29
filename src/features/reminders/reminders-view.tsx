@@ -21,13 +21,13 @@ export async function RemindersToSend({
   const pending = rows.filter((r) => r.status === "pending_manual").length;
 
   return (
-    <section aria-label={t("title")} className="mt-8">
-      <h2 className="mb-3 flex items-baseline gap-2 text-[14px] font-semibold">
+    <section aria-label={t("title")} className="mt-10 max-w-3xl">
+      <h2 className="mb-3 flex items-baseline gap-2 text-[16px] font-semibold">
         {t("title")}
-        <span className="num text-[13px] font-normal text-muted">{pending}</span>
+        <span className="num text-[14px] font-normal text-muted">{pending}</span>
       </h2>
       {rows.length === 0 ? (
-        <p className="text-[13px] text-muted">{t("empty")}</p>
+        <p className="text-[14px] text-muted">{t("empty")}</p>
       ) : (
         <ul className="divide-y divide-line-soft rounded-card border border-line">
           {rows.map((r) => {
@@ -40,25 +40,30 @@ export async function RemindersToSend({
             });
             const sent = r.status === "sent_manual";
             return (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                <span className="num w-16 text-[14px]">{formatTime(r.startsAt, locale)}</span>
-                <span className="flex-1 text-[15px] font-medium">
-                  {locale === "en" && r.patient.nameEn ? r.patient.nameEn : r.patient.nameAr}
-                </span>
-                <span className="text-[13px] text-muted">{r.serviceName}</span>
-                <span
-                  className={`text-[13px] ${r.appointmentStatus === "booked" ? "text-amber-text" : "text-muted"}`}
-                >
-                  {r.appointmentStatus === "booked" ? t("unconfirmed") : t("confirmed")}
-                </span>
+              <li
+                key={r.id}
+                className="grid min-h-16 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3"
+              >
+                <span className="num text-[16px] font-medium">{formatTime(r.startsAt, locale)}</span>
+                <div className="min-w-0">
+                  <p className="truncate text-[16px] font-medium">
+                    {locale === "en" && r.patient.nameEn ? r.patient.nameEn : r.patient.nameAr}
+                  </p>
+                  <p className="truncate text-[14px] text-muted">
+                    {r.serviceName} ·{" "}
+                    <span className={r.appointmentStatus === "booked" ? "text-amber-text" : ""}>
+                      {r.appointmentStatus === "booked" ? t("unconfirmed") : t("confirmed")}
+                    </span>
+                  </p>
+                </div>
                 {sent ? (
-                  <span className="text-[13px] text-muted">✓ {t("sent")}</span>
+                  <span className="text-[14px] text-muted">✓ {t("sent")}</span>
                 ) : (
                   <SendLink
                     id={r.id}
                     href={whatsappLink(r.patient.phone, text)}
                     label={t("send")}
-                    className="rounded-button border border-wa-line bg-wa-bg px-3 py-1.5 text-[13px] font-medium text-wa-text"
+                    className="inline-flex items-center rounded-button border border-wa-line bg-wa-bg px-3 py-2 text-[14px] font-medium text-wa-text hover:bg-[#E3F3EA]"
                   />
                 )}
               </li>

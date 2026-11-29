@@ -225,7 +225,7 @@ export function NewAppointment({ className }: { className: string }) {
     <>
       <button type="button" onClick={() => open()} className={className}>
         {t("button")}
-        <kbd className="ms-2 rounded-chip bg-white/20 px-1.5 text-[11px]">N</kbd>
+        <kbd className="ms-2 rounded-chip bg-white/20 px-1.5 text-[12px]">N</kbd>
       </button>
       <dialog
         ref={dialog}
@@ -240,7 +240,7 @@ export function NewAppointment({ className }: { className: string }) {
           className="flex max-h-[90vh] flex-col"
         >
           <div className="flex items-center justify-between border-b border-line px-6 py-4">
-            <h2 id="new-appt-title" className="text-[17px] font-semibold">
+            <h2 id="new-appt-title" className="text-[18px] font-semibold">
               {t("title")}
             </h2>
             <button
@@ -255,30 +255,30 @@ export function NewAppointment({ className }: { className: string }) {
 
           <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">
             {loadError && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {t("errors.load")}
               </p>
             )}
 
             <section aria-label={t("patient")} className="flex flex-col gap-2">
-              <span className="text-[13px] font-medium">{t("patient")}</span>
+              <span className="text-[14px] font-medium">{t("patient")}</span>
               {patient ? (
                 <div className="flex items-center gap-3 rounded-card border border-line px-3 py-2.5">
                   <span className="flex-1">
-                    <span className="block text-[15px] font-medium">{patient.nameAr}</span>
-                    <span dir="ltr" className="num block text-start text-[13px] text-muted">
+                    <span className="block text-[16px] font-medium">{patient.nameAr}</span>
+                    <span dir="ltr" className="num block text-start text-[14px] text-muted">
                       {formatPhone(patient.phone)}
                     </span>
                   </span>
                   {patient.allergies.length > 0 && (
-                    <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                    <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                       {tc("allergy", { list: patient.allergies.join("، ") })}
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={() => setPatient(null)}
-                    className="text-[13px] text-muted hover:text-ink"
+                    className="text-[14px] text-muted hover:text-ink"
                   >
                     {t("change")}
                   </button>
@@ -307,13 +307,13 @@ export function NewAppointment({ className }: { className: string }) {
                             onClick={() => setPatient(h)}
                             className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3"
                           >
-                            <span className="flex-1 text-[15px] font-medium">{h.nameAr}</span>
+                            <span className="flex-1 text-[16px] font-medium">{h.nameAr}</span>
                             {h.allergies.length > 0 && (
-                              <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                              <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                                 {tc("allergy", { list: h.allergies.join("، ") })}
                               </span>
                             )}
-                            <span dir="ltr" className="num text-[13px] text-muted">
+                            <span dir="ltr" className="num text-[14px] text-muted">
                               {formatPhone(h.phone)}
                             </span>
                           </button>
@@ -325,13 +325,13 @@ export function NewAppointment({ className }: { className: string }) {
                     <button
                       type="button"
                       onClick={() => setCreating(true)}
-                      className="self-start rounded-button border border-dashed border-brand px-3 py-2 text-[14px] text-brand"
+                      className="self-start rounded-button border border-dashed border-brand px-3 py-2 text-[15px] text-brand"
                     >
                       + {t("newPatientWithNumber")}
                     </button>
                   )}
                   {searched && hits.length === 0 && !looksLikePhone(query) && (
-                    <p className="text-[13px] text-muted">{t("noPatient")}</p>
+                    <p className="text-[14px] text-muted">{t("noPatient")}</p>
                   )}
                   {creating && (
                     <div className="flex flex-col gap-2 rounded-card border border-line p-3">
@@ -342,7 +342,7 @@ export function NewAppointment({ className }: { className: string }) {
                         aria-label={t("newName")}
                         className={field}
                       />
-                      <label className="flex items-center gap-2 text-[13px]">
+                      <label className="flex items-center gap-2 text-[14px]">
                         <input
                           type="checkbox"
                           checked={consent}
@@ -365,7 +365,7 @@ export function NewAppointment({ className }: { className: string }) {
             </section>
 
             <section aria-label={t("service")} className="flex flex-col gap-2">
-              <span className="text-[13px] font-medium">{t("service")}</span>
+              <span className="text-[14px] font-medium">{t("service")}</span>
               <div className="flex flex-wrap gap-2">
                 {options?.services.map((s) => (
                   <button
@@ -379,28 +379,28 @@ export function NewAppointment({ className }: { className: string }) {
                     }}
                     className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
                   >
-                    <span className="block text-[14px] font-medium">
+                    <span className="block text-[15px] font-medium">
                       {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
                     </span>
-                    <span className="num block text-[12px] text-muted">
+                    <span className="num block text-[13px] text-muted">
                       {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
                       {formatMoney(s.priceFils, locale)}
                     </span>
                   </button>
                 ))}
                 {options && options.services.length === 0 && (
-                  <p className="text-[13px] text-muted">{t("noServices")}</p>
+                  <p className="text-[14px] text-muted">{t("noServices")}</p>
                 )}
               </div>
             </section>
 
             <section aria-label={t("time")} className="flex flex-col gap-2">
-              <span className="text-[13px] font-medium">{t("time")}</span>
-              {!service && <p className="text-[13px] text-muted">{t("pickServiceFirst")}</p>}
+              <span className="text-[14px] font-medium">{t("time")}</span>
+              {!service && <p className="text-[14px] text-muted">{t("pickServiceFirst")}</p>}
               {service && !manual && (
                 <div className="flex flex-col gap-2">
-                  {slots === null && <p className="text-[13px] text-muted">{t("loadingSlots")}</p>}
-                  {slots?.length === 0 && <p className="text-[13px] text-muted">{t("noSlots")}</p>}
+                  {slots === null && <p className="text-[14px] text-muted">{t("loadingSlots")}</p>}
+                  {slots?.length === 0 && <p className="text-[14px] text-muted">{t("noSlots")}</p>}
                   {slots?.map((s) => {
                     const selected = chosen?.start === s.start && chosen.practitionerId === s.practitionerId;
                     return (
@@ -421,7 +421,7 @@ export function NewAppointment({ className }: { className: string }) {
                 <button
                   type="button"
                   onClick={() => setManual((m) => !m)}
-                  className="self-start text-[13px] text-muted underline hover:text-ink"
+                  className="self-start text-[14px] text-muted underline hover:text-ink"
                 >
                   {manual ? t("backToSlots") : t("pickOther")}
                 </button>
@@ -429,7 +429,7 @@ export function NewAppointment({ className }: { className: string }) {
               {service && manual && (
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[12px] text-muted">{t("date")}</span>
+                    <span className="text-[13px] text-muted">{t("date")}</span>
                     <input
                       type="date"
                       dir="ltr"
@@ -439,7 +439,7 @@ export function NewAppointment({ className }: { className: string }) {
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[12px] text-muted">{t("clock")}</span>
+                    <span className="text-[13px] text-muted">{t("clock")}</span>
                     <input
                       type="time"
                       dir="ltr"
@@ -449,7 +449,7 @@ export function NewAppointment({ className }: { className: string }) {
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[12px] text-muted">{t("practitioner")}</span>
+                    <span className="text-[13px] text-muted">{t("practitioner")}</span>
                     <select
                       value={manualDoc}
                       onChange={(e) => setManualDoc(e.target.value)}
@@ -467,7 +467,7 @@ export function NewAppointment({ className }: { className: string }) {
             </section>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium">{t("note")}</span>
+              <span className="text-[14px] font-medium">{t("note")}</span>
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -487,14 +487,14 @@ export function NewAppointment({ className }: { className: string }) {
             </label>
 
             {error && (
-              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {error}
               </p>
             )}
           </div>
 
           <div className="flex items-center gap-3 border-t border-line bg-surface-3 px-6 py-3.5">
-            <span className="num flex-1 text-[13px] text-muted">
+            <span className="num flex-1 text-[14px] text-muted">
               {ready && patient && pick ? `${patient.nameAr} · ${slotLabel(pick)}` : t("summaryEmpty")}
             </span>
             <button

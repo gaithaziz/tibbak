@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { Page, PageHeader } from "@/components/ui/page";
 import { z } from "zod";
 import { CalendarDay } from "@/features/appointments/calendar-day";
 import { CalendarWeek } from "@/features/appointments/calendar-week";
@@ -87,49 +88,52 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
               : formatDate(localToUtc(dateKey, 12 * 60), locale, { weekday: true });
 
           return (
-            <main className="mx-auto w-full max-w-6xl px-4 sm:px-8 py-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="num text-[20px] font-semibold">{title}</h1>
-                <nav aria-label={t("navLabel")} className="flex items-center gap-1 text-[14px]">
-                  <Link
-                    href={link(addDays(dateKey, -step))}
-                    aria-label={t("prev")}
-                    className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
-                  >
-                    {locale === "ar" ? "›" : "‹"}
-                  </Link>
-                  <Link
-                    href={link(todayKey)}
-                    className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
-                  >
-                    {t("today")}
-                  </Link>
-                  <Link
-                    href={link(addDays(dateKey, step))}
-                    aria-label={t("next")}
-                    className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
-                  >
-                    {locale === "ar" ? "‹" : "›"}
-                  </Link>
-                </nav>
-                <div className="flex-1" />
-                <div
-                  role="group"
-                  aria-label={t("viewLabel")}
-                  className="flex rounded-control bg-surface-2 p-0.5 text-[13px]"
-                >
-                  {(["day", "week"] as const).map((v) => (
-                    <Link
-                      key={v}
-                      href={link(dateKey, v)}
-                      aria-current={v === view ? "page" : undefined}
-                      className={`rounded-chip px-3 py-1 ${v === view ? "bg-surface font-medium text-ink shadow-sm" : "text-muted"}`}
+            <Page>
+              <PageHeader
+                title={title}
+                actions={
+                  <>
+                    <nav aria-label={t("navLabel")} className="flex items-center gap-1 text-[15px]">
+                      <Link
+                        href={link(addDays(dateKey, -step))}
+                        aria-label={t("prev")}
+                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
+                      >
+                        {locale === "ar" ? "›" : "‹"}
+                      </Link>
+                      <Link
+                        href={link(todayKey)}
+                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
+                      >
+                        {t("today")}
+                      </Link>
+                      <Link
+                        href={link(addDays(dateKey, step))}
+                        aria-label={t("next")}
+                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
+                      >
+                        {locale === "ar" ? "‹" : "›"}
+                      </Link>
+                    </nav>
+                    <div
+                      role="group"
+                      aria-label={t("viewLabel")}
+                      className="flex rounded-control bg-surface-2 p-0.5 text-[14px]"
                     >
-                      {t(v)}
-                    </Link>
-                  ))}
-                </div>
-              </div>
+                      {(["day", "week"] as const).map((v) => (
+                        <Link
+                          key={v}
+                          href={link(dateKey, v)}
+                          aria-current={v === view ? "page" : undefined}
+                          className={`rounded-chip px-3 py-1 ${v === view ? "bg-surface font-medium text-ink shadow-sm" : "text-muted"}`}
+                        >
+                          {t(v)}
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                }
+              />
               {view === "day" ? (
                 <CalendarDay
                   key={dateKey}
@@ -150,7 +154,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   todayKey={todayKey}
                 />
               )}
-            </main>
+            </Page>
           );
         }}
       </StaffGate>

@@ -82,8 +82,9 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  /* Arabic looks smaller than Latin at the same size: body 15, captions never below 13 (the scale is one step up). */
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 :focus-visible {
@@ -107,5 +108,33 @@ body {
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) {
     min-height: 44px;
+  }
+}
+
+/* Interactive feedback (ui-ux-pro-max): a pointer cursor on everything clickable and a short colour transition.
+   Tailwind 4 resets buttons to the default cursor. Motion is dropped for people who ask for less. */
+button:not(:disabled),
+[role="button"],
+summary,
+label:has(input[type="checkbox"]),
+select {
+  cursor: pointer;
+}
+button,
+a,
+select,
+input,
+textarea {
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    transition: none;
   }
 }

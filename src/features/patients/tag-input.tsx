@@ -33,12 +33,12 @@ export function TagInput({
 
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[13px] font-medium">{label}</span>
+      <span className="text-[14px] font-medium">{label}</span>
       <span className="flex flex-wrap items-center gap-1.5 rounded-button border border-line-strong px-2.5 py-2 focus-within:border-brand">
         {value.map((tag) => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 rounded-chip bg-surface-2 px-2 py-0.5 text-[13px]"
+            className="inline-flex items-center gap-1 rounded-chip bg-surface-2 px-2 py-0.5 text-[14px]"
           >
             {tag}
             <button

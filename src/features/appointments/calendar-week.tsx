@@ -32,7 +32,7 @@ export async function CalendarWeek({
             aria-label={formatDate(date, locale, { weekday: true })}
             className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[12rem_1fr]"
           >
-            <h2 className="text-[15px] font-semibold">
+            <h2 className="text-[16px] font-semibold">
               <Link
                 href={`/calendar?d=${key}`}
                 className={`hover:underline ${key === todayKey ? "text-brand" : ""}`}
@@ -41,28 +41,28 @@ export async function CalendarWeek({
               </Link>
             </h2>
             {rows.length === 0 ? (
-              <p className="text-[13px] text-muted">{tc("dayEmpty")}</p>
+              <p className="text-[14px] text-muted">{tc("dayEmpty")}</p>
             ) : (
               <ul className="divide-y divide-line-soft">
                 {rows.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                    <span className="num w-24 text-[14px]">
+                    <span className="num w-24 text-[15px]">
                       {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
                     </span>
-                    <span className="flex-1 text-[15px] font-medium">
+                    <span className="flex-1 text-[16px] font-medium">
                       {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
                     </span>
                     {a.patient.allergies.length > 0 && (
-                      <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                      <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                         {t("allergyShort")}
                       </span>
                     )}
-                    <span className="text-[13px] text-muted">
+                    <span className="text-[14px] text-muted">
                       {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
                     </span>
-                    <span className="text-[13px] text-muted">{doctor(a.practitionerId)}</span>
+                    <span className="text-[14px] text-muted">{doctor(a.practitionerId)}</span>
                     <span
-                      className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+                      className={`text-[14px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
                     >
                       {t(`status.${a.status}`)}
                     </span>

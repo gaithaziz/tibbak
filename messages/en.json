@@ -205,7 +205,8 @@
       "nationalIdInvalid": "The ID number isn't valid.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
-    "openRecord": "Open full record"
+    "openRecord": "Open full record",
+    "nameCol": "Name"
   },
   "Settings": {
     "title": "Settings",

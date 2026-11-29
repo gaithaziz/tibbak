@@ -28,7 +28,7 @@ export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
       }}
     >
       <label className="flex max-w-xs flex-col gap-1.5">
-        <span className="text-[13px] font-medium">{t("counted")}</span>
+        <span className="text-[14px] font-medium">{t("counted")}</span>
         <input
           value={counted}
           onChange={(e) => {
@@ -42,11 +42,11 @@ export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
         />
       </label>
       {error && (
-        <p role="alert" className="text-[13px] text-red-text-2">
+        <p role="alert" className="text-[14px] text-red-text-2">
           {error}
         </p>
       )}
-      {confirming && <p className="text-[13px] text-muted">{t("confirmBody")}</p>}
+      {confirming && <p className="text-[14px] text-muted">{t("confirmBody")}</p>}
       <button
         type="submit"
         disabled={pending || counted.trim() === ""}
