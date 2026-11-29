@@ -1,0 +1,136 @@
+# Build queue (unattended runs)
+
+An ordered list of features for an agent working without the owner. Work top to bottom. Read `CLAUDE.md`, `docs/DOMAIN.md`, `docs/ARCHITECTURE.md` and `docs/DESIGN.md` first; they override anything vague here.
+
+## Rules for every task
+
+1. **One branch per task**, from the latest finished branch (start from `feat/staff-login`): `feat/<task-id>`. Never commit to `main`. Never push. Never merge.
+2. **Done means all of:** acceptance criteria met · `pnpm lint && pnpm typecheck && pnpm test && pnpm build` green · RLS test case for every new tenant table · checked in the browser in Arabic at `http://smile.localhost:3000` (and once in `/en`) · commit with a clear message.
+3. **Stop and log, don't improvise**, when:
+   - a decision isn't covered by the docs or this file
+   - it would add a paid service, a new env var for an external account, or a dependency that isn't obviously needed
+   - it would change an existing table outside the task, or weaken RLS, permissions or tests
+   - tests stay red after 3 honest attempts
+   Write the question in the log, skip to the next task that doesn't depend on it.
+4. **Never:** real patient data, secrets in git, external accounts (Render, Neon, Meta, Resend), deleting data, `git reset`/force operations.
+5. **Match the design canvas** (`docs/DESIGN.md › Screen index`). Arabic RTL, numeric dates, fils, tokens only.
+6. **Seed data:** extend `scripts/seed.ts` with fake data the feature needs, idempotently.
+7. After each task, **append to the log** at the bottom: branch, what was built, decisions made, anything skipped.
+
+Environment check before starting: `docker ps` shows Postgres (else `colima start && pnpm db:up`), `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev` running on port 3000. Log in with the demo logins in `scripts/seed.ts`. The owner account has two-step login on; use the receptionist (`rahaf@smile.test`) and doctor (`omar@smile.test`) for browser checks, or re-seed a fresh DB.
+
+---
+
+## T1 · patients
+
+**Build**
+- Table `patients` exists; add a per-clinic file-number sequence (next `file_no` = max + 1 inside the transaction).
+- Patients list page `/patients`: search by name or phone (`phoneSearchKey`), newest first, 30 per page.
+- New patient dialog: name (AR required, EN optional), phone (required, `normalizePhone`), sex, DOB, national ID, allergies/conditions/medications (tag inputs), WhatsApp opt-in, data consent checkbox (required). If the phone matches an existing patient, show them and offer "open" instead of creating a duplicate.
+- Patient side panel (design: PLAN.md §7 › Patient side panel): header, allergy strip, balance placeholder, appointments tab placeholder. Clinical sections hidden without `clinical.view_edit`.
+- Edit patient details. Soft delete only (owner).
+- Audit: `patient.view` on opening the panel, `patient.create`, `patient.update`.
+- Add `appointments`-free nav: the "المرضى" link works.
+
+**Accept when**
+- Receptionist and doctor can create, search and edit; accountant can't open patients (server-side refusal tested).
+- Duplicate phone is caught. Arabic-Indic digits typed into phone work.
+- RLS test: clinic B can't see clinic A's patients through the queries you added.
+- Audit rows are written (test).
+
+## T2 · services and working hours
+
+**Build**
+- Table `services` (DOMAIN › Core entities): name AR/EN, duration_min, price_fils, is_bookable_online, active. Settings page `/settings/services` (owner only): list, add, edit, deactivate.
+- Branch working hours editor `/settings/hours` (owner): per weekday, up to 2 ranges, stored in `branches.working_hours`.
+- Members get a `working_hours` override? **No** for MVP: practitioners follow branch hours. Log it as a later item.
+- Seed: dental services from PLAN.md §5 (cleaning 30 min 25 JD, filling 45 min 35 JD, exam 20 min 15 JD, root canal 75 min 120 JD).
+
+**Accept when** owner can manage both; other roles refused server-side; prices stored in fils; RLS case for `services`.
+
+## T3 · appointments + calendar
+
+**Build**
+- Table `appointments` (DOMAIN › Core entities + Appointment state machine). Revoke DELETE.
+- Server functions: create, move, cancel, mark no-show; all validate state transitions with a pure function `nextStatus(current, action)` (unit-tested for every allowed and refused transition).
+- Overlap check: a practitioner can't have two active appointments at the same time (enforce in the action; add a DB exclusion constraint only if simple with plain Postgres `btree_gist`, otherwise log it).
+- Free-slot finder: pure function (working hours − appointments − buffer) → next N slots across practitioners. Unit tests including Amman timezone and slot boundaries.
+- Calendar day view `/calendar` matching the canvas (`#artboard-Calendar`): one column per practitioner, block styles by state, now-line. Week view: simple, may be a list per day for MVP.
+- New appointment dialog (`#artboard-NewAppointment`), opened by `N` and the top-bar button: patient search with "new patient with this number", service chips, 3 nearest slots + pick on calendar, note, WhatsApp reminder checkbox (stored only).
+- Drag to move: optional; if skipped, provide a "move" action in the block menu and log it.
+
+**Accept when** receptionist books, moves, cancels; doctor sees only own appointments where the grant is `own`; double booking refused; transition tests pass; RLS case.
+
+## T4 · Today screen
+
+**Build** the reception home (`#artboard-Main`, DESIGN › Reception home screen) replacing the placeholder:
+- Visual summary row: segmented bar by state, longest wait (amber over 15 min), first free slot, collected today (0 until T5, then real).
+- Four flow columns from today's appointments; forward actions: وصل (arrived) → استدعاء (call in) → إنهاء الجلسة (end session) → تحصيل (opens T5 dialog, or disabled with a tooltip until T5).
+- Doctor timeline strip.
+- Doctors see their own day.
+- Full page reload not needed; use server actions + `router.refresh()`.
+
+**Accept when** a full day can be walked through in the browser in Arabic; waiting minutes compute from `arrived_at`; role checks on every action.
+
+## T5 · billing
+
+**Build**
+- Tables `invoices`, `invoice_items`, `payments`, `cash_boxes` (DOMAIN). Revoke DELETE on all.
+- Completing a visit (T4 "end session") creates or extends the open invoice from the service price.
+- Collect payment dialog (`#artboard-CollectPayment`): previous balance toggle, discount within the member's limit (`can(…, { percent })`), method, received/change, partial payment.
+- Patient balance in the side panel. Cash box for today: totals by method, counted cash, close (audited).
+- Pure money functions with tests: totals, discount rounding (integer fils), change.
+
+**Accept when** discount over limit is refused server-side (test); a partial payment leaves the right balance; cash box closes once per branch per day; RLS cases.
+
+## T6 · clinical notes, tests and files
+
+**Build**
+- Tables `visits`, `clinical_notes`, `orders`, `files` (DOMAIN). Revoke DELETE.
+- Notes on the full record (`#artboard-PatientRecord`): free text per visit, sign/lock, amendments as new rows.
+- Tests/orders: requested → result uploaded → reviewed; overdue shows amber.
+- Files: add MinIO to `docker-compose.yml`, S3 client in `src/server/storage/`, signed upload and download URLs (ARCHITECTURE › Files), image compression in the browser. Receptionist may upload test results but not view them (`orders.results` = `upload_only`).
+- Audit every view and change.
+
+**Accept when** receptionist can't read notes (server test); doctor with `own` scope only reads own patients' notes; file download requires permission and writes an audit row; RLS cases.
+
+## T7 · manual WhatsApp reminders + jobs
+
+**Build**
+- pg-boss started from `src/instrumentation.ts` (ARCHITECTURE › Jobs). A daily job builds tomorrow's reminder list.
+- Table `messages` (DOMAIN). "Reminders to send" list on Today: each row opens a `wa.me` link with a pre-filled Arabic message (numeric date, 12-hour time with ص/م), then marks `sent_manual`.
+- Template text lives in `messages/*.json`, with variables.
+- No Meta API code in this task.
+
+**Accept when** the list shows tomorrow's confirmed and unconfirmed appointments; links open with the right phone and text; RLS case for `messages`.
+
+---
+
+## Later (do not start unattended)
+
+Dental tooth chart and treatment plan, physio pack, finance month, setup wizard and theming, invites/password reset (needs Resend), online booking, super-admin, deployment. These need owner decisions or external accounts.
+
+---
+
+## Kickoff prompt (paste into a new Claude Code session in this folder)
+
+```text
+Work through docs/BUILD-QUEUE.md unattended, starting at the first task not marked done in its log.
+Read CLAUDE.md and the docs it lists before writing code. Follow the queue's rules exactly:
+one branch per task, never main, never push, done only when lint/typecheck/tests/build pass
+and you've checked it in the browser in Arabic. When something isn't decided by the docs,
+log the question in the queue's log and move to the next independent task instead of guessing.
+Append to the log after every task. Stop when the queue is finished or everything left is blocked.
+```
+
+---
+
+## Log
+
+<!-- Agent: append one entry per task. Format:
+### T# · name · branch feat/…
+- Status: done | blocked | partial
+- Built:
+- Decisions made (and why):
+- Skipped / questions for the owner:
+-->
