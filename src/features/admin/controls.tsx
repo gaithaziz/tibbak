@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
+import { PACK_KEYS } from "@/features/packs";
 import { useRouter } from "@/i18n/navigation";
 import {
   createClinicAction,
@@ -85,6 +86,7 @@ export function OneTimePassword({ email, password }: { email: string; password: 
 
 export function NewClinicForm() {
   const t = useTranslations("Admin.create");
+  const tp = useTranslations("Packs");
   const { run, pending, error } = useRun();
   const [done, setDone] = useState<{ clinicId: string; ownerEmail: string; password: string | null } | null>(
     null,
@@ -182,9 +184,9 @@ export function NewClinicForm() {
             onChange={(e) => set("specialtyPack", e.target.value)}
             className={input}
           >
-            {["general", "dental", "physio"].map((p) => (
+            {PACK_KEYS.map((p) => (
               <option key={p} value={p}>
-                {t(`packs.${p}`)}
+                {tp(`names.${p}`)}
               </option>
             ))}
           </select>

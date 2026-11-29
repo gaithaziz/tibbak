@@ -6,6 +6,9 @@ import { z } from "zod";
 import { pendingOrdersForUpload } from "@/features/clinical/service";
 import { listPatientAppointments } from "@/features/appointments/service";
 import { listOpenInvoices, patientBalance } from "@/features/billing/service";
+import { MeasurementSummary } from "@/features/measurements/panel-summary";
+import { readingTrend } from "@/features/measurements/service";
+import { clinicalAccess } from "@/features/clinical/service";
 import { DentalSummary } from "@/features/dental/summary";
 import { listChartEntries } from "@/features/dental/service";
 import { nextPlannedItem } from "@/features/plans/service";
@@ -91,6 +94,12 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     memberId: actor.memberId,
     role: actor.role,
   };
+  const clinicalActor = {
+    clinicId: actor.clinicId,
+    userId: actor.userId,
+    memberId: actor.memberId,
+    role: actor.role,
+  };
   let data;
   try {
     data = await withTenant(ctx.clinic.id, async (tx) => ({
@@ -107,6 +116,16 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       dental:
         p && ctx.clinic.specialtyPack === "dental" && can(ctx.member, "chart.view_edit")
           ? { entries: await listChartEntries(tx, actor, p), next: await nextPlannedItem(tx, actor, p) }
+          : null,
+      measure:
+        p &&
+        getPack(ctx.clinic.specialtyPack).summary === "measurement" &&
+        getPack(ctx.clinic.specialtyPack).measurements[0] &&
+        (await clinicalAccess(tx, clinicalActor, p, "read"))
+          ? {
+              key: getPack(ctx.clinic.specialtyPack).measurements[0],
+              trend: await readingTrend(tx, p, getPack(ctx.clinic.specialtyPack).measurements[0]),
+            }
           : null,
       packages: p ? await listPackages(tx, p) : [],
       sellable: p
@@ -143,7 +162,9 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           pendingOrders={pending}
           closeHref={closeHref}
           extra={
-            open && data.dental ? (
+            open && data.measure ? (
+              <MeasurementSummary measureKey={data.measure.key} trend={data.measure.trend} locale={locale} />
+            ) : open && data.dental ? (
               <DentalSummary entries={data.dental.entries} next={data.dental.next} locale={locale} />
             ) : open && showPackages ? (
               <PackagesSection

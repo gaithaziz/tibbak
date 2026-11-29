@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { PACK_KEYS } from "@/features/packs";
 import { parseMoneyToFils } from "@/lib/format";
 import { getAdminContext } from "@/server/admin-session";
 import { platformDb } from "@/server/db/platform";
@@ -37,7 +38,7 @@ const createInput = z.object({
   slug: z.string().trim().min(1).max(40),
   nameAr: z.string().trim().min(1).max(120),
   nameEn: z.string().trim().max(120).nullish(),
-  specialtyPack: z.enum(["dental", "physio", "general"]),
+  specialtyPack: z.string().refine((k) => PACK_KEYS.includes(k), "unknown_pack"),
   plan,
   branchName: z.string().trim().min(1).max(120),
   owner: z.object({

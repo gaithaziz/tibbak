@@ -31,6 +31,7 @@ const defs: MeasurementDef[] = [
     max: 100,
   },
   { key: "weight", labelAr: "الوزن", labelEn: "Weight", unit: "kg", min: 1, max: 400 },
+  { key: "height", labelAr: "الطول", labelEn: "Height", unit: "cm", min: 30, max: 250 },
   { key: "pulse", labelAr: "النبض", labelEn: "Pulse", unit: "/min", min: 20, max: 250 },
   {
     key: "bp_systolic",

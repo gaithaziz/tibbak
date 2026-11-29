@@ -905,12 +905,36 @@
     "names": {
       "general": "General practice",
       "dental": "Dental",
-      "physio": "Physiotherapy"
+      "physio": "Physiotherapy",
+      "dermatology": "Dermatology",
+      "aesthetics": "Aesthetics and laser",
+      "pediatrics": "Pediatrics",
+      "internal": "Internal medicine",
+      "obgyn": "OB/GYN",
+      "ent": "ENT",
+      "ophthalmology": "Ophthalmology",
+      "orthopedics": "Orthopedics",
+      "cardiology": "Cardiology",
+      "urology": "Urology",
+      "nutrition": "Nutrition",
+      "speech_ot": "Speech and occupational therapy"
     },
     "descriptions": {
       "general": "Consultation, follow-up and minor procedures",
       "dental": "Common dental services; the tooth chart comes later",
-      "physio": "Assessment and sessions; session packages come later"
+      "physio": "Assessment and sessions; session packages come later",
+      "dermatology": "Suggested services and basic setup (draft)",
+      "aesthetics": "Suggested services and basic setup (draft)",
+      "pediatrics": "Suggested services and basic setup (draft)",
+      "internal": "Suggested services and basic setup (draft)",
+      "obgyn": "Suggested services and basic setup (draft)",
+      "ent": "Suggested services and basic setup (draft)",
+      "ophthalmology": "Suggested services and basic setup (draft)",
+      "orthopedics": "Suggested services and basic setup (draft)",
+      "cardiology": "Suggested services and basic setup (draft)",
+      "urology": "Suggested services and basic setup (draft)",
+      "nutrition": "Suggested services and basic setup (draft)",
+      "speech_ot": "Suggested services and basic setup (draft)"
     }
   },
   "Forms": {

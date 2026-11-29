@@ -95,3 +95,18 @@ export async function listSeries(tx: Tx, a: Actor, patientId: string): Promise<R
   for (const r of rows) (out[r.key] ??= []).push({ date: r.date, value: r.value });
   return out;
 }
+
+/** The first and latest reading of one key, for the patient panel. The caller has already checked clinical access. */
+export async function readingTrend(
+  tx: Tx,
+  patientId: string,
+  key: string,
+): Promise<{ first: Point; last: Point; count: number } | null> {
+  const rows = await tx
+    .select({ value: trackedMeasurements.value, date: trackedMeasurements.measuredOn })
+    .from(trackedMeasurements)
+    .where(and(eq(trackedMeasurements.patientId, patientId), eq(trackedMeasurements.key, key)))
+    .orderBy(asc(trackedMeasurements.measuredOn), asc(trackedMeasurements.createdAt));
+  if (rows.length === 0) return null;
+  return { first: rows[0], last: rows[rows.length - 1], count: rows.length };
+}

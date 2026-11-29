@@ -70,6 +70,7 @@ const RAW = [
           },
           {
             key: "height",
+            measurement: "height",
             type: "number",
             labelAr: "الطول",
             labelEn: "Height",

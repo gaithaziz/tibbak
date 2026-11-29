@@ -7,9 +7,23 @@ import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import { applyPack } from "./apply";
 import { DENTAL } from "./configs";
+import { getMeasurement } from "@/features/measurements/catalog";
 import { getPack, PACK_KEYS } from "./index";
 
 describe("pack configs", () => {
+  it("covers Tier 1, General and the twelve Tier 2 packs, each internally consistent", () => {
+    expect(PACK_KEYS.length).toBe(15);
+    for (const k of PACK_KEYS) {
+      const p = getPack(k);
+      expect(p.key).toBe(k);
+      for (const m of p.measurements) expect(getMeasurement(m), `${k}:${m}`).not.toBeNull();
+      if (p.summary === "package_progress") expect(p.widgets).toContain("packages");
+      if (p.summary === "tooth_chart") expect(p.widgets).toContain("tooth_chart");
+      if (p.summary === "measurement") expect(p.measurements.length).toBeGreaterThan(0);
+      if (p.widgets.includes("measurements")) expect(p.measurements.length).toBeGreaterThan(0);
+      expect(p.status).toBe("draft");
+    }
+  });
   it("falls back to the General pack for an unknown key", () => {
     expect(getPack("nonsense").key).toBe("general");
     expect(getPack(null).key).toBe("general");
