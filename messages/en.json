@@ -201,7 +201,8 @@
       "signed_out": "Your session ended. Sign in again.",
       "unknown": "Couldn't save. Try again.",
       "nationalIdInvalid": "The ID number isn't valid."
-    }
+    },
+    "openRecord": "Open full record"
   },
   "Settings": {
     "title": "Settings",
@@ -434,6 +435,98 @@
       "invalid": "Enter a valid amount.",
       "no_branch": "There is no branch.",
       "unknown": "Couldn't close. Try again."
+    }
+  },
+  "Clinical": {
+    "title": "Patient record",
+    "tabsLabel": "Record sections",
+    "tabs": {
+      "notes": "Notes",
+      "tests": "Tests",
+      "files": "Files"
+    },
+    "noAccess": {
+      "title": "You can't open this record",
+      "body": "A medical record is for the patient's own doctor or the owner."
+    },
+    "notes": {
+      "new": "New note",
+      "saveDraft": "Save as draft",
+      "empty": "No notes yet.",
+      "signed": "Signed",
+      "draft": "Draft",
+      "amendment": "Amendment",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "sign": "Sign and lock",
+      "amend": "Amend",
+      "amendHint": "A signed note can't be edited; a new signed amendment is added below it.",
+      "saveAmend": "Save amendment"
+    },
+    "orders": {
+      "type": "Type",
+      "name": "Test name",
+      "due": "Result due",
+      "request": "Request test",
+      "types": {
+        "lab": "Lab",
+        "imaging": "Imaging",
+        "other": "Other"
+      },
+      "status": {
+        "requested": "Requested",
+        "scheduled": "Scheduled",
+        "result_uploaded": "Result uploaded",
+        "reviewed": "Reviewed"
+      },
+      "overdue": "Overdue, no result",
+      "dueOn": "by {date}",
+      "uploadResult": "Upload result",
+      "viewResult": "View result",
+      "markReviewed": "Mark reviewed",
+      "empty": "No tests requested.",
+      "hidden": "Test results are for medical staff only.",
+      "waiting": "Tests awaiting a result"
+    },
+    "files": {
+      "addXray": "+ X-ray",
+      "addPhoto": "+ Photo",
+      "addConsent": "+ Consent",
+      "open": "Open",
+      "empty": "No files yet.",
+      "kinds": {
+        "xray": "X-ray",
+        "photo": "Photo",
+        "pdf": "PDF",
+        "consent": "Consent",
+        "other": "Other"
+      }
+    },
+    "upload": {
+      "uploading": "Uploading…",
+      "errors": {
+        "forbidden": "You don't have permission for this action.",
+        "signed_out": "Your session ended. Sign in again.",
+        "invalid": "This file isn't valid.",
+        "unavailable": "File storage isn't enabled.",
+        "unsupported_type": "This file type isn't supported (images or PDF only).",
+        "too_large": "The file is larger than allowed.",
+        "not_found": "We couldn't find that item.",
+        "invalid_state": "A result was already uploaded for this test.",
+        "size_mismatch": "The upload didn't complete. Try again.",
+        "unknown": "Couldn't upload. Try again."
+      }
+    },
+    "errors": {
+      "empty": "Write something first.",
+      "signed": "The note is signed and locked.",
+      "not_author": "Only the author can edit a note.",
+      "not_signed": "Amendments are for signed notes only.",
+      "forbidden": "You don't have permission for this action.",
+      "not_found": "We couldn't find that item.",
+      "invalid_state": "That isn't possible in the current state.",
+      "unknown": "Couldn't save. Try again."
     }
   }
 }

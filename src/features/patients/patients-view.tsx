@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import { isOverdue } from "@/features/clinical/rules";
+import { UploadButton } from "@/features/clinical/upload-button";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import { formatAge, formatDate, formatFileNo, formatMoney, formatNumber, formatPhone } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
@@ -140,6 +142,7 @@ export async function PatientPanel({
   role,
   memberId,
   balanceFils,
+  pendingOrders,
   closeHref,
   locale,
 }: {
@@ -147,11 +150,13 @@ export async function PatientPanel({
   role: RoleKey;
   memberId: string;
   balanceFils: number;
+  pendingOrders: { id: string; name: string; dueAt: Date | null; status: string }[];
   closeHref: string;
   locale: Locale;
 }) {
   const t = await getTranslations("Patients");
   const tb = await getTranslations("Billing");
+  const tc = await getTranslations("Clinical");
   const member = { id: memberId, role };
   const canEdit = can(member, "patients.manage", { mode: "write" });
   const canDelete = can(member, "settings.manage", { mode: "write" });
@@ -207,6 +212,14 @@ export async function PatientPanel({
               )}
             </div>
           </div>
+          {clinical && (
+            <Link
+              href={`/patients/${patient.id}`}
+              className="rounded-control px-2 py-1 text-[13px] text-brand hover:bg-surface-2"
+            >
+              {t("openRecord")}
+            </Link>
+          )}
           <Link
             href={closeHref}
             aria-label={t("close")}
@@ -233,6 +246,34 @@ export async function PatientPanel({
                   .join(" · ")}
               </p>
             )}
+          </section>
+        )}
+
+        {pendingOrders.length > 0 && (
+          <section aria-label={tc("orders.waiting")} className="border-b border-line px-6 py-4">
+            <h3 className="text-[13px] font-semibold text-muted">{tc("orders.waiting")}</h3>
+            <ul className="mt-2 flex flex-col gap-2">
+              {pendingOrders.map((o) => {
+                const overdue = isOverdue({ status: o.status as "requested", dueAt: o.dueAt }, new Date());
+                return (
+                  <li key={o.id} className="flex items-center gap-3">
+                    <span className={`flex-1 text-[14px] ${overdue ? "text-amber-text" : ""}`}>
+                      {o.name}
+                      {overdue && <span className="ms-2 text-[12px]">{tc("orders.overdue")}</span>}
+                    </span>
+                    {can(member, "orders.results", { mode: "upload" }) && (
+                      <UploadButton
+                        patientId={patient.id}
+                        orderId={o.id}
+                        kind="pdf"
+                        label={tc("orders.uploadResult")}
+                        className="rounded-button border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2"
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
 

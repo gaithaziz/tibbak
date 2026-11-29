@@ -1,0 +1,87 @@
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { getEnv } from "@/server/env";
+
+/**
+ * Object storage through the S3 API only (docs/ARCHITECTURE.md › Files). Private bucket; the browser
+ * talks to storage with short-lived signed URLs issued after a permission check.
+ */
+
+export const UPLOAD_URL_TTL_S = 300;
+export const DOWNLOAD_URL_TTL_S = 300;
+
+/** `clinics/{clinicId}/patients/{patientId}/{fileId}.{ext}` — ids and a safe extension only, never a name. */
+export function patientFileKey(clinicId: string, patientId: string, fileId: string, mime: string): string {
+  return `clinics/${clinicId}/patients/${patientId}/${fileId}.${extensionFor(mime)}`;
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+
+export const ALLOWED_MIME = Object.keys(EXTENSIONS);
+
+export function extensionFor(mime: string): string {
+  const ext = EXTENSIONS[mime];
+  if (!ext) throw new Error("unsupported file type");
+  return ext;
+}
+
+export function isStorageConfigured(): boolean {
+  const e = getEnv();
+  return Boolean(e.S3_ENDPOINT && e.S3_BUCKET && e.S3_ACCESS_KEY_ID && e.S3_SECRET_ACCESS_KEY);
+}
+
+let client: S3Client | undefined;
+function s3() {
+  const e = getEnv();
+  if (!isStorageConfigured()) throw new Error("file storage is not configured");
+  client ??= new S3Client({
+    region: "auto",
+    endpoint: e.S3_ENDPOINT,
+    forcePathStyle: true, // works with S3Mock locally and R2
+    credentials: { accessKeyId: e.S3_ACCESS_KEY_ID!, secretAccessKey: e.S3_SECRET_ACCESS_KEY! },
+  });
+  return client;
+}
+
+/** A signed PUT URL for one object. The content type and length are bound into the signature. */
+export function signedUploadUrl(key: string, mime: string, sizeBytes: number): Promise<string> {
+  return getSignedUrl(
+    s3(),
+    new PutObjectCommand({
+      Bucket: getEnv().S3_BUCKET,
+      Key: key,
+      ContentType: mime,
+      ContentLength: sizeBytes,
+    }),
+    { expiresIn: UPLOAD_URL_TTL_S },
+  );
+}
+
+/** A signed GET URL (≤ 5 minutes). Issue it only after `can()` and an audit event. */
+export function signedDownloadUrl(key: string, mime: string): Promise<string> {
+  return getSignedUrl(
+    s3(),
+    new GetObjectCommand({
+      Bucket: getEnv().S3_BUCKET,
+      Key: key,
+      ResponseContentType: mime,
+      ResponseContentDisposition: "inline",
+    }),
+    { expiresIn: DOWNLOAD_URL_TTL_S },
+  );
+}
+
+/** Whether the object really exists and has the declared size (used to confirm an upload). */
+export async function objectSize(key: string): Promise<number | null> {
+  try {
+    const head = await s3().send(new HeadObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
+    return head.ContentLength ?? null;
+  } catch {
+    return null;
+  }
+}

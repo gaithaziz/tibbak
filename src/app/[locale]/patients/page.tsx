@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { pendingOrdersForUpload } from "@/features/clinical/service";
 import { patientBalance } from "@/features/billing/service";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
 import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
@@ -9,7 +10,7 @@ import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
 import { redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { withTenant } from "@/server/db";
-import { can } from "@/server/permissions/can";
+import { can, grantOf } from "@/server/permissions/can";
 import { getStaffContext } from "@/server/session";
 import { getHostTarget } from "@/server/tenant";
 
@@ -78,12 +79,13 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       list: await listPatients(tx, actor, { q, page }),
       open: p ? await openPatient(tx, actor, p) : null,
       balance: p ? await patientBalance(tx, p) : 0,
+      pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
     }));
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;
   }
-  const { list, open, balance } = data;
+  const { list, open, balance, pending } = data;
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -98,6 +100,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           role={ctx.member.role}
           memberId={ctx.member.id}
           balanceFils={balance}
+          pendingOrders={pending}
           closeHref={closeHref}
           locale={locale}
         />

@@ -1,0 +1,104 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { confirmUploadAction, requestUploadAction } from "./actions";
+
+const MAX_SIDE = 2000;
+
+/** Resizes a photo in the browser (max ~2000px, JPEG) before upload. X-rays and PDFs are sent as they are. */
+async function compress(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && file.size < 1_500_000) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  return blob && blob.size < file.size
+    ? new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" })
+    : file;
+}
+
+type Kind = "xray" | "photo" | "pdf" | "consent" | "other";
+
+/** Picks a file, uploads it straight to storage with a signed URL, then confirms it. */
+export function UploadButton({
+  patientId,
+  orderId,
+  kind,
+  label,
+  className,
+}: {
+  patientId: string;
+  orderId?: string;
+  kind: Kind;
+  label: string;
+  className: string;
+}) {
+  const t = useTranslations("Clinical.upload");
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onPick(picked: File | undefined) {
+    if (!picked) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const file = kind === "xray" ? picked : await compress(picked);
+      const asKind: Kind = kind === "photo" && file.type === "application/pdf" ? "pdf" : kind;
+      const req = await requestUploadAction({
+        patientId,
+        orderId: orderId ?? null,
+        kind: asKind,
+        mime: file.type,
+        sizeBytes: file.size,
+        originalName: picked.name,
+      });
+      if (!req.ok || !("uploadUrl" in req)) return setError(t(`errors.${req.ok ? "unknown" : req.error}`));
+      const put = await fetch(req.uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!put.ok) return setError(t("errors.unknown"));
+      const done = await confirmUploadAction(req.fileId);
+      if (!done.ok) return setError(t(`errors.${done.error}`));
+      router.refresh();
+    } catch {
+      setError(t("errors.unknown"));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={className}>
+        {busy ? t("uploading") : label}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={
+          orderId || kind === "pdf"
+            ? "image/jpeg,image/png,image/webp,application/pdf"
+            : "image/jpeg,image/png,image/webp,application/pdf"
+        }
+        onChange={(e) => onPick(e.target.files?.[0])}
+      />
+      {error && (
+        <span role="alert" className="text-[12px] text-red-text-2">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}

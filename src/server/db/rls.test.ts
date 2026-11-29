@@ -8,14 +8,18 @@ import {
   auditLog,
   branches,
   cashBoxes,
+  clinicalNotes,
   clinics,
+  files,
   invoiceItems,
   invoices,
   members,
+  orders,
   patients,
   payments,
   services,
   users,
+  visits,
 } from "./schema";
 import { uuidv7 } from "./uuid";
 
@@ -184,6 +188,51 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     await owner.execute(sql`delete from invoices where clinic_id = ${clinicA}`);
     await owner.execute(sql`delete from cash_boxes where clinic_id = ${clinicA}`);
     await owner.delete(branches).where(sql`clinic_id = ${clinicA}`);
+  });
+
+  it("isolates visits, notes, orders and files per clinic; no hard deletes", async () => {
+    const [member] = await owner
+      .select()
+      .from(members)
+      .where(sql`clinic_id = ${clinicA}`)
+      .limit(1);
+    const [visit] = await owner
+      .insert(visits)
+      .values({ clinicId: clinicA, patientId: patientA, practitionerId: member.id, date: "2030-01-06" })
+      .returning();
+    await owner
+      .insert(clinicalNotes)
+      .values({ clinicId: clinicA, visitId: visit.id, patientId: patientA, authorId: member.id, body: "x" });
+    const [file] = await owner
+      .insert(files)
+      .values({
+        clinicId: clinicA,
+        patientId: patientA,
+        kind: "pdf",
+        storageKey: `k-${clinicA}`,
+        mime: "application/pdf",
+        sizeBytes: 1,
+      })
+      .returning();
+    await owner
+      .insert(orders)
+      .values({ clinicId: clinicA, patientId: patientA, type: "lab", name: "x", resultFileId: file.id });
+    for (const table of [visits, clinicalNotes, files, orders]) {
+      expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(table))).toEqual([]);
+      expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(table))).toHaveLength(1);
+      await expect(runAsTenant(app, clinicA, (tx) => tx.delete(table))).rejects.toThrow();
+    }
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx
+          .insert(visits)
+          .values({ clinicId: clinicA, patientId: patientA, practitionerId: member.id, date: "2030-01-07" }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from orders where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from files where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from clinical_notes where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from visits where clinic_id = ${clinicA}`);
   });
 
   it("shows a clinic only its own patients", async () => {

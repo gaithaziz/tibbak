@@ -6,3 +6,4 @@ export * from "./audit";
 export * from "./services";
 export * from "./appointments";
 export * from "./billing";
+export * from "./clinical";

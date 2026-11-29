@@ -11,6 +11,11 @@ const envSchema = z.object({
   APP_BASE_DOMAIN: z.string().min(1).default("localhost:3000"),
   /** Signs session cookies. 32+ random characters; different per environment. */
   BETTER_AUTH_SECRET: z.string().min(32),
+  /** File storage through the S3 API (R2 in production, S3Mock locally). Optional so the app runs without files. */
+  S3_ENDPOINT: z.url().optional(),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

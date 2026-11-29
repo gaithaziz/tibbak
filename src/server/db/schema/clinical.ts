@@ -1,0 +1,130 @@
+import {
+  bigint,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { appointments } from "./appointments";
+import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { clinics, members, patients } from "./clinics";
+
+/** What actually happened at an attended appointment (or a walk-in): one per patient, practitioner and day. */
+export const visits = pgTable(
+  "visits",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    practitionerId: uuid("practitioner_id")
+      .notNull()
+      .references(() => members.id),
+    appointmentId: uuid("appointment_id").references(() => appointments.id),
+    /** Local (Asia/Amman) day of the visit. */
+    date: date("date").notNull(),
+    formResponses: jsonb("form_responses").$type<Record<string, unknown>>().notNull().default({}),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    unique("visits_patient_practitioner_day_uq").on(t.clinicId, t.patientId, t.practitionerId, t.date),
+    index("visits_clinic_patient_idx").on(t.clinicId, t.patientId),
+    tenantIsolation(),
+  ],
+);
+
+/** A note on a visit. Once signed it is locked; corrections are new rows that point at the original. */
+export const clinicalNotes = pgTable(
+  "clinical_notes",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => visits.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => members.id),
+    body: text("body").notNull(),
+    templateKey: text("template_key"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    /** Set on an amendment: the signed note it corrects. */
+    amendsNoteId: uuid("amends_note_id"),
+    ...timestamps,
+  },
+  (t) => [index("clinical_notes_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);
+
+export type FileKind = "xray" | "photo" | "pdf" | "consent" | "other";
+
+/** Metadata for a file in object storage. `uploadedAt` stays null until the upload is confirmed. */
+export const files = pgTable(
+  "files",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id").references(() => patients.id),
+    kind: text("kind").$type<FileKind>().notNull(),
+    storageKey: text("storage_key").notNull(),
+    mime: text("mime").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    /** Display name only (never part of the storage key). */
+    originalName: text("original_name"),
+    tooth: integer("tooth"),
+    uploadedBy: uuid("uploaded_by").references(() => members.id),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    index("files_clinic_patient_idx").on(t.clinicId, t.patientId),
+    unique("files_storage_key_uq").on(t.storageKey),
+    tenantIsolation(),
+  ],
+);
+
+export type OrderType = "lab" | "imaging" | "other";
+export type OrderStatus = "requested" | "scheduled" | "result_uploaded" | "reviewed";
+
+/** A requested test or imaging, with a result file to upload and a doctor's review. */
+export const orders = pgTable(
+  "orders",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    visitId: uuid("visit_id").references(() => visits.id),
+    type: text("type").$type<OrderType>().notNull(),
+    name: text("name").notNull(),
+    status: text("status").$type<OrderStatus>().notNull().default("requested"),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    resultFileId: uuid("result_file_id").references(() => files.id),
+    requestedBy: uuid("requested_by").references(() => members.id),
+    reviewedBy: uuid("reviewed_by").references(() => members.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("orders_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);

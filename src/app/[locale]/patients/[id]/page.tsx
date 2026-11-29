@@ -1,0 +1,78 @@
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { z } from "zod";
+import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
+import { RecordView } from "@/features/clinical/record-view";
+import { StaffGate } from "@/features/staff/staff-gate";
+import { withTenant } from "@/server/db";
+import { can, grantOf } from "@/server/permissions/can";
+
+export async function generateMetadata() {
+  const t = await getTranslations("Clinical");
+  return { title: t("title") };
+}
+
+export default function RecordPage({ params, searchParams }: PageProps<"/[locale]/patients/[id]">) {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <Record params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Record({
+  params,
+  searchParams,
+}: Pick<PageProps<"/[locale]/patients/[id]">, "params" | "searchParams">) {
+  const { id } = await params;
+  const patientId = z.uuid().safeParse(id);
+  if (!patientId.success) notFound();
+  const { tab } = z
+    .object({ tab: z.enum(["notes", "tests", "files"]).catch("notes") })
+    .parse(await searchParams);
+
+  return (
+    // Receptionists and accountants have no clinical grant: they get the access message, never the record.
+    <StaffGate active="patients" allowed={(ctx) => grantOf(ctx.member, "clinical.view_edit") !== undefined}>
+      {async (ctx, locale) => {
+        const actor: Actor = {
+          clinicId: ctx.clinic.id,
+          userId: ctx.user.id,
+          memberId: ctx.member.id,
+          role: ctx.member.role,
+        };
+        const t = await getTranslations("Clinical");
+        // A doctor outside their own patients gets "no access" (not a 404), so they know why.
+        const data = await withTenant(ctx.clinic.id, async (tx) => {
+          if (!(await clinicalAccess(tx, actor, patientId.data, "read"))) return "forbidden" as const;
+          return {
+            record: await getRecord(tx, actor, patientId.data),
+            canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+          };
+        });
+        if (data === "forbidden") {
+          return (
+            <main className="mx-auto w-full max-w-3xl px-8 py-16 text-center">
+              <h1 className="text-[20px] font-semibold">{t("noAccess.title")}</h1>
+              <p className="mt-1 text-muted">{t("noAccess.body")}</p>
+            </main>
+          );
+        }
+        if (!data.record) notFound();
+        return (
+          <RecordView
+            record={data.record}
+            tab={tab}
+            locale={locale}
+            memberId={ctx.member.id}
+            canWrite={data.canWrite}
+            canUpload={can(ctx.member, "orders.results", { mode: "upload" })}
+            canSeeResults={can(ctx.member, "orders.results", { mode: "read" })}
+            now={new Date()}
+          />
+        );
+      }}
+    </StaffGate>
+  );
+}

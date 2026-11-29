@@ -1,0 +1,240 @@
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatTime } from "@/lib/format";
+import { localToUtc } from "@/lib/tz";
+import { OpenFileButton } from "./open-file-button";
+import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
+import { isOverdue } from "./rules";
+import type { getRecord } from "./service";
+import { UploadButton } from "./upload-button";
+
+type Record = NonNullable<Awaited<ReturnType<typeof getRecord>>>;
+const secondary =
+  "rounded-button border border-line-strong px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2";
+
+export async function RecordView({
+  record,
+  tab,
+  locale,
+  memberId,
+  canWrite,
+  canUpload,
+  canSeeResults,
+  now,
+}: {
+  record: Record;
+  tab: "notes" | "tests" | "files";
+  locale: Locale;
+  memberId: string;
+  canWrite: boolean;
+  canUpload: boolean;
+  canSeeResults: boolean;
+  now: Date;
+}) {
+  const t = await getTranslations("Clinical");
+  const tp = await getTranslations("Patients");
+  const { patient } = record;
+  const alerts = patient.alerts;
+  const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
+  const base = `/patients/${patient.id}`;
+  const tabs = [
+    ["notes", t("tabs.notes")],
+    ["tests", t("tabs.tests")],
+    ["files", t("tabs.files")],
+  ] as const;
+  const pendingTests = record.orders.filter(
+    (o) => o.status === "requested" || o.status === "scheduled",
+  ).length;
+  const fileById = new Map(record.files.map((f) => [f.id, f]));
+
+  // Notes grouped by visit day; amendments sit under the note they correct.
+  const byDay = new Map<string, Record["notes"]>();
+  for (const n of record.notes) byDay.set(n.visitDate, [...(byDay.get(n.visitDate) ?? []), n]);
+
+  return (
+    <main className="mx-auto w-full max-w-4xl px-8 py-6">
+      <Link href="/patients" className="text-[13px] text-muted hover:text-ink">
+        ‹ {tp("title")}
+      </Link>
+      <header className="mt-2">
+        <p className="text-[12px] text-muted">
+          {tp("fileNo")} <span className="num">{patient.fileNo}</span>
+        </p>
+        <h1 className="text-[22px] font-semibold">
+          {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
+        </h1>
+      </header>
+      {hasAlerts && (
+        <section aria-label={tp("alerts")} className="mt-3 rounded-card bg-red-bg px-4 py-2.5 text-[13px]">
+          {alerts.allergies.length > 0 && (
+            <p className="font-medium text-red-text">
+              {tp("allergiesLabel")}: {alerts.allergies.join("، ")}
+            </p>
+          )}
+          {(alerts.conditions.length > 0 || alerts.medications.length > 0) && (
+            <p className="mt-0.5 text-ink-2">
+              {[
+                alerts.conditions.length ? `${tp("conditions")}: ${alerts.conditions.join("، ")}` : null,
+                alerts.medications.length ? `${tp("medications")}: ${alerts.medications.join("، ")}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+        </section>
+      )}
+
+      <nav aria-label={t("tabsLabel")} className="mt-5 flex gap-1 border-b border-line">
+        {tabs.map(([key, label]) => (
+          <Link
+            key={key}
+            href={`${base}?tab=${key}`}
+            aria-current={key === tab ? "page" : undefined}
+            className={`-mb-px border-b-2 px-3 py-2 text-[14px] ${key === tab ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+          >
+            {label}
+            {key === "tests" && pendingTests > 0 && (
+              <span className="num ms-1.5 rounded-chip bg-amber-bg px-1.5 text-[12px] text-amber-text">
+                {pendingTests}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "notes" && (
+        <section className="mt-5 flex flex-col gap-6">
+          {canWrite && <NoteComposer patientId={patient.id} />}
+          {record.notes.length === 0 && <p className="text-muted">{t("notes.empty")}</p>}
+          {[...byDay.entries()].map(([day, notes]) => (
+            <div key={day}>
+              <h2 className="num text-[13px] font-semibold text-muted">
+                {formatDate(localToUtc(day, 12 * 60), locale, { weekday: true })}
+              </h2>
+              <ul className="mt-2 flex flex-col gap-3">
+                {notes.map((n) => (
+                  <li
+                    key={n.id}
+                    className={`rounded-card border px-4 py-3 ${n.amendsNoteId ? "border-amber-line bg-amber-bg" : "border-line"}`}
+                  >
+                    <p className="whitespace-pre-wrap text-[14px]">{n.body}</p>
+                    <p className="mt-2 text-[12px] text-muted">
+                      {n.authorName} · <span className="num">{formatTime(n.createdAt, locale)}</span> ·{" "}
+                      {n.signedAt ? t("notes.signed") : t("notes.draft")}
+                      {n.amendsNoteId && <> · {t("notes.amendment")}</>}
+                    </p>
+                    <NoteActions
+                      id={n.id}
+                      body={n.body}
+                      signed={Boolean(n.signedAt)}
+                      isAuthor={n.authorId === memberId}
+                      canWrite={canWrite}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {tab === "tests" && (
+        <section className="mt-5 flex flex-col gap-5">
+          {canWrite && <OrderForm patientId={patient.id} />}
+          {!canSeeResults ? (
+            <p className="text-muted">{t("orders.hidden")}</p>
+          ) : record.orders.length === 0 ? (
+            <p className="text-muted">{t("orders.empty")}</p>
+          ) : (
+            <ul className="divide-y divide-line-soft border-y border-line">
+              {record.orders.map((o) => {
+                const overdue = isOverdue(o, now);
+                return (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                    <span className="flex-1">
+                      <span className="block text-[15px] font-medium">{o.name}</span>
+                      <span className="block text-[12px] text-muted">
+                        {t(`orders.types.${o.type}`)}
+                        {o.dueAt && <> · {t("orders.dueOn", { date: formatDate(o.dueAt, locale) })}</>}
+                      </span>
+                    </span>
+                    <span className={`text-[13px] ${overdue ? "font-medium text-amber-text" : "text-muted"}`}>
+                      {overdue ? t("orders.overdue") : t(`orders.status.${o.status}`)}
+                    </span>
+                    {(o.status === "requested" || o.status === "scheduled") && canUpload && (
+                      <UploadButton
+                        patientId={patient.id}
+                        orderId={o.id}
+                        kind="pdf"
+                        label={t("orders.uploadResult")}
+                        className={secondary}
+                      />
+                    )}
+                    {o.resultFileId && fileById.has(o.resultFileId) && (
+                      <OpenFileButton
+                        fileId={o.resultFileId}
+                        label={t("orders.viewResult")}
+                        className={secondary}
+                      />
+                    )}
+                    {o.status === "result_uploaded" && canWrite && (
+                      <ReviewButton id={o.id}>{t("orders.markReviewed")}</ReviewButton>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {tab === "files" && (
+        <section className="mt-5 flex flex-col gap-5">
+          {canWrite && (
+            <div className="flex flex-wrap gap-2">
+              <UploadButton
+                patientId={patient.id}
+                kind="xray"
+                label={t("files.addXray")}
+                className={secondary}
+              />
+              <UploadButton
+                patientId={patient.id}
+                kind="photo"
+                label={t("files.addPhoto")}
+                className={secondary}
+              />
+              <UploadButton
+                patientId={patient.id}
+                kind="consent"
+                label={t("files.addConsent")}
+                className={secondary}
+              />
+            </div>
+          )}
+          {record.files.length === 0 ? (
+            <p className="text-muted">{t("files.empty")}</p>
+          ) : (
+            <ul className="divide-y divide-line-soft border-y border-line">
+              {record.files.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center gap-4 py-3">
+                  <span className="flex-1">
+                    <span className="block text-[14px] font-medium">
+                      {f.originalName ?? t(`files.kinds.${f.kind}`)}
+                    </span>
+                    <span className="num block text-[12px] text-muted">
+                      {t(`files.kinds.${f.kind}`)} · {f.uploadedAt ? formatDate(f.uploadedAt, locale) : ""} ·{" "}
+                      {Math.max(1, Math.round(f.sizeBytes / 1024))} KB
+                    </span>
+                  </span>
+                  <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

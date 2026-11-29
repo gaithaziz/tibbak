@@ -64,6 +64,20 @@
       "when": 1795918730670,
       "tag": "0008_billing_revoke",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795919249072,
+      "tag": "0009_clinical",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795919249474,
+      "tag": "0010_clinical_revoke",
+      "breakpoints": true
     }
   ]
 }
