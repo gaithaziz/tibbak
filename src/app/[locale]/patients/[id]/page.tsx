@@ -8,6 +8,7 @@ import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
 import { listPlans } from "@/features/plans/service";
 import { listChartEntries } from "@/features/dental/service";
+import { listAssignments, listLibrary } from "@/features/exercises/service";
 import { RecordView } from "@/features/clinical/record-view";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
@@ -35,7 +36,9 @@ async function Record({
   if (!patientId.success) notFound();
   const { tab } = z
     .object({
-      tab: z.enum(["notes", "tests", "files", "forms", "progress", "plan", "dental"]).catch("notes"),
+      tab: z
+        .enum(["notes", "tests", "files", "forms", "progress", "plan", "dental", "exercises"])
+        .catch("notes"),
     })
     .parse(await searchParams);
 
@@ -56,6 +59,13 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            exercises:
+              tab === "exercises"
+                ? {
+                    assignments: await listAssignments(tx, actor, patientId.data),
+                    library: await listLibrary(tx, actor),
+                  }
+                : null,
             chart: tab === "dental" ? await listChartEntries(tx, actor, patientId.data) : null,
             plans: tab === "plan" ? await listPlans(tx, actor, patientId.data) : null,
             series: tab === "progress" ? await listSeries(tx, actor, patientId.data) : null,
@@ -85,6 +95,8 @@ async function Record({
             memberId={ctx.member.id}
             canWrite={data.canWrite}
             forms={data.forms}
+            exercises={data.exercises}
+            clinicName={locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr}
             chart={data.chart?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}
             plans={data.plans}
             pack={ctx.clinic.specialtyPack}

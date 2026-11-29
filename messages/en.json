@@ -569,7 +569,8 @@
       "forms": "Forms",
       "progress": "Progress",
       "plan": "Plan",
-      "dental": "Teeth"
+      "dental": "Teeth",
+      "exercises": "Exercises"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -1049,5 +1050,36 @@
       "invalid": "Couldn't save. Check the selection."
     },
     "summary": "Teeth"
+  },
+  "Exercises": {
+    "assign": "Assign an exercise",
+    "exercise": "Exercise",
+    "custom": "Another (new) exercise",
+    "name": "Exercise name",
+    "instructions": "Instructions",
+    "note": "Note for the patient",
+    "add": "Add",
+    "cancel": "Cancel",
+    "stop": "Stop",
+    "stopped": "Stopped exercises",
+    "print": "Print sheet",
+    "whatsapp": "Send on WhatsApp",
+    "none": "No home exercises right now.",
+    "sheetTitle": "Home exercise programme",
+    "dose": {
+      "sets": "Sets",
+      "reps": "Reps",
+      "holdSeconds": "Hold (s)",
+      "timesPerDay": "Times a day",
+      "daysPerWeek": "Days a week"
+    },
+    "errors": {
+      "invalid": "Check the details entered.",
+      "not_found": "Not found.",
+      "empty": "No exercises to send.",
+      "forbidden": "You can't do this.",
+      "read_only": "The clinic is in read-only mode.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }

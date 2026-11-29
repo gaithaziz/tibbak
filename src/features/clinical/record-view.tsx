@@ -4,6 +4,8 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { ExercisesTab } from "@/features/exercises/exercises-tab";
+import type { AssignmentView } from "@/features/exercises/service";
 import { ToothChart } from "@/features/dental/tooth-chart";
 import type { ChartEntry } from "@/features/dental/state";
 import { getPack } from "@/features/packs";
@@ -33,6 +35,8 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  exercises,
+  clinicName,
   chart,
   plans,
   canChart,
@@ -41,13 +45,15 @@ export async function RecordView({
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental";
+  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental" | "exercises";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  exercises: { assignments: AssignmentView[]; library: { id: string; name: string }[] } | null;
+  clinicName: string;
   chart: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[] | null;
   plans: PlanView[] | null;
   canChart: boolean;
@@ -67,6 +73,7 @@ export async function RecordView({
     ["tests", t("tabs.tests")],
     ["forms", t("tabs.forms")],
     ...(getPack(pack).widgets.includes("tooth_chart") ? ([["dental", t("tabs.dental")]] as const) : []),
+    ...(getPack(pack).widgets.includes("exercises") ? ([["exercises", t("tabs.exercises")]] as const) : []),
     ["progress", t("tabs.progress")],
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
@@ -158,6 +165,18 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "exercises" && exercises && (
+            <ExercisesTab
+              patientId={patient.id}
+              patientName={locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
+              clinicName={clinicName}
+              assignments={exercises.assignments}
+              library={exercises.library}
+              canWrite={canChart}
+              locale={locale}
+            />
+          )}
 
           {tab === "dental" && chart && (
             <ToothChart patientId={patient.id} entries={chart} canWrite={canChart} />

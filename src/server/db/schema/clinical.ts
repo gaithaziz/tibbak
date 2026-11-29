@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   date,
   doublePrecision,
   index,
@@ -126,6 +127,56 @@ export const trackedMeasurements = pgTable(
     index("tracked_measurements_idx").on(t.clinicId, t.patientId, t.key, t.measuredOn),
     tenantIsolation(),
   ],
+);
+
+/** The clinic's exercise library (physio): seeded from the pack, extended when a custom exercise is assigned. */
+export const exercises = pgTable(
+  "exercises",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en"),
+    instructions: text("instructions").notNull(),
+    active: boolean("active").notNull().default(true),
+    packKey: text("pack_key"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("exercises_clinic_idx").on(t.clinicId), tenantIsolation()],
+);
+
+/**
+ * An exercise given to a patient. Name and instructions are copied when it is assigned, so later library edits never
+ * change what the patient was given. Stopped, never deleted.
+ */
+export const exerciseAssignments = pgTable(
+  "exercise_assignments",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    exerciseId: uuid("exercise_id").references(() => exercises.id),
+    name: text("name").notNull(),
+    instructions: text("instructions").notNull(),
+    sets: integer("sets"),
+    reps: integer("reps"),
+    holdSeconds: integer("hold_seconds"),
+    timesPerDay: integer("times_per_day"),
+    daysPerWeek: integer("days_per_week"),
+    note: text("note"),
+    startedOn: date("started_on").notNull(),
+    stoppedOn: date("stopped_on"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [index("exercise_assignments_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
 
 export type ToothCondition = "healthy" | "decay" | "filling" | "crown" | "root_canal" | "missing" | "implant";

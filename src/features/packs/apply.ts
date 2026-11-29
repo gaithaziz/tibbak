@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
-import { clinics, services } from "@/server/db/schema";
+import { clinics, exercises, services } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -41,6 +41,27 @@ export async function applyPack(
         createdBy: actor.memberId,
       })),
     );
+  }
+  const seedEx = pack.exercises ?? [];
+  if (seedEx.length) {
+    const haveEx = new Set(
+      (
+        await tx.select({ n: exercises.nameAr }).from(exercises).where(eq(exercises.clinicId, actor.clinicId))
+      ).map((e) => e.n),
+    );
+    const missingEx = seedEx.filter((e) => !haveEx.has(e.nameAr));
+    if (missingEx.length) {
+      await tx.insert(exercises).values(
+        missingEx.map((e) => ({
+          clinicId: actor.clinicId,
+          nameAr: e.nameAr,
+          nameEn: e.nameEn,
+          instructions: e.instructions,
+          packKey: key,
+          createdBy: actor.memberId,
+        })),
+      );
+    }
   }
   await audit(tx, {
     clinicId: actor.clinicId,

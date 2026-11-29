@@ -45,4 +45,49 @@ export const PHYSIO: PackConfig = {
   forms: ["physio_initial", "physio_followup", "vitals"],
   measurements: ["pain_vas", "rom_flexion", "rom_extension", "weight"],
   summary: "package_progress",
+  exercises: [
+    {
+      nameAr: "رفع الساق المستقيمة",
+      nameEn: "Straight leg raise",
+      instructions:
+        "استلقِ على ظهرك وثنِ ركبة واحدة. ارفع الساق الأخرى مستقيمة إلى ارتفاع الركبة المثنية، ثم أنزلها ببطء.",
+    },
+    {
+      nameAr: "تمرين الجسر",
+      nameEn: "Bridge",
+      instructions:
+        "استلقِ على ظهرك والركبتان مثنيتان. ارفع الحوض حتى يستقيم الجسم من الكتفين إلى الركبتين، ثم أنزله ببطء.",
+    },
+    {
+      nameAr: "إطالة أوتار الركبة",
+      nameEn: "Hamstring stretch",
+      instructions:
+        "اجلس وأمدّد ساقًا للأمام. انحنِ بظهر مستقيم نحو القدم حتى تشعر بشدّ خلف الفخذ، وثبّت دون ألم.",
+    },
+    {
+      nameAr: "رفع الكعبين",
+      nameEn: "Heel raise",
+      instructions: "قف ممسكًا بحافة ثابتة. ارفع الكعبين ببطء إلى أعلى ما تستطيع، ثم أنزلهما.",
+    },
+    {
+      nameAr: "دوران الكتف",
+      nameEn: "Shoulder circles",
+      instructions: "قف باسترخاء وارسم بكتفيك دوائر كبيرة إلى الخلف ببطء، ثم إلى الأمام.",
+    },
+    {
+      nameAr: "إطالة الرقبة الجانبية",
+      nameEn: "Lateral neck stretch",
+      instructions: "اجلس بظهر مستقيم. أمِل رأسك نحو كتف واحد حتى تشعر بشدّ جانب الرقبة، ثم بدّل الجانب.",
+    },
+    {
+      nameAr: "القطة والجمل",
+      nameEn: "Cat-camel",
+      instructions: "على اليدين والركبتين، قوّس الظهر إلى الأعلى ثم أنزله إلى الأسفل ببطء مع التنفس.",
+    },
+    {
+      nameAr: "ثني الركبة جالسًا",
+      nameEn: "Seated knee flexion",
+      instructions: "اجلس على كرسي وأمدّد الركبة ثم اثنِها ببطء إلى أقصى مدى مريح.",
+    },
+  ],
 };

@@ -323,3 +323,9 @@ Code review (high) of M1 found eight issues; all fixed.
 - Tests: FDI validity and chart reduction (pure), and the service on real Postgres (permissions, validation, whole-tooth-only conditions, append-only, isolation).
 - Decisions: X-rays per tooth (`files.tooth`), dental lab orders with sent/received dates, and "add procedure" straight into the plan from the tooth card are not built yet.
 - Fixes found while checking: tab bar scrolls sideways when there are many tabs; the Progress card's change text wraps under the number.
+
+### M2.4 · physio home exercise programme · branch feat/m2-2-widgets (continued)
+- Status: done (session packages and the Progress tab, the other physio pieces, were built earlier; recurring booking waits for M5.4).
+- Built: tables `exercises` (clinic library, seeded from the physio pack when it is applied; a custom exercise typed at assign time joins the library) and `exercise_assignments` (name and instructions copied at assignment, sets, reps, hold, times per day, days per week, note; stopped, never deleted) in migration 0027. An **Exercises** tab for physio clinics: assign, stop, print an Arabic sheet (the shell and buttons hide in print), and a WhatsApp send button that audits the share and opens the wa.me link with the programme text (Arabic digits). `chart.view_edit`: doctor writes, assistant reads, reception none.
+- Tests: Arabic dose and message text, pack seeding once, permissions, dose validation, custom exercise, copy-on-assign, stop and share audit, isolation, no hard delete. Browser (Arabic): assigned from the library, dose line and instructions shown; demo data removed.
+- Decisions: eight seed exercises written by us, marked draft until a physiotherapist reviews them. No library settings page yet (add by assigning a custom one).

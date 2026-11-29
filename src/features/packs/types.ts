@@ -24,6 +24,8 @@ export type SeedService = {
   priceJd: number;
 };
 
+export type SeedExercise = { nameAr: string; nameEn: string; instructions: string };
+
 export type PackConfig = {
   key: string;
   /** "draft" until a clinician has reviewed the services and templates (PLAN §13). */
@@ -35,4 +37,6 @@ export type PackConfig = {
   /** Measurement keys (src/features/measurements/catalog.ts) tracked and charted for this pack; the first is the key one. */
   measurements: string[];
   summary: SummaryKind;
+  /** Exercise library seed (physio). */
+  exercises?: SeedExercise[];
 };
