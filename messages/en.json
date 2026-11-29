@@ -949,5 +949,28 @@
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "Packages": {
+    "title": "Session packages",
+    "none": "No packages.",
+    "progress": "{used} of {total} sessions",
+    "expired": "Expired",
+    "finished": "Finished",
+    "validUntil": "Valid until {date}",
+    "sell": "Sell a package",
+    "service": "Service",
+    "sessions": "Sessions",
+    "price": "Price (JD)",
+    "validDays": "Valid for (days)",
+    "confirm": "Sell and add to invoice",
+    "cancel": "Cancel",
+    "invoiceNote": "The package price is added to the patient's invoice, and a session is used each time a visit ends.",
+    "errors": {
+      "invalid": "Check the details entered.",
+      "not_found": "Patient or service not found.",
+      "forbidden": "You can't sell packages.",
+      "read_only": "The clinic is in read-only mode.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }

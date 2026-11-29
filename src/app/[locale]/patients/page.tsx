@@ -6,6 +6,11 @@ import { z } from "zod";
 import { pendingOrdersForUpload } from "@/features/clinical/service";
 import { listPatientAppointments } from "@/features/appointments/service";
 import { listOpenInvoices, patientBalance } from "@/features/billing/service";
+import { getPack } from "@/features/packs";
+import { PackagesSection } from "@/features/packages/packages-section";
+import { listPackages } from "@/features/packages/service";
+import { eq } from "drizzle-orm";
+import { services } from "@/server/db/schema";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
 import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
@@ -96,12 +101,22 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       openInvoices:
         p && can(ctx.member, "settings.manage", { mode: "read" }) ? await listOpenInvoices(tx, actor, p) : [],
       pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
+      packages: p ? await listPackages(tx, p) : [],
+      sellable: p
+        ? await tx
+            .select({ id: services.id, name: services.nameAr, priceFils: services.priceFils })
+            .from(services)
+            .where(eq(services.active, true))
+            .orderBy(services.nameAr)
+        : [],
     }));
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;
   }
   const { list, open, balance, pending, openInvoices, appointments: patientAppointments } = data;
+  const showPackages =
+    data.packages.length > 0 || getPack(ctx.clinic.specialtyPack).widgets.includes("packages");
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -120,6 +135,17 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           openInvoices={openInvoices}
           pendingOrders={pending}
           closeHref={closeHref}
+          extra={
+            open && showPackages ? (
+              <PackagesSection
+                patientId={open.id}
+                packages={data.packages}
+                services={data.sellable}
+                canSell={can(ctx.member, "payments.collect", { mode: "write" })}
+                locale={locale}
+              />
+            ) : null
+          }
           locale={locale}
         />
       )}

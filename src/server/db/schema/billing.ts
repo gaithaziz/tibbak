@@ -131,3 +131,59 @@ export const payments = pgTable(
     tenantIsolation(),
   ],
 );
+
+/**
+ * A prepaid course of sessions for one service (physio, laser…). Selling one adds an invoice line; finishing a visit
+ * for that service then uses a session instead of billing it. Financial record: never hard-deleted.
+ */
+export const packages = pgTable(
+  "packages",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id),
+    sessionsTotal: integer("sessions_total").notNull(),
+    sessionsUsed: integer("sessions_used").notNull().default(0),
+    priceFils: bigint("price_fils", { mode: "number" }).notNull(),
+    /** Last valid day (Amman calendar day), or null for no expiry. */
+    expiresOn: date("expires_on"),
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [
+    index("packages_clinic_patient_idx").on(t.clinicId, t.patientId),
+    check(
+      "packages_sessions_chk",
+      sql`${t.sessionsTotal} > 0 and ${t.sessionsUsed} >= 0 and ${t.sessionsUsed} <= ${t.sessionsTotal}`,
+    ),
+    tenantIsolation(),
+  ],
+);
+
+/** One session used, tied to the appointment it came from (an appointment uses at most one). */
+export const packageUses = pgTable(
+  "package_uses",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    packageId: uuid("package_id")
+      .notNull()
+      .references(() => packages.id),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id),
+    ...timestamps,
+  },
+  (t) => [unique("package_uses_appointment_uq").on(t.appointmentId), tenantIsolation()],
+);

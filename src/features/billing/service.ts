@@ -70,13 +70,39 @@ export async function addVisitToInvoice(
   if (already) return;
   const [service] = await tx.select().from(services).where(eq(services.id, visit.serviceId));
   if (!service) return;
+  await addInvoiceItem(tx, who, {
+    patientId: visit.patientId,
+    serviceId: service.id,
+    appointmentId: visit.appointmentId,
+    description: service.nameAr,
+    qty: 1,
+    unitPriceFils: service.priceFils,
+  });
+}
 
+/**
+ * Adds a line to the patient's open invoice, or opens one (a zero total is issued as already paid). Used by visits
+ * and by selling a session package. Callers do their own permission and duplicate checks.
+ */
+export async function addInvoiceItem(
+  tx: Tx,
+  who: Pick<Actor, "clinicId" | "userId" | "role" | "memberId">,
+  item: {
+    patientId: string;
+    serviceId: string | null;
+    appointmentId: string | null;
+    description: string;
+    qty: number;
+    unitPriceFils: number;
+  },
+): Promise<string> {
+  const amount = item.qty * item.unitPriceFils;
   const [open] = await tx
     .select()
     .from(invoices)
     .where(
       and(
-        eq(invoices.patientId, visit.patientId),
+        eq(invoices.patientId, item.patientId),
         inArray(invoices.status, [...OPEN]),
         isNull(invoices.deletedAt),
       ),
@@ -87,7 +113,7 @@ export async function addVisitToInvoice(
   let invoiceId: string;
   if (open) {
     invoiceId = open.id;
-    const subtotal = open.subtotalFils + service.priceFils;
+    const subtotal = open.subtotalFils + amount;
     const total = invoiceTotal(subtotal, open.discountFils);
     await tx
       .update(invoices)
@@ -99,10 +125,10 @@ export async function addVisitToInvoice(
       .values({
         clinicId: who.clinicId,
         number: await nextInvoiceNumber(tx, who.clinicId),
-        patientId: visit.patientId,
-        status: service.priceFils === 0 ? "paid" : "issued",
-        subtotalFils: service.priceFils,
-        totalFils: service.priceFils,
+        patientId: item.patientId,
+        status: amount === 0 ? "paid" : "issued",
+        subtotalFils: amount,
+        totalFils: amount,
         createdBy: who.memberId,
       })
       .returning({ id: invoices.id });
@@ -111,19 +137,20 @@ export async function addVisitToInvoice(
   await tx.insert(invoiceItems).values({
     clinicId: who.clinicId,
     invoiceId,
-    serviceId: service.id,
-    appointmentId: visit.appointmentId,
-    description: service.nameAr,
-    qty: 1,
-    unitPriceFils: service.priceFils,
+    serviceId: item.serviceId,
+    appointmentId: item.appointmentId,
+    description: item.description,
+    qty: item.qty,
+    unitPriceFils: item.unitPriceFils,
   });
   await audit(tx, {
     ...base(who),
     action: open ? "invoice.extend" : "invoice.create",
     entity: "invoice",
     entityId: invoiceId,
-    patientId: visit.patientId,
+    patientId: item.patientId,
   });
+  return invoiceId;
 }
 
 /**

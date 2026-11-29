@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { Page, PageHeader } from "@/components/ui/page";
 import { Link } from "@/i18n/navigation";
@@ -175,6 +176,7 @@ export async function PatientPanel({
   openInvoices,
   pendingOrders,
   closeHref,
+  extra,
   locale,
 }: {
   patient: PatientRow;
@@ -185,6 +187,8 @@ export async function PatientPanel({
   openInvoices: { id: string; number: number; outstandingFils: number }[];
   pendingOrders: { id: string; name: string; dueAt: Date | null; status: string }[];
   closeHref: string;
+  /** Specialty blocks (packages…) chosen by the clinic's pack, rendered under the balance. */
+  extra?: ReactNode;
   locale: Locale;
 }) {
   const t = await getTranslations("Patients");
@@ -330,6 +334,7 @@ export async function PatientPanel({
             )}
           </section>
         )}
+        {extra}
         {openInvoices.length > 0 && (
           <div className="flex flex-col gap-1 border-b border-line px-6 py-3">
             {openInvoices.map((inv) => (

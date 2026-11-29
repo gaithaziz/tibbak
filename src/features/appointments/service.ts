@@ -8,6 +8,7 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
 import { dayBounds } from "@/lib/tz";
 import { addVisitToInvoice } from "@/features/billing/service";
+import { consumePackageSession } from "@/features/packages/service";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
 import { ACTIVE_STATUSES, canMove, nextStatus } from "./state";
 
@@ -486,12 +487,10 @@ export async function flowAppointment(
     patientId: appt.patientId,
   });
   if (action === "end_session") {
-    // Completing a visit bills it: creates or extends the patient's open invoice.
-    await addVisitToInvoice(tx, a, {
-      appointmentId: id,
-      patientId: appt.patientId,
-      serviceId: appt.serviceId,
-    });
+    // Completing a visit uses a session from the patient's package for this service, or else bills it:
+    // creates or extends the patient's open invoice.
+    const visit = { appointmentId: id, patientId: appt.patientId, serviceId: appt.serviceId };
+    if (!(await consumePackageSession(tx, a, visit, now))) await addVisitToInvoice(tx, a, visit);
   }
   return { ok: true };
 }
