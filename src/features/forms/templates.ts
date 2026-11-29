@@ -20,6 +20,7 @@ const RAW = [
         fields: [
           {
             key: "bp_systolic",
+            measurement: "bp_systolic",
             type: "number",
             labelAr: "الضغط الانقباضي",
             labelEn: "Systolic pressure",
@@ -38,6 +39,7 @@ const RAW = [
           },
           {
             key: "pulse",
+            measurement: "pulse",
             type: "number",
             labelAr: "النبض",
             labelEn: "Pulse",
@@ -57,6 +59,7 @@ const RAW = [
           },
           {
             key: "weight",
+            measurement: "weight",
             type: "number",
             labelAr: "الوزن",
             labelEn: "Weight",
@@ -99,6 +102,7 @@ const RAW = [
           { key: "onset", type: "date", labelAr: "تاريخ بدء الأعراض", labelEn: "Onset date" },
           {
             key: "pain_now",
+            measurement: "pain_vas",
             type: "scale",
             labelAr: "شدة الألم الآن",
             labelEn: "Pain now",
@@ -136,6 +140,7 @@ const RAW = [
         fields: [
           {
             key: "rom_flexion",
+            measurement: "rom_flexion",
             type: "number",
             labelAr: "مدى الحركة: ثني",
             labelEn: "ROM: flexion",
@@ -145,6 +150,7 @@ const RAW = [
           },
           {
             key: "rom_extension",
+            measurement: "rom_extension",
             type: "number",
             labelAr: "مدى الحركة: بسط",
             labelEn: "ROM: extension",
@@ -194,6 +200,7 @@ const RAW = [
         fields: [
           {
             key: "pain_now",
+            measurement: "pain_vas",
             type: "scale",
             labelAr: "شدة الألم الآن",
             labelEn: "Pain now",
@@ -203,6 +210,7 @@ const RAW = [
           },
           {
             key: "rom_flexion",
+            measurement: "rom_flexion",
             type: "number",
             labelAr: "مدى الحركة: ثني",
             labelEn: "ROM: flexion",

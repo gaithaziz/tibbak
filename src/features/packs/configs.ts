@@ -12,6 +12,7 @@ export const GENERAL: PackConfig = {
   ],
   widgets: ["forms", "measurements"],
   forms: ["vitals"],
+  measurements: ["weight", "pulse", "bp_systolic"],
   summary: "measurement",
 };
 
@@ -28,6 +29,7 @@ export const DENTAL: PackConfig = {
   ],
   widgets: ["tooth_chart", "treatment_plan", "photo_series", "forms"],
   forms: ["dental_history", "vitals"],
+  measurements: [],
   summary: "tooth_chart",
 };
 
@@ -41,5 +43,6 @@ export const PHYSIO: PackConfig = {
   ],
   widgets: ["packages", "measurements", "forms", "body_chart", "exercises"],
   forms: ["physio_initial", "physio_followup", "vitals"],
+  measurements: ["pain_vas", "rom_flexion", "rom_extension", "weight"],
   summary: "package_progress",
 };

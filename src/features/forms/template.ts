@@ -10,8 +10,10 @@ const text = z.string().trim().min(1).max(200);
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
 
 const optionSchema = z.object({ value: key, labelAr: text, labelEn: text });
+/** `measurement` copies the signed value into the patient's tracked measurements (src/features/measurements). */
 const base = {
   key,
+  measurement: key.optional(),
   labelAr: text,
   labelEn: text,
   required: z.boolean().optional(),

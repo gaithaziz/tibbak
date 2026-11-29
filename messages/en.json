@@ -566,7 +566,8 @@
       "notes": "Notes",
       "tests": "Tests",
       "files": "Files",
-      "forms": "Forms"
+      "forms": "Forms",
+      "progress": "Progress"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -930,6 +931,23 @@
       "not_author": "Only the author can edit the form.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode."
+    }
+  },
+  "Progress": {
+    "none": "No tracked measurements for this specialty.",
+    "noReadings": "No readings yet.",
+    "sinceFirst": "since the first reading",
+    "measurement": "Measurement",
+    "value": "Value",
+    "add": "Add reading",
+    "errors": {
+      "out_of_range": "The value is outside the allowed range.",
+      "unknown_key": "Unknown measurement.",
+      "bad_date": "Invalid date.",
+      "not_found": "Patient not found.",
+      "forbidden": "You can't do this.",
+      "read_only": "The clinic is in read-only mode.",
+      "unknown": "Something went wrong. Try again."
     }
   }
 }

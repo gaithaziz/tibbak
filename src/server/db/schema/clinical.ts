@@ -1,6 +1,7 @@
 import {
   bigint,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -100,6 +101,31 @@ export const formEntries = pgTable(
     ...timestamps,
   },
   (t) => [index("form_entries_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);
+
+/** One reading of a tracked measurement (pain score, range of motion, weight…). Added when a form is signed or by hand; never edited. */
+export const trackedMeasurements = pgTable(
+  "tracked_measurements",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    key: text("key").notNull(),
+    value: doublePrecision("value").notNull(),
+    unit: text("unit").notNull(),
+    measuredOn: date("measured_on").notNull(),
+    sourceEntryId: uuid("source_entry_id").references(() => formEntries.id),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [
+    index("tracked_measurements_idx").on(t.clinicId, t.patientId, t.key, t.measuredOn),
+    tenantIsolation(),
+  ],
 );
 
 export type FileKind = "xray" | "photo" | "pdf" | "consent" | "other";

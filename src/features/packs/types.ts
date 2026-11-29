@@ -32,5 +32,7 @@ export type PackConfig = {
   widgets: WidgetKey[];
   /** Form templates (src/features/forms/templates.ts) this pack offers on the patient record. */
   forms: string[];
+  /** Measurement keys (src/features/measurements/catalog.ts) tracked and charted for this pack; the first is the key one. */
+  measurements: string[];
   summary: SummaryKind;
 };

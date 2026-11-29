@@ -16,6 +16,8 @@ import {
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import type { RoleKey } from "@/server/permissions/matrix";
+import { addMeasurement, listSeries } from "@/features/measurements/service";
+import { trackedMeasurements } from "@/server/db/schema";
 import { amendEntry, availableTemplates, createEntry, listEntries, saveEntry, signEntry } from "./service";
 
 const appUrl = process.env.TEST_DATABASE_URL;
@@ -96,6 +98,7 @@ describe.skipIf(!appUrl || !ownerUrl)("forms (real Postgres)", () => {
     if (!owner) return;
     const c = sql`clinic_id in (${clinicA}, ${clinicB})`;
     await owner.delete(auditLog).where(c);
+    await owner.execute(sql`delete from tracked_measurements where ${c}`);
     await owner.execute(sql`delete from form_entries where ${c} and amends_entry_id is not null`);
     await owner.execute(sql`alter table form_entries disable trigger form_entries_locked`);
     await owner.execute(sql`delete from form_entries where ${c}`);
@@ -185,6 +188,35 @@ describe.skipIf(!appUrl || !ownerUrl)("forms (real Postgres)", () => {
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.id === entryId)?.values).toMatchObject({ pain_now: 6 });
     expect(rows.find((r) => r.amendsEntryId === entryId)?.values).toMatchObject({ pain_now: 4 });
+  });
+
+  it("signed forms feed tracked measurements; readings can be added by hand within range; none can be edited or deleted", async () => {
+    const series = await as(clinicA, (tx) => listSeries(tx, docA, patient));
+    expect(series.pain_vas?.map((p) => p.value)).toEqual([6, 4]);
+    expect(
+      (
+        await as(clinicA, (tx) =>
+          addMeasurement(tx, docA, { patientId: patient, key: "weight", value: 72.5 }),
+        )
+      ).ok,
+    ).toBe(true);
+    expect(
+      await as(clinicA, (tx) => addMeasurement(tx, docA, { patientId: patient, key: "weight", value: 900 })),
+    ).toEqual({ ok: false, error: "out_of_range" });
+    expect(
+      await as(clinicA, (tx) => addMeasurement(tx, docA, { patientId: patient, key: "bogus", value: 1 })),
+    ).toEqual({ ok: false, error: "unknown_key" });
+    expect(
+      await as(clinicA, (tx) =>
+        addMeasurement(tx, docA, { patientId: patient, key: "weight", value: 70, measuredOn: "2999-01-01" }),
+      ),
+    ).toEqual({ ok: false, error: "bad_date" });
+    await expect(
+      as(clinicA, (tx) => addMeasurement(tx, rec, { patientId: patient, key: "weight", value: 70 })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(as(clinicA, (tx) => tx.update(trackedMeasurements).set({ value: 1 }))).rejects.toThrow();
+    await expect(as(clinicA, (tx) => tx.delete(trackedMeasurements))).rejects.toThrow();
+    expect(await as(clinicB, (tx) => tx.select().from(trackedMeasurements))).toEqual([]);
   });
 
   it("is isolated per clinic and every change is audited without values", async () => {

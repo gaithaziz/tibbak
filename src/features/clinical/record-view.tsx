@@ -4,6 +4,8 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { ProgressTab } from "@/features/measurements/progress-tab";
+import type { Point } from "@/features/measurements/service";
 import { FormsTab } from "@/features/forms/forms-tab";
 import type { EntryRow } from "@/features/forms/service";
 import type { FormTemplate } from "@/features/forms/template";
@@ -26,16 +28,18 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  progress,
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms";
+  tab: "notes" | "tests" | "files" | "forms" | "progress";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  progress: { series: { [key: string]: Point[] }; pack: string } | null;
   now: Date;
 }) {
   const t = await getTranslations("Clinical");
@@ -48,6 +52,7 @@ export async function RecordView({
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
     ["forms", t("tabs.forms")],
+    ["progress", t("tabs.progress")],
     ["files", t("tabs.files")],
   ] as const;
   const pendingTests = record.orders.filter(
@@ -137,6 +142,16 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "progress" && progress && (
+            <ProgressTab
+              patientId={patient.id}
+              pack={progress.pack}
+              series={progress.series}
+              canWrite={canWrite}
+              locale={locale}
+            />
+          )}
 
           {tab === "forms" && forms && (
             <FormsTab

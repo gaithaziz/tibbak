@@ -1,5 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { assertClinical, livePatient, todaysVisit, type Actor } from "@/features/clinical/service";
+import { recordFromForm } from "@/features/measurements/service";
 import { getPack } from "@/features/packs";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -24,6 +25,11 @@ export async function availableTemplates(tx: Tx, clinicId: string) {
   return getPack(c?.pack)
     .forms.map((k) => getTemplate(k))
     .filter((t): t is NonNullable<typeof t> => t !== null);
+}
+
+async function visitDate(tx: Tx, visitId: string): Promise<string> {
+  const [v] = await tx.select({ date: visits.date }).from(visits).where(eq(visits.id, visitId));
+  return v.date;
 }
 
 async function load(tx: Tx, id: string) {
@@ -99,6 +105,7 @@ export async function signEntry(tx: Tx, a: Actor, id: string, now = new Date()):
   const res = validateValues(template, e.values, { requireComplete: true });
   if (!res.ok) return { ok: false, error: "incomplete", issues: res.issues };
   await tx.update(formEntries).set({ signedAt: now }).where(eq(formEntries.id, id));
+  await recordFromForm(tx, a, e, template, res.values, await visitDate(tx, e.visitId));
   await audit(tx, {
     ...base(a),
     action: "clinical.form.sign",
@@ -139,6 +146,14 @@ export async function amendEntry(
       signedAt: now,
     })
     .returning({ id: formEntries.id });
+  await recordFromForm(
+    tx,
+    a,
+    { id: row.id, patientId: e.patientId },
+    template,
+    res.values,
+    await visitDate(tx, e.visitId),
+  );
   await audit(tx, {
     ...base(a),
     action: "clinical.form.amend",
