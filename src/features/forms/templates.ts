@@ -83,6 +83,33 @@ const RAW = [
     ],
   },
   {
+    key: "diagnosis",
+    version: 1,
+    titleAr: "التشخيص",
+    titleEn: "Diagnosis",
+    sections: [
+      {
+        titleAr: "التشخيص",
+        titleEn: "Diagnosis",
+        fields: [
+          { key: "diagnosis", type: "longtext", labelAr: "التشخيص", labelEn: "Diagnosis", required: true },
+          { key: "code", type: "text", labelAr: "رمز التصنيف (ICD)", labelEn: "ICD code", maxLength: 20 },
+          {
+            key: "certainty",
+            type: "select",
+            labelAr: "درجة التأكد",
+            labelEn: "Certainty",
+            options: [
+              { value: "suspected", labelAr: "مشتبه", labelEn: "Suspected" },
+              { value: "confirmed", labelAr: "مؤكد", labelEn: "Confirmed" },
+            ],
+          },
+          { key: "notes", type: "longtext", labelAr: "ملاحظات", labelEn: "Notes" },
+        ],
+      },
+    ],
+  },
+  {
     key: "physio_initial",
     version: 1,
     titleAr: "التقييم الأولي للعلاج الطبيعي",

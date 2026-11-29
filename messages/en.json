@@ -570,7 +570,8 @@
       "progress": "Progress",
       "plan": "Plan",
       "dental": "Teeth",
-      "exercises": "Exercises"
+      "exercises": "Exercises",
+      "prescriptions": "Prescriptions"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -1077,6 +1078,37 @@
       "invalid": "Check the details entered.",
       "not_found": "Not found.",
       "empty": "No exercises to send.",
+      "forbidden": "You can't do this.",
+      "read_only": "The clinic is in read-only mode.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
+  "Prescriptions": {
+    "title": "Prescription",
+    "new": "New prescription",
+    "none": "No prescriptions yet.",
+    "item": "Medication {n}",
+    "drug": "Medication",
+    "dose": "Dose",
+    "frequency": "Frequency",
+    "duration": "Duration",
+    "instructions": "Instructions",
+    "note": "Note",
+    "save": "Save prescription",
+    "cancel": "Cancel",
+    "addItem": "Add medication",
+    "removeItem": "Remove line",
+    "print": "Print",
+    "void": "Void prescription",
+    "voidReason": "Reason for voiding",
+    "confirmVoid": "Confirm void",
+    "voided": "Void",
+    "voidedBecause": "Voided: {reason}",
+    "errors": {
+      "invalid": "Check the details entered.",
+      "not_found": "Not found.",
+      "already_void": "Already void.",
+      "reason_required": "Write the reason.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."

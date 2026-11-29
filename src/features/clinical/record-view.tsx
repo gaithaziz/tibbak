@@ -4,6 +4,8 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { PrescriptionsTab } from "@/features/prescriptions/rx-tab";
+import type { PrescriptionView } from "@/features/prescriptions/service";
 import { ExercisesTab } from "@/features/exercises/exercises-tab";
 import type { AssignmentView } from "@/features/exercises/service";
 import { ToothChart } from "@/features/dental/tooth-chart";
@@ -35,6 +37,7 @@ export async function RecordView({
   canUpload,
   canSeeResults,
   forms,
+  prescriptions,
   exercises,
   clinicName,
   chart,
@@ -45,13 +48,14 @@ export async function RecordView({
   now,
 }: {
   record: Record;
-  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental" | "exercises";
+  tab: "notes" | "tests" | "files" | "forms" | "progress" | "plan" | "dental" | "exercises" | "prescriptions";
   locale: Locale;
   memberId: string;
   canWrite: boolean;
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
+  prescriptions: PrescriptionView[] | null;
   exercises: { assignments: AssignmentView[]; library: { id: string; name: string }[] } | null;
   clinicName: string;
   chart: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[] | null;
@@ -72,6 +76,7 @@ export async function RecordView({
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
     ["forms", t("tabs.forms")],
+    ["prescriptions", t("tabs.prescriptions")],
     ...(getPack(pack).widgets.includes("tooth_chart") ? ([["dental", t("tabs.dental")]] as const) : []),
     ...(getPack(pack).widgets.includes("exercises") ? ([["exercises", t("tabs.exercises")]] as const) : []),
     ["progress", t("tabs.progress")],
@@ -165,6 +170,17 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "prescriptions" && prescriptions && (
+            <PrescriptionsTab
+              patientId={patient.id}
+              patientName={locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
+              clinicName={clinicName}
+              items={prescriptions}
+              canWrite={canWrite}
+              locale={locale}
+            />
+          )}
 
           {tab === "exercises" && exercises && (
             <ExercisesTab

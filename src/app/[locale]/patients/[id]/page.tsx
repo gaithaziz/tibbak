@@ -9,6 +9,7 @@ import { listSeries } from "@/features/measurements/service";
 import { listPlans } from "@/features/plans/service";
 import { listChartEntries } from "@/features/dental/service";
 import { listAssignments, listLibrary } from "@/features/exercises/service";
+import { listPrescriptions } from "@/features/prescriptions/service";
 import { RecordView } from "@/features/clinical/record-view";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
@@ -37,7 +38,17 @@ async function Record({
   const { tab } = z
     .object({
       tab: z
-        .enum(["notes", "tests", "files", "forms", "progress", "plan", "dental", "exercises"])
+        .enum([
+          "notes",
+          "tests",
+          "files",
+          "forms",
+          "progress",
+          "plan",
+          "dental",
+          "exercises",
+          "prescriptions",
+        ])
         .catch("notes"),
     })
     .parse(await searchParams);
@@ -59,6 +70,8 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            prescriptions:
+              tab === "prescriptions" ? await listPrescriptions(tx, actor, patientId.data) : null,
             exercises:
               tab === "exercises"
                 ? {
@@ -95,6 +108,7 @@ async function Record({
             memberId={ctx.member.id}
             canWrite={data.canWrite}
             forms={data.forms}
+            prescriptions={data.prescriptions}
             exercises={data.exercises}
             clinicName={locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr}
             chart={data.chart?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}

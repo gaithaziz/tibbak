@@ -121,9 +121,9 @@ describe.skipIf(!appUrl || !ownerUrl)("forms (real Postgres)", () => {
 
   it("offers the clinic pack's templates only", async () => {
     const t = await as(clinicA, (tx) => availableTemplates(tx, clinicA));
-    expect(t.map((x) => x.key)).toEqual(["physio_initial", "physio_followup", "vitals"]);
+    expect(t.map((x) => x.key)).toEqual(["physio_initial", "physio_followup", "diagnosis", "vitals"]);
     const general = await as(clinicB, (tx) => availableTemplates(tx, clinicB));
-    expect(general.map((x) => x.key)).toEqual(["vitals"]);
+    expect(general.map((x) => x.key)).toEqual(["diagnosis", "vitals"]);
     expect(await as(clinicA, (tx) => createEntry(tx, docA, patient, "dental_history"))).toEqual({
       ok: false,
       error: "unknown_template",

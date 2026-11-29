@@ -179,6 +179,55 @@ export const exerciseAssignments = pgTable(
   (t) => [index("exercise_assignments_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
 
+/**
+ * A prescription is a finished document: written complete, never edited or deleted. A mistake is voided (with a
+ * reason) and written again. Items belong to it and are immutable too.
+ */
+export const prescriptions = pgTable(
+  "prescriptions",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    visitId: uuid("visit_id")
+      .notNull()
+      .references(() => visits.id),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => members.id),
+    note: text("note"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    ...timestamps,
+  },
+  (t) => [index("prescriptions_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
+);
+
+export const prescriptionItems = pgTable(
+  "prescription_items",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    prescriptionId: uuid("prescription_id")
+      .notNull()
+      .references(() => prescriptions.id),
+    position: integer("position").notNull(),
+    drug: text("drug").notNull(),
+    dose: text("dose"),
+    frequency: text("frequency"),
+    duration: text("duration"),
+    instructions: text("instructions"),
+    ...timestamps,
+  },
+  (t) => [index("prescription_items_idx").on(t.clinicId, t.prescriptionId), tenantIsolation()],
+);
+
 export type ToothCondition = "healthy" | "decay" | "filling" | "crown" | "root_canal" | "missing" | "implant";
 export type ToothStatus = "existing" | "planned" | "done";
 
