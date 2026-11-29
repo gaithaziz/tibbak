@@ -1,0 +1,78 @@
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatTime } from "@/lib/format";
+import { dateKeyOf } from "@/lib/tz";
+import type { AppointmentView } from "./service";
+
+/** Week as a simple list per day (the MVP week view). */
+export async function CalendarWeek({
+  days,
+  appointments,
+  practitioners,
+  locale,
+  todayKey,
+}: {
+  days: { key: string; date: Date }[];
+  appointments: AppointmentView[];
+  practitioners: { memberId: string; name: string }[];
+  locale: Locale;
+  todayKey: string;
+}) {
+  const t = await getTranslations("Appointments");
+  const tc = await getTranslations("Calendar");
+  const doctor = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
+  return (
+    <div className="mt-5 divide-y divide-line border-y border-line">
+      {days.map(({ key, date }) => {
+        const rows = appointments.filter((a) => dateKeyOf(a.startsAt) === key);
+        return (
+          <section
+            key={key}
+            aria-label={formatDate(date, locale, { weekday: true })}
+            className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[12rem_1fr]"
+          >
+            <h2 className="text-[15px] font-semibold">
+              <Link
+                href={`/calendar?d=${key}`}
+                className={`hover:underline ${key === todayKey ? "text-brand" : ""}`}
+              >
+                <span className="num">{formatDate(date, locale, { weekday: true, withYear: false })}</span>
+              </Link>
+            </h2>
+            {rows.length === 0 ? (
+              <p className="text-[13px] text-muted">{tc("dayEmpty")}</p>
+            ) : (
+              <ul className="divide-y divide-line-soft">
+                {rows.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                    <span className="num w-24 text-[14px]">
+                      {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
+                    </span>
+                    <span className="flex-1 text-[15px] font-medium">
+                      {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
+                    </span>
+                    {a.patient.allergies.length > 0 && (
+                      <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                        {t("allergyShort")}
+                      </span>
+                    )}
+                    <span className="text-[13px] text-muted">
+                      {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                    </span>
+                    <span className="text-[13px] text-muted">{doctor(a.practitionerId)}</span>
+                    <span
+                      className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+                    >
+                      {t(`status.${a.status}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

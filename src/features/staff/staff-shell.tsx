@@ -1,8 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
+import { NewAppointment } from "@/features/appointments/new-appointment";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Link } from "@/i18n/navigation";
-import { navFor, type NavKey } from "@/server/permissions/can";
+import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
 
 type Ok = Extract<StaffContext, { kind: "ok" }>;
@@ -61,6 +62,9 @@ export async function StaffShell({
           ))}
         </nav>
         <div className="flex-1" />
+        {can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
+          <NewAppointment className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover" />
+        )}
         <div className="flex items-center gap-2">
           <span className="inline-flex size-[30px] items-center justify-center rounded-full bg-surface-2 text-[13px] font-semibold">
             {ctx.user.name.replace(/^د\.\s*/, "").charAt(0)}

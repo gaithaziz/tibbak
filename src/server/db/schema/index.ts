@@ -4,3 +4,4 @@ export * from "./auth";
 export * from "./clinics";
 export * from "./audit";
 export * from "./services";
+export * from "./appointments";

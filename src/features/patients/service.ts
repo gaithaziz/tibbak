@@ -36,23 +36,25 @@ const auditBase = (actor: Actor) => ({
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/** SQL condition for a search box: a name, or a phone by its last 9 digits. */
+export function patientSearchCondition(q: string) {
+  const digits = toAsciiDigits(q).replace(/\D/g, "");
+  const byName = or(
+    ilike(patients.nameAr, `%${escapeLike(q)}%`),
+    ilike(patients.nameEn, `%${escapeLike(q)}%`),
+  );
+  // Only treat the query as a phone when it's mostly digits (so "Omar 2" still searches names).
+  const isPhone = digits.length >= 3 && digits.length >= q.replace(/[\s+()-]/g, "").length;
+  return isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneSearchKey(q))}%`}` : byName!;
+}
+
 /** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits. */
 export async function listPatients(tx: Tx, actor: Actor, opts: { q?: string; page?: number }) {
   assertCan(actor, "read");
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const q = (opts.q ?? "").trim();
   const conditions = [isNull(patients.deletedAt)];
-  if (q) {
-    const digits = toAsciiDigits(q).replace(/\D/g, "");
-    const byName = or(
-      ilike(patients.nameAr, `%${escapeLike(q)}%`),
-      ilike(patients.nameEn, `%${escapeLike(q)}%`),
-    );
-    // Only treat the query as a phone when it's mostly digits (so "Omar 2" still searches names).
-    const isPhone = digits.length >= 3 && digits.length >= q.replace(/[\s+()-]/g, "").length;
-    const key = phoneSearchKey(q);
-    conditions.push(isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(key)}%`}` : byName!);
-  }
+  if (q) conditions.push(patientSearchCondition(q));
   const rows = await tx
     .select()
     .from(patients)

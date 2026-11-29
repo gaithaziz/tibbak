@@ -1,0 +1,233 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import type { Locale } from "@/i18n/routing";
+import { formatNumber, formatTime } from "@/lib/format";
+import { dayBounds, minutesOfDay, parseHm } from "@/lib/tz";
+import { AppointmentDetails } from "./appointment-dialog";
+import { OPEN_EVENT } from "./new-appointment";
+import type { AppointmentView } from "./service";
+import { isUnconfirmed } from "./state";
+
+const PX_PER_MIN = 1.2;
+const SNAP_MIN = 15;
+
+type Props = {
+  dateKey: string;
+  isToday: boolean;
+  /** Local open ranges for this weekday, e.g. [["09:00","13:00"]]. */
+  ranges: [string, string][];
+  practitioners: { memberId: string; name: string }[];
+  appointments: AppointmentView[];
+  /** Per practitioner: may the signed-in member book / move / cancel there (decided on the server). */
+  canBook: Record<string, boolean>;
+  canManage: Record<string, boolean>;
+};
+
+function blockClass(a: AppointmentView, unconfirmed: boolean): string {
+  switch (a.status) {
+    case "completed":
+      return "bg-done text-ink-2 border border-transparent";
+    case "in_session":
+      return "bg-brand text-white border border-transparent";
+    case "arrived":
+      return "bg-surface border-2 border-brand text-ink";
+    case "no_show":
+      return "bg-red-bg text-red-text border border-red-fill line-through";
+    default:
+      return unconfirmed
+        ? "bg-amber-bg text-amber-text border border-dashed border-amber-fill"
+        : "bg-surface text-ink border border-line-strong";
+  }
+}
+
+/** One day: a column per practitioner on an hour grid (docs/DESIGN.md › CalendarDay). */
+export function CalendarDay({
+  dateKey,
+  isToday,
+  ranges,
+  practitioners,
+  appointments,
+  canBook,
+  canManage,
+}: Props) {
+  const t = useTranslations("Appointments");
+  const locale = useLocale() as Locale;
+  const [now, setNow] = useState<Date | null>(null);
+  const [selected, setSelected] = useState<AppointmentView | null>(null);
+
+  // The now-line moves every minute. Starts null so server and client markup match on first render.
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const handle = setInterval(tick, 60_000);
+    return () => clearInterval(handle);
+  }, []);
+
+  const opens = ranges.map(([s]) => parseHm(s));
+  const closes = ranges.map(([, e]) => parseHm(e));
+  const dayStart = dayBounds(dateKey).start;
+  const minuteOf = (d: Date) => Math.round((d.getTime() - dayStart.getTime()) / 60_000);
+  const apptMinutes = appointments.flatMap((a) => [minuteOf(a.startsAt), minuteOf(a.endsAt)]);
+  const first = Math.min(...opens, ...apptMinutes, 8 * 60);
+  const last = Math.max(...closes, ...apptMinutes, 18 * 60);
+  const startMin = Math.floor(first / 60) * 60;
+  const endMin = Math.min(24 * 60, Math.ceil(last / 60) * 60);
+  const height = (endMin - startMin) * PX_PER_MIN;
+  const hours = Array.from({ length: (endMin - startMin) / 60 + 1 }, (_, i) => startMin / 60 + i);
+
+  // Closed stretches inside the visible range (hatched).
+  const closed: [number, number][] = [];
+  let cursor = startMin;
+  for (const [o, c] of [...ranges]
+    .map(([s, e]) => [parseHm(s), parseHm(e)] as const)
+    .sort((a, b) => a[0] - b[0])) {
+    if (o > cursor) closed.push([cursor, o]);
+    cursor = Math.max(cursor, c);
+  }
+  if (cursor < endMin) closed.push([cursor, endMin]);
+  if (ranges.length === 0) closed.splice(0, closed.length, [startMin, endMin]);
+
+  const nowMin = now && isToday ? minutesOfDay(now) : null;
+  const solo = practitioners.length === 1;
+
+  function bookAt(practitionerId: string, clientY: number, top: number) {
+    const raw = startMin + (clientY - top) / PX_PER_MIN;
+    const snapped = Math.floor(raw / SNAP_MIN) * SNAP_MIN;
+    const startsAt = new Date(dayStart.getTime() + snapped * 60_000).toISOString();
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { practitionerId, startsAt } }));
+  }
+
+  if (practitioners.length === 0) {
+    return <p className="mt-10 text-center text-muted">{t("noPractitioners")}</p>;
+  }
+
+  return (
+    <div className="mt-5 overflow-x-auto rounded-card border border-line">
+      <div className="flex min-w-fit">
+        <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-line-soft bg-surface">
+          <div className="h-10 border-b border-line" />
+          <div className="relative" style={{ height }}>
+            {hours.slice(0, -1).map((h) => (
+              <span
+                key={h}
+                className="num absolute end-2 -translate-y-1/2 text-[11px] text-faint"
+                style={{ top: (h * 60 - startMin) * PX_PER_MIN + (h * 60 === startMin ? 8 : 0) }}
+              >
+                {formatNumber(h % 12 || 12, locale)}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative flex flex-1" style={{ minWidth: practitioners.length * (solo ? 280 : 180) }}>
+          {practitioners.map((p) => (
+            <div key={p.memberId} className="min-w-0 flex-1 border-e border-line-soft last:border-e-0">
+              <div className="flex h-10 items-center border-b border-line px-3 text-[14px] font-medium">
+                {p.name}
+              </div>
+              <div
+                className={`relative ${canBook[p.memberId] ? "cursor-cell" : ""}`}
+                style={{ height }}
+                onClick={(e) => {
+                  if (e.target !== e.currentTarget && !(e.target as HTMLElement).dataset.bg) return;
+                  if (!canBook[p.memberId]) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  bookAt(p.memberId, e.clientY, rect.top);
+                }}
+              >
+                {hours.slice(0, -1).map((h) => (
+                  <div
+                    key={h}
+                    data-bg="1"
+                    className="absolute inset-x-0 border-t border-line-soft"
+                    style={{ top: (h * 60 - startMin) * PX_PER_MIN }}
+                  />
+                ))}
+                {closed.map(([a, b]) => (
+                  <div
+                    key={`${a}-${b}`}
+                    data-bg="1"
+                    aria-hidden
+                    className="absolute inset-x-0 bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line-soft)_6px_7px)] bg-surface-3"
+                    style={{ top: (a - startMin) * PX_PER_MIN, height: (b - a) * PX_PER_MIN }}
+                  />
+                ))}
+                {appointments
+                  .filter((a) => a.practitionerId === p.memberId)
+                  .map((a) => {
+                    const top = (minuteOf(a.startsAt) - startMin) * PX_PER_MIN;
+                    const h = Math.max(24, (minuteOf(a.endsAt) - minuteOf(a.startsAt)) * PX_PER_MIN - 2);
+                    const unconfirmed = now ? isUnconfirmed(a.status, a.startsAt, now) : false;
+                    const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => setSelected(a)}
+                        aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
+                        className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[13px] leading-tight ${blockClass(a, unconfirmed)}`}
+                        style={{ top, height: h }}
+                      >
+                        {h < 40 ? (
+                          <span className="flex items-baseline gap-1.5 truncate">
+                            <span className="num text-[11px] opacity-80">
+                              {formatTime(a.startsAt, locale)}
+                            </span>
+                            <span className="truncate font-medium">{label}</span>
+                            {a.patient.allergies.length > 0 && (
+                              <span className="text-[11px] font-medium text-red-text-2">
+                                ● {t("allergyShort")}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="num block text-[11px] opacity-80">
+                              {formatTime(a.startsAt, locale)}
+                              {a.patient.allergies.length > 0 && (
+                                <span className="ms-1.5 font-medium text-red-text-2">
+                                  ● {t("allergyShort")}
+                                </span>
+                              )}
+                            </span>
+                            <span className="block truncate font-medium">{label}</span>
+                            {h > 50 && (
+                              <span className="block truncate text-[12px] opacity-80">
+                                {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+          {nowMin !== null && nowMin >= startMin && nowMin <= endMin && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-ink"
+              style={{ top: 40 + (nowMin - startMin) * PX_PER_MIN }}
+            >
+              <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-ink px-1.5 py-0.5 text-[11px] text-white">
+                {formatTime(now!, locale)}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {selected && (
+        <AppointmentDetails
+          appt={selected}
+          practitioners={practitioners}
+          canManage={canManage[selected.practitionerId] ?? false}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </div>
+  );
+}

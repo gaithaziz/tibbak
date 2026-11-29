@@ -14,7 +14,17 @@ import { config } from "dotenv";
 import { eq } from "drizzle-orm";
 import { phoneSearchKey } from "../src/lib/format";
 import { createDb } from "../src/server/db";
-import { accounts, branches, clinics, members, patients, services, users } from "../src/server/db/schema";
+import {
+  accounts,
+  appointments,
+  branches,
+  clinics,
+  members,
+  patients,
+  services,
+  users,
+} from "../src/server/db/schema";
+import { dateKeyOf, localToUtc } from "../src/lib/tz";
 import { uuidv7 } from "../src/server/db/uuid";
 import type { RoleKey } from "../src/server/permissions/matrix";
 
@@ -132,6 +142,50 @@ async function main() {
           status: "active",
         })
         .onConflictDoNothing();
+    }
+  }
+
+  // A demo day of appointments (today, Amman time), first run only
+  const anyAppt = await db.select().from(appointments).where(eq(appointments.clinicId, clinic.id)).limit(1);
+  if (anyAppt.length === 0) {
+    const [branch] = await db.select().from(branches).where(eq(branches.clinicId, clinic.id)).limit(1);
+    const doctors = await db
+      .select({ id: members.id, email: users.email })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.clinicId, clinic.id));
+    const doc = (email: string) => doctors.find((d) => d.email === email)!.id;
+    const pts = await db.select().from(patients).where(eq(patients.clinicId, clinic.id));
+    const svc = await db.select().from(services).where(eq(services.clinicId, clinic.id));
+    const today = dateKeyOf(new Date());
+    const rows: [string, string, number, "booked" | "confirmed" | "completed" | "arrived", number, number][] =
+      [
+        // [doctor email, patient name, start "minutes", status, patient index, service index]
+        ["heba@smile.test", "09:00", 30, "completed", 0, 0],
+        ["heba@smile.test", "10:30", 45, "confirmed", 1, 1],
+        ["omar@smile.test", "09:30", 20, "arrived", 2, 2],
+        ["omar@smile.test", "11:00", 75, "booked", 3, 3],
+      ].map(([email, hm, , status, p, sv]) => [
+        email as string,
+        hm as string,
+        svc[sv as number].durationMin,
+        status as "booked",
+        p as number,
+        sv as number,
+      ]);
+    for (const [email, hm, duration, status, p, sv] of rows) {
+      const [h, m] = hm.split(":").map(Number);
+      const startsAt = localToUtc(today, h * 60 + m);
+      await db.insert(appointments).values({
+        clinicId: clinic.id,
+        branchId: branch.id,
+        patientId: pts[p].id,
+        practitionerId: doc(email),
+        serviceId: svc[sv].id,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + duration * 60_000),
+        status,
+      });
     }
   }
 

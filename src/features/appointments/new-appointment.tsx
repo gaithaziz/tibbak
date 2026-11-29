@@ -1,0 +1,519 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { createPatientAction } from "@/features/patients/actions";
+import { useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatMoney, formatNumber, formatPhone, formatTime, normalizePhone } from "@/lib/format";
+import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
+import {
+  createAppointmentAction,
+  findSlotsAction,
+  getBookingOptionsAction,
+  searchPatientsAction,
+  type BookingOptions,
+  type SlotDto,
+} from "./actions";
+import type { PatientHit } from "./service";
+
+export const OPEN_EVENT = "open-new-appointment";
+export type OpenDetail = { practitionerId?: string; startsAt?: string } | undefined;
+
+const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
+const looksLikePhone = (q: string) => /^[\d٠-٩\s+]{6,}$/.test(q.trim());
+
+type Chosen = { practitionerId: string; start: string };
+
+/** The «موعد جديد» button plus the booking dialog (opened by it, by `N`, or by a click on the calendar). */
+export function NewAppointment({ className }: { className: string }) {
+  const t = useTranslations("Appointments.new");
+  const tc = useTranslations("Appointments");
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [options, setOptions] = useState<BookingOptions | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [patient, setPatient] = useState<PatientHit | null>(null);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PatientHit[]>([]);
+  const [searched, setSearched] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [slots, setSlots] = useState<SlotDto[] | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [manual, setManual] = useState(false);
+  const [manualDate, setManualDate] = useState("");
+  const [manualTime, setManualTime] = useState("");
+  const [manualDoc, setManualDoc] = useState("");
+  const [note, setNote] = useState("");
+  const [reminder, setReminder] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const preset = useRef<OpenDetail>(undefined);
+
+  const reset = useCallback(() => {
+    setPatient(null);
+    setQuery("");
+    setHits([]);
+    setSearched(false);
+    setCreating(false);
+    setNewName("");
+    setConsent(false);
+    setServiceId(null);
+    setSlots(null);
+    setChosen(null);
+    setManual(false);
+    setNote("");
+    setReminder(true);
+    setError(null);
+  }, []);
+
+  const open = useCallback(
+    (detail?: OpenDetail) => {
+      reset();
+      preset.current = detail;
+      if (detail?.startsAt) {
+        const at = new Date(detail.startsAt);
+        setManual(true);
+        setManualDate(dateKeyOf(at));
+        const m = minutesOfDay(at);
+        setManualTime(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+        setManualDoc(detail.practitionerId ?? "");
+      } else {
+        setManualDate(dateKeyOf(new Date()));
+        setManualTime("");
+        setManualDoc(detail?.practitionerId ?? "");
+      }
+      dialog.current?.showModal();
+      getBookingOptionsAction().then((res) => {
+        if (res.ok && "services" in res) {
+          setOptions({ services: res.services, practitioners: res.practitioners });
+          setLoadError(false);
+          setManualDoc((d) => d || res.practitioners[0]?.memberId || "");
+        } else setLoadError(true);
+      });
+    },
+    [reset],
+  );
+
+  // Open from the calendar (a click on a free spot) and with the N key.
+  useEffect(() => {
+    const onOpen = (e: Event) => open((e as CustomEvent<OpenDetail>).detail);
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing =
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable);
+      if (
+        e.key.toLowerCase() === "n" &&
+        !typing &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !dialog.current?.open
+      ) {
+        e.preventDefault();
+        open();
+      }
+    };
+    window.addEventListener(OPEN_EVENT, onOpen);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(OPEN_EVENT, onOpen);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // Debounced patient search.
+  useEffect(() => {
+    if (patient || query.trim().length < 2) return;
+    const handle = setTimeout(async () => {
+      const res = await searchPatientsAction(query);
+      if (res.ok && "hits" in res) setHits(res.hits);
+      setSearched(true);
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [query, patient]);
+
+  // Nearest slots once a service is picked.
+  useEffect(() => {
+    if (!serviceId) return;
+    let cancelled = false;
+    findSlotsAction({ serviceId, practitionerId: preset.current?.practitionerId }).then((res) => {
+      if (cancelled) return;
+      setSlots(res.ok && "slots" in res ? res.slots : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [serviceId]);
+
+  const service = options?.services.find((s) => s.id === serviceId) ?? null;
+  const docName = (id: string) => options?.practitioners.find((p) => p.memberId === id)?.name ?? "";
+  const slotLabel = (s: Chosen) => {
+    const d = new Date(s.start);
+    return `${formatDate(d, locale, { weekday: true, withYear: false })} · ${formatTime(d, locale)} · ${docName(s.practitionerId)}`;
+  };
+
+  const manualChoice: Chosen | null =
+    manual && manualDate && manualTime && manualDoc && /^\d{2}:\d{2}$/.test(manualTime)
+      ? { practitionerId: manualDoc, start: localToUtc(manualDate, parseHm(manualTime)).toISOString() }
+      : null;
+  const pick = manual ? manualChoice : chosen;
+  const ready = Boolean(patient && service && pick);
+
+  async function createNewPatient() {
+    setError(null);
+    const res = await createPatientAction({
+      nameAr: newName,
+      phone: query,
+      dataConsent: consent,
+      whatsappOptIn: true,
+    });
+    if (res.ok && res.id) {
+      setPatient({
+        id: res.id,
+        nameAr: newName.trim(),
+        nameEn: null,
+        phone: normalizePhone(query) ?? query,
+        fileNo: 0,
+        allergies: [],
+      });
+      setCreating(false);
+    } else if (!res.ok && res.error === "duplicate") {
+      setPatient({ ...res.existing, nameEn: null, phone: normalizePhone(query) ?? query, allergies: [] });
+      setCreating(false);
+    } else if (!res.ok && res.error === "validation") {
+      setError(
+        res.fields.dataConsent
+          ? t("errors.consent")
+          : res.fields.phone
+            ? t("errors.phone")
+            : t("errors.name"),
+      );
+    } else setError(t("errors.unknown"));
+  }
+
+  function submit() {
+    if (!ready || !patient || !service || !pick) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await createAppointmentAction({
+        patientId: patient.id,
+        serviceId: service.id,
+        practitionerId: pick.practitionerId,
+        startsAt: pick.start,
+        note,
+        reminderOptIn: reminder,
+      });
+      if (res.ok) {
+        dialog.current?.close();
+        router.refresh();
+        return;
+      }
+      setError(t(`errors.${res.error}`));
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => open()} className={className}>
+        {t("button")}
+        <kbd className="ms-2 rounded-chip bg-white/20 px-1.5 text-[11px]">N</kbd>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="new-appt-title"
+        className="m-auto w-full max-w-xl rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="flex max-h-[90vh] flex-col"
+        >
+          <div className="flex items-center justify-between border-b border-line px-6 py-4">
+            <h2 id="new-appt-title" className="text-[17px] font-semibold">
+              {t("title")}
+            </h2>
+            <button
+              type="button"
+              aria-label={tc("close")}
+              onClick={() => dialog.current?.close()}
+              className="rounded-control px-2 py-1 text-muted hover:bg-surface-2"
+            >
+              ×
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">
+            {loadError && (
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+                {t("errors.load")}
+              </p>
+            )}
+
+            <section aria-label={t("patient")} className="flex flex-col gap-2">
+              <span className="text-[13px] font-medium">{t("patient")}</span>
+              {patient ? (
+                <div className="flex items-center gap-3 rounded-card border border-line px-3 py-2.5">
+                  <span className="flex-1">
+                    <span className="block text-[15px] font-medium">{patient.nameAr}</span>
+                    <span dir="ltr" className="num block text-start text-[13px] text-muted">
+                      {formatPhone(patient.phone)}
+                    </span>
+                  </span>
+                  {patient.allergies.length > 0 && (
+                    <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                      {tc("allergy", { list: patient.allergies.join("، ") })}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPatient(null)}
+                    className="text-[13px] text-muted hover:text-ink"
+                  >
+                    {t("change")}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setCreating(false);
+                      setSearched(false);
+                      setHits([]);
+                    }}
+                    placeholder={t("searchPlaceholder")}
+                    aria-label={t("patient")}
+                    autoComplete="off"
+                    className={field}
+                  />
+                  {hits.length > 0 && (
+                    <ul className="divide-y divide-line-soft rounded-card border border-line">
+                      {hits.map((h) => (
+                        <li key={h.id}>
+                          <button
+                            type="button"
+                            onClick={() => setPatient(h)}
+                            className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3"
+                          >
+                            <span className="flex-1 text-[15px] font-medium">{h.nameAr}</span>
+                            {h.allergies.length > 0 && (
+                              <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[12px] text-red-text">
+                                {tc("allergy", { list: h.allergies.join("، ") })}
+                              </span>
+                            )}
+                            <span dir="ltr" className="num text-[13px] text-muted">
+                              {formatPhone(h.phone)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {searched && hits.length === 0 && looksLikePhone(query) && !creating && (
+                    <button
+                      type="button"
+                      onClick={() => setCreating(true)}
+                      className="self-start rounded-button border border-dashed border-brand px-3 py-2 text-[14px] text-brand"
+                    >
+                      + {t("newPatientWithNumber")}
+                    </button>
+                  )}
+                  {searched && hits.length === 0 && !looksLikePhone(query) && (
+                    <p className="text-[13px] text-muted">{t("noPatient")}</p>
+                  )}
+                  {creating && (
+                    <div className="flex flex-col gap-2 rounded-card border border-line p-3">
+                      <input
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder={t("newName")}
+                        aria-label={t("newName")}
+                        className={field}
+                      />
+                      <label className="flex items-center gap-2 text-[13px]">
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(e) => setConsent(e.target.checked)}
+                          className="size-4"
+                        />
+                        {t("consent")}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={createNewPatient}
+                        className="self-start rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                      >
+                        {t("savePatient")}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section aria-label={t("service")} className="flex flex-col gap-2">
+              <span className="text-[13px] font-medium">{t("service")}</span>
+              <div className="flex flex-wrap gap-2">
+                {options?.services.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={s.id === serviceId}
+                    onClick={() => {
+                      setServiceId(s.id);
+                      setSlots(null);
+                      setChosen(null);
+                    }}
+                    className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                  >
+                    <span className="block text-[14px] font-medium">
+                      {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                    </span>
+                    <span className="num block text-[12px] text-muted">
+                      {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                      {formatMoney(s.priceFils, locale)}
+                    </span>
+                  </button>
+                ))}
+                {options && options.services.length === 0 && (
+                  <p className="text-[13px] text-muted">{t("noServices")}</p>
+                )}
+              </div>
+            </section>
+
+            <section aria-label={t("time")} className="flex flex-col gap-2">
+              <span className="text-[13px] font-medium">{t("time")}</span>
+              {!service && <p className="text-[13px] text-muted">{t("pickServiceFirst")}</p>}
+              {service && !manual && (
+                <div className="flex flex-col gap-2">
+                  {slots === null && <p className="text-[13px] text-muted">{t("loadingSlots")}</p>}
+                  {slots?.length === 0 && <p className="text-[13px] text-muted">{t("noSlots")}</p>}
+                  {slots?.map((s) => {
+                    const selected = chosen?.start === s.start && chosen.practitionerId === s.practitionerId;
+                    return (
+                      <button
+                        key={`${s.practitionerId}-${s.start}`}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setChosen({ practitionerId: s.practitionerId, start: s.start })}
+                        className={`num rounded-button border px-3 py-2.5 text-start ${selected ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                      >
+                        {slotLabel(s)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {service && (
+                <button
+                  type="button"
+                  onClick={() => setManual((m) => !m)}
+                  className="self-start text-[13px] text-muted underline hover:text-ink"
+                >
+                  {manual ? t("backToSlots") : t("pickOther")}
+                </button>
+              )}
+              {service && manual && (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[12px] text-muted">{t("date")}</span>
+                    <input
+                      type="date"
+                      dir="ltr"
+                      value={manualDate}
+                      onChange={(e) => setManualDate(e.target.value)}
+                      className={`${field} num`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[12px] text-muted">{t("clock")}</span>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={manualTime}
+                      onChange={(e) => setManualTime(e.target.value)}
+                      className={`${field} num`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[12px] text-muted">{t("practitioner")}</span>
+                    <select
+                      value={manualDoc}
+                      onChange={(e) => setManualDoc(e.target.value)}
+                      className={field}
+                    >
+                      {options?.practitioners.map((p) => (
+                        <option key={p.memberId} value={p.memberId}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+            </section>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium">{t("note")}</span>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={2}
+                maxLength={500}
+                className={field}
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={reminder}
+                onChange={(e) => setReminder(e.target.checked)}
+                className="size-4"
+              />
+              <span>{t("reminder")}</span>
+            </label>
+
+            {error && (
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+                {error}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 border-t border-line bg-surface-3 px-6 py-3.5">
+            <span className="num flex-1 text-[13px] text-muted">
+              {ready && patient && pick ? `${patient.nameAr} · ${slotLabel(pick)}` : t("summaryEmpty")}
+            </span>
+            <button
+              type="button"
+              onClick={() => dialog.current?.close()}
+              className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+            >
+              {tc("cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={!ready || pending}
+              className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+            >
+              {pending ? t("booking") : t("book")}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}

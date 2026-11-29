@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findActiveMember } from "@/server/members";
 import { createDb, runAsTenant, type Db } from "./index";
-import { auditLog, clinics, members, patients, services, users } from "./schema";
+import { appointments, auditLog, branches, clinics, members, patients, services, users } from "./schema";
 import { uuidv7 } from "./uuid";
 
 /**
@@ -64,6 +64,7 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
   afterAll(async () => {
     if (!owner) return;
     await owner.delete(auditLog).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from appointments where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.delete(patients).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
     await owner.delete(members).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
     await owner.delete(users).where(sql`id in (${staffUser}, ${invitedUser})`);
@@ -87,6 +88,43 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.delete(services).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+  });
+
+  it("isolates appointments per clinic and refuses cross-clinic access", async () => {
+    const [branch] = await owner.insert(branches).values({ clinicId: clinicA, name: "ف" }).returning();
+    const [svc] = await owner
+      .insert(services)
+      .values({ clinicId: clinicA, nameAr: "فحص", durationMin: 20, priceFils: 15000 })
+      .returning();
+    const [doc] = await owner
+      .select()
+      .from(members)
+      .where(sql`clinic_id = ${clinicA}`)
+      .limit(1);
+    const [appt] = await owner
+      .insert(appointments)
+      .values({
+        clinicId: clinicA,
+        branchId: branch.id,
+        patientId: patientA,
+        practitionerId: doc.id,
+        serviceId: svc.id,
+        startsAt: new Date("2030-01-06T06:00:00Z"),
+        endsAt: new Date("2030-01-06T06:30:00Z"),
+      })
+      .returning();
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(appointments))).toEqual([]);
+    expect(
+      (await runAsTenant(app, clinicA, (tx) => tx.select().from(appointments))).map((r) => r.id),
+    ).toEqual([appt.id]);
+    const moved = await runAsTenant(app, clinicB, (tx) =>
+      tx.update(appointments).set({ status: "cancelled" }).where(eq(appointments.id, appt.id)).returning(),
+    );
+    expect(moved).toEqual([]);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(appointments))).rejects.toThrow();
+    await owner.execute(sql`delete from appointments where clinic_id = ${clinicA}`);
+    await owner.delete(services).where(sql`clinic_id = ${clinicA}`);
+    await owner.delete(branches).where(sql`clinic_id = ${clinicA}`);
   });
 
   it("shows a clinic only its own patients", async () => {

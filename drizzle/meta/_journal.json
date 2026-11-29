@@ -36,6 +36,20 @@
       "when": 1795915931092,
       "tag": "0004_services",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795916153064,
+      "tag": "0005_appointments",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795916153451,
+      "tag": "0006_appointments_constraints",
+      "breakpoints": true
     }
   ]
 }

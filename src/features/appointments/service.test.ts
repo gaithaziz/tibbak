@@ -1,0 +1,344 @@
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, runAsTenant, type Db } from "@/server/db";
+import {
+  appointments,
+  auditLog,
+  branches,
+  clinics,
+  members,
+  patients,
+  services,
+  users,
+} from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
+import type { RoleKey } from "@/server/permissions/matrix";
+import { localToUtc } from "@/lib/tz";
+import {
+  cancelAppointment,
+  createAppointment,
+  findSlots,
+  ForbiddenError,
+  listDay,
+  markNoShow,
+  moveAppointment,
+  searchPatientsForBooking,
+  type Actor,
+} from "./service";
+
+const appUrl = process.env.TEST_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
+
+// 2030-01-06 is a Sunday; the branch is open 09:00–13:00 Amman time.
+const DAY = "2030-01-06";
+const at = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return localToUtc(DAY, h * 60 + m);
+};
+
+describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", () => {
+  let owner: Db;
+  let app: Db;
+  const clinicA = uuidv7();
+  const clinicB = uuidv7();
+  const memberIds = {
+    docA: uuidv7(),
+    docB: uuidv7(),
+    rec: uuidv7(),
+    acc: uuidv7(),
+    asst: uuidv7(),
+    own: uuidv7(),
+  };
+  const userIds = Object.fromEntries(Object.keys(memberIds).map((k) => [k, uuidv7()])) as Record<
+    keyof typeof memberIds,
+    string
+  >;
+  const patientId = uuidv7();
+  const serviceId = uuidv7();
+  const as = <T>(clinicId: string, fn: Parameters<typeof runAsTenant<T>>[2]) =>
+    runAsTenant(app, clinicId, fn);
+  const actor = (key: keyof typeof memberIds, role: RoleKey, clinicId = clinicA): Actor => ({
+    clinicId,
+    userId: userIds[key],
+    memberId: memberIds[key],
+    role,
+  });
+  const rec = actor("rec", "receptionist");
+  const docA = actor("docA", "doctor");
+
+  beforeAll(async () => {
+    owner = createDb(ownerUrl!, { max: 1 });
+    app = createDb(appUrl!, { max: 2 });
+    await migrate(owner, { migrationsFolder: "./drizzle" });
+    await owner.insert(clinics).values([
+      { id: clinicA, slug: `ca-${clinicA.slice(-8)}`, nameAr: "عيادة أ" },
+      { id: clinicB, slug: `cb-${clinicB.slice(-8)}`, nameAr: "عيادة ب" },
+    ]);
+    await owner.insert(branches).values({
+      clinicId: clinicA,
+      name: "الفرع",
+      workingHours: { sun: [["09:00", "13:00"]] },
+    });
+    await owner
+      .insert(users)
+      .values(
+        Object.entries(userIds).map(([k, id]) => ({ id, name: `مستخدم ${k}`, email: `${id}@test.test` })),
+      );
+    const roles: Record<keyof typeof memberIds, [RoleKey, boolean]> = {
+      docA: ["doctor", true],
+      docB: ["doctor", true],
+      rec: ["receptionist", false],
+      acc: ["accountant", false],
+      asst: ["assistant", false],
+      own: ["owner", false],
+    };
+    await owner.insert(members).values(
+      (Object.keys(memberIds) as (keyof typeof memberIds)[]).map((k) => ({
+        id: memberIds[k],
+        clinicId: clinicA,
+        userId: userIds[k],
+        role: roles[k][0],
+        isPractitioner: roles[k][1],
+        status: "active" as const,
+      })),
+    );
+    await owner.insert(patients).values({
+      id: patientId,
+      clinicId: clinicA,
+      fileNo: 1,
+      nameAr: "مريض الحجز",
+      phone: "+962791000009",
+      phoneKey: "791000009",
+      alerts: { allergies: ["بنسلين"], conditions: [], medications: [] },
+    });
+    await owner
+      .insert(services)
+      .values({ id: serviceId, clinicId: clinicA, nameAr: "حشوة", durationMin: 30, priceFils: 35000 });
+  });
+
+  afterAll(async () => {
+    if (!owner) return;
+    const ids = sql`clinic_id in (${clinicA}, ${clinicB})`;
+    await owner.delete(auditLog).where(ids);
+    await owner.execute(sql`delete from appointments where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.delete(services).where(ids);
+    await owner.delete(patients).where(ids);
+    await owner.delete(members).where(ids);
+    await owner.delete(branches).where(ids);
+    await owner.delete(users).where(sql`id in ${Object.values(userIds)}`);
+    await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
+    await owner.$client.end();
+    await app.$client.end();
+  });
+
+  const book = (a: Actor, practitionerId: string, hm: string) =>
+    as(a.clinicId, (tx) =>
+      createAppointment(tx, a, { patientId, serviceId, practitionerId, startsAt: at(hm) }),
+    );
+
+  it("books, and refuses a double booking for the same practitioner (back-to-back is fine)", async () => {
+    const first = await book(rec, memberIds.docA, "09:00");
+    expect(first.ok).toBe(true);
+    expect(await book(rec, memberIds.docA, "09:00")).toEqual({ ok: false, error: "overlap" });
+    expect(await book(rec, memberIds.docA, "09:15")).toEqual({ ok: false, error: "overlap" });
+    expect((await book(rec, memberIds.docA, "09:30")).ok).toBe(true); // starts when the first ends
+    expect((await book(rec, memberIds.docB, "09:00")).ok).toBe(true); // another practitioner, same time
+  });
+
+  it("the database itself refuses overlapping rows (backstop for races)", async () => {
+    const [existing] = await owner
+      .select()
+      .from(appointments)
+      .where(sql`clinic_id = ${clinicA}`)
+      .limit(1);
+    await expect(
+      owner.insert(appointments).values({
+        clinicId: clinicA,
+        branchId: existing.branchId,
+        patientId,
+        practitionerId: existing.practitionerId,
+        serviceId,
+        startsAt: new Date(existing.startsAt.getTime() + 60_000),
+        endsAt: new Date(existing.endsAt.getTime() + 60_000),
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("frees the slot when an appointment is cancelled", async () => {
+    const r = await book(rec, memberIds.docA, "10:00");
+    if (!r.ok) throw new Error("setup");
+    expect(await as(clinicA, (tx) => cancelAppointment(tx, rec, r.id))).toEqual({ ok: true });
+    expect((await book(rec, memberIds.docA, "10:00")).ok).toBe(true);
+    expect(await as(clinicA, (tx) => cancelAppointment(tx, rec, r.id))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+  });
+
+  it("doctors book only for themselves and see only their own appointments", async () => {
+    await expect(book(docA, memberIds.docB, "11:00")).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await book(docA, memberIds.docA, "11:00")).ok).toBe(true);
+    const day = await as(clinicA, (tx) => listDay(tx, docA, DAY));
+    expect(day.length).toBeGreaterThan(0);
+    expect(day.every((x) => x.practitionerId === memberIds.docA)).toBe(true);
+    const all = await as(clinicA, (tx) => listDay(tx, rec, DAY));
+    expect(new Set(all.map((x) => x.practitionerId)).size).toBe(2);
+  });
+
+  it("moves an appointment, refuses overlaps and non-movable states, and keeps own scope", async () => {
+    const r = await book(rec, memberIds.docB, "12:00");
+    if (!r.ok) throw new Error("setup");
+    expect(await as(clinicA, (tx) => moveAppointment(tx, rec, r.id, { startsAt: at("12:30") }))).toEqual({
+      ok: true,
+    });
+    expect(await as(clinicA, (tx) => moveAppointment(tx, rec, r.id, { startsAt: at("09:00") }))).toEqual({
+      ok: false,
+      error: "overlap",
+    });
+    // docA may not move docB's appointment, nor move their own onto docB.
+    await expect(
+      as(clinicA, (tx) => moveAppointment(tx, docA, r.id, { startsAt: at("12:00") })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await owner
+      .update(appointments)
+      .set({ status: "arrived" })
+      .where(sql`id = ${r.id}`);
+    expect(await as(clinicA, (tx) => moveAppointment(tx, rec, r.id, { startsAt: at("12:00") }))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+  });
+
+  it("moves to another practitioner", async () => {
+    const r = await book(rec, memberIds.docA, "12:30");
+    if (!r.ok) throw new Error("setup");
+    expect(
+      await as(clinicA, (tx) =>
+        moveAppointment(tx, rec, r.id, { startsAt: at("12:30"), practitionerId: memberIds.docB }),
+      ),
+    ).toEqual({ ok: false, error: "overlap" });
+    expect(
+      await as(clinicA, (tx) =>
+        moveAppointment(tx, rec, r.id, { startsAt: at("11:30"), practitionerId: memberIds.docB }),
+      ),
+    ).toEqual({ ok: true });
+  });
+
+  it("marks no-show only once the start time has passed", async () => {
+    const r = await book(rec, memberIds.docB, "11:00");
+    if (!r.ok) throw new Error("setup");
+    expect(await as(clinicA, (tx) => markNoShow(tx, rec, r.id, at("10:59")))).toEqual({
+      ok: false,
+      error: "too_early",
+    });
+    expect(await as(clinicA, (tx) => markNoShow(tx, rec, r.id, at("11:20")))).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => markNoShow(tx, rec, r.id, at("11:20")))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+  });
+
+  it("accountant has no access; assistant may book but not cancel or move", async () => {
+    const acc = actor("acc", "accountant");
+    const asst = actor("asst", "assistant");
+    await expect(as(clinicA, (tx) => listDay(tx, acc, DAY))).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(book(acc, memberIds.docA, "09:00")).rejects.toBeInstanceOf(ForbiddenError);
+    const ok = await book(asst, memberIds.docB, "10:30");
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    await expect(as(clinicA, (tx) => cancelAppointment(tx, asst, ok.id))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(
+      as(clinicA, (tx) => moveAppointment(tx, asst, ok.id, { startsAt: at("10:45") })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("rejects unknown or inactive references without writing", async () => {
+    const bad = await as(clinicA, (tx) =>
+      createAppointment(tx, rec, {
+        patientId: uuidv7(),
+        serviceId,
+        practitionerId: memberIds.docA,
+        startsAt: at("09:00"),
+      }),
+    );
+    expect(bad).toEqual({ ok: false, error: "patient_not_found" });
+    const notPractitioner = await as(clinicA, (tx) =>
+      createAppointment(tx, rec, {
+        patientId,
+        serviceId,
+        practitionerId: memberIds.rec,
+        startsAt: at("09:00"),
+      }),
+    );
+    expect(notPractitioner).toEqual({ ok: false, error: "practitioner_not_found" });
+  });
+
+  it("finds the nearest free slots around booked time", async () => {
+    const slots = await as(clinicA, (tx) =>
+      findSlots(tx, rec, { serviceId, practitionerId: memberIds.docA, from: at("08:00"), count: 3 }),
+    );
+    expect(slots).toHaveLength(3);
+    // docA is busy 09:00–10:00 (two bookings) and 11:00–11:30, so the first free start is 10:00?
+    expect(slots.every((s) => s.practitionerId === memberIds.docA)).toBe(true);
+    for (const s of slots) {
+      const clash = await owner
+        .select()
+        .from(appointments)
+        .where(
+          sql`practitioner_id = ${memberIds.docA} and status not in ('cancelled','no_show') and starts_at < ${s.end.toISOString()}::timestamptz and ends_at > ${s.start.toISOString()}::timestamptz`,
+        );
+      expect(clash).toEqual([]);
+    }
+  });
+
+  it("searches patients for booking by name and phone", async () => {
+    expect((await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "الحجز")))[0]?.allergies).toEqual([
+      "بنسلين",
+    ]);
+    expect(await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "٠٧٩١٠٠٠٠٠٩"))).toHaveLength(1);
+    expect(await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "ا"))).toEqual([]);
+  });
+
+  it("isolates clinics: B sees none of A's appointments and cannot act on them", async () => {
+    const b = actor("own", "owner", clinicB);
+    expect(await as(clinicB, (tx) => listDay(tx, b, DAY))).toEqual([]);
+    const [row] = await owner
+      .select()
+      .from(appointments)
+      .where(sql`clinic_id = ${clinicA}`)
+      .limit(1);
+    expect(await as(clinicB, (tx) => cancelAppointment(tx, b, row.id))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    await expect(
+      as(clinicB, (tx) =>
+        tx.insert(appointments).values({
+          clinicId: clinicA,
+          branchId: row.branchId,
+          patientId,
+          practitionerId: memberIds.docA,
+          serviceId,
+          startsAt: at("12:45"),
+          endsAt: at("13:00"),
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(as(clinicA, (tx) => tx.delete(appointments))).rejects.toThrow(); // DELETE is revoked
+  });
+
+  it("writes audit rows (ids only) for create, move, cancel and no-show", async () => {
+    const rows = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`clinic_id = ${clinicA}`);
+    const actions = new Set(rows.map((r) => r.action));
+    for (const x of ["appointment.create", "appointment.move", "appointment.cancel", "appointment.no_show"]) {
+      expect(actions.has(x)).toBe(true);
+    }
+    expect(rows.find((r) => r.action === "appointment.create")?.patientId).toBe(patientId);
+  });
+});

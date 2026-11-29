@@ -243,5 +243,101 @@
         "unknown": "Couldn't save. Try again."
       }
     }
+  },
+  "Appointments": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "minutes": "{n} min",
+    "allergy": "Allergy: {list}",
+    "allergyShort": "Allergy",
+    "statusLabel": "Status",
+    "noPractitioners": "There are no practitioners in the clinic yet.",
+    "openPatient": "Open file",
+    "noShow": "No-show",
+    "status": {
+      "booked": "Booked",
+      "confirmed": "Confirmed",
+      "arrived": "Arrived",
+      "in_session": "With the doctor",
+      "completed": "Done",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "move": {
+      "button": "Move",
+      "confirm": "Move"
+    },
+    "cancelAppt": {
+      "button": "Cancel appointment",
+      "title": "Cancel this appointment?",
+      "body": "The time becomes free to book again.",
+      "confirm": "Cancel appointment",
+      "keep": "Keep"
+    },
+    "new": {
+      "button": "New appointment",
+      "title": "New appointment",
+      "patient": "Patient",
+      "searchPlaceholder": "Search by name or phone",
+      "change": "Change",
+      "newPatientWithNumber": "New patient with this number",
+      "noPatient": "No patient with this name.",
+      "newName": "Patient name",
+      "consent": "The patient agreed to the clinic keeping their health data",
+      "savePatient": "Save patient",
+      "service": "Service",
+      "noServices": "Add services in Settings first.",
+      "time": "Time",
+      "pickServiceFirst": "Pick a service to see the nearest times.",
+      "loadingSlots": "Looking for the nearest times…",
+      "noSlots": "No free times soon. Pick another time.",
+      "pickOther": "Pick another time",
+      "backToSlots": "Back to nearest times",
+      "date": "Date",
+      "clock": "Time",
+      "practitioner": "Doctor",
+      "note": "Note (optional)",
+      "reminder": "WhatsApp reminder before the visit",
+      "summaryEmpty": "Choose patient, service and time",
+      "book": "Book",
+      "booking": "Booking…",
+      "errors": {
+        "overlap": "This time is taken for the doctor. Pick another time.",
+        "patient_not_found": "We couldn't find the patient.",
+        "service_not_found": "The service isn't available.",
+        "practitioner_not_found": "The doctor isn't available.",
+        "no_branch": "There is no branch. Add one first.",
+        "forbidden": "You don't have permission for this action.",
+        "signed_out": "Your session ended. Sign in again.",
+        "invalid": "Check the details and try again.",
+        "unknown": "Couldn't save. Try again.",
+        "load": "Couldn't load the options. Try again.",
+        "name": "Enter the patient's name.",
+        "phone": "The phone number isn't valid.",
+        "consent": "The patient's consent is required."
+      }
+    },
+    "errors": {
+      "overlap": "This time is taken for the doctor.",
+      "not_found": "We couldn't find the appointment.",
+      "invalid_state": "That isn't possible in the appointment's current state.",
+      "practitioner_not_found": "The doctor isn't available.",
+      "too_early": "A no-show can't be recorded before the start time.",
+      "forbidden": "You don't have permission for this action.",
+      "signed_out": "Your session ended. Sign in again.",
+      "invalid": "Check the details and try again.",
+      "unknown": "Couldn't complete that. Try again."
+    }
+  },
+  "Calendar": {
+    "title": "Calendar",
+    "navLabel": "Move between days",
+    "prev": "Previous day",
+    "next": "Next day",
+    "today": "Today",
+    "viewLabel": "View",
+    "day": "Day",
+    "week": "Week",
+    "dayEmpty": "No appointments."
   }
 }

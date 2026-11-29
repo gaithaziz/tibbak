@@ -1,0 +1,249 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useRef, useState, useTransition } from "react";
+import { Link, useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatTime } from "@/lib/format";
+import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
+import { cancelAppointmentAction, markNoShowAction, moveAppointmentAction } from "./actions";
+import { canMove } from "./state";
+import type { AppointmentView } from "./service";
+
+const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
+
+/** What the staff can do with one appointment: see it, move it, cancel it, mark it a no-show. */
+export function AppointmentDetails({
+  appt,
+  practitioners,
+  canManage,
+  onClose,
+}: {
+  appt: AppointmentView;
+  practitioners: { memberId: string; name: string }[];
+  /** The server's verdict for this appointment's practitioner (own-scope roles can only manage their own). */
+  canManage: boolean;
+  onClose: () => void;
+}) {
+  const t = useTranslations("Appointments");
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const [mode, setMode] = useState<"view" | "move" | "cancel">("view");
+  const [date, setDate] = useState(dateKeyOf(appt.startsAt));
+  const initial = minutesOfDay(appt.startsAt);
+  const [time, setTime] = useState(
+    `${String(Math.floor(initial / 60)).padStart(2, "0")}:${String(initial % 60).padStart(2, "0")}`,
+  );
+  const [doc, setDoc] = useState(appt.practitionerId);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const root = useRef<HTMLDivElement>(null);
+  const [openedAt] = useState(() => Date.now());
+
+  const name = locale === "en" && appt.patient.nameEn ? appt.patient.nameEn : appt.patient.nameAr;
+  const doctor = practitioners.find((p) => p.memberId === appt.practitionerId)?.name ?? "";
+  const movable = canManage && canMove(appt.status);
+  const noShowAllowed =
+    canManage &&
+    (appt.status === "booked" || appt.status === "confirmed") &&
+    appt.startsAt.getTime() <= openedAt;
+
+  function finish(res: { ok: boolean; error?: string }) {
+    if (res.ok) {
+      onClose();
+      router.refresh();
+    } else setError(t(`errors.${res.error ?? "unknown"}`));
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={root}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="appt-title"
+        className="w-full max-w-sm rounded-dialog border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,.18)]"
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+          <div className="flex-1">
+            <h2 id="appt-title" className="text-[17px] font-semibold leading-tight">
+              {name}
+            </h2>
+            <p className="num mt-1 text-[13px] text-muted">
+              {formatDate(appt.startsAt, locale, { weekday: true })} · {formatTime(appt.startsAt, locale)}–
+              {formatTime(appt.endsAt, locale)}
+            </p>
+            <p className="text-[13px] text-muted">
+              {locale === "en" && appt.service.nameEn ? appt.service.nameEn : appt.service.nameAr} · {doctor}
+            </p>
+          </div>
+          <button
+            type="button"
+            autoFocus
+            aria-label={t("close")}
+            onClick={onClose}
+            className="rounded-control px-2 py-1 text-muted hover:bg-surface-2"
+          >
+            ×
+          </button>
+        </div>
+        {appt.patient.allergies.length > 0 && (
+          <p className="border-b border-line bg-red-bg px-5 py-2 text-[13px] font-medium text-red-text">
+            {t("allergy", { list: appt.patient.allergies.join("، ") })}
+          </p>
+        )}
+        <div className="flex flex-col gap-3 px-5 py-4 text-[14px]">
+          <p>
+            <span className="text-muted">{t("statusLabel")}: </span>
+            <span className={appt.status === "no_show" ? "text-red-text-2" : ""}>
+              {t(`status.${appt.status}`)}
+            </span>
+          </p>
+          {appt.note && <p className="text-ink-2">{appt.note}</p>}
+          {error && (
+            <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[13px] text-red-text">
+              {error}
+            </p>
+          )}
+
+          {mode === "move" && (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-muted">{t("new.date")}</span>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className={`${field} num`}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-muted">{t("new.clock")}</span>
+                  <input
+                    type="time"
+                    dir="ltr"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className={`${field} num`}
+                  />
+                </label>
+              </div>
+              {practitioners.length > 1 && (
+                <label className="flex flex-col gap-1">
+                  <span className="text-[12px] text-muted">{t("new.practitioner")}</span>
+                  <select value={doc} onChange={(e) => setDoc(e.target.value)} className={field}>
+                    {practitioners.map((p) => (
+                      <option key={p.memberId} value={p.memberId}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending || !date || !time}
+                  onClick={() =>
+                    startTransition(async () =>
+                      finish(
+                        await moveAppointmentAction({
+                          id: appt.id,
+                          startsAt: localToUtc(date, parseHm(time)).toISOString(),
+                          practitionerId: doc,
+                        }),
+                      ),
+                    )
+                  }
+                  className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+                >
+                  {t("move.confirm")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("view")}
+                  className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+                >
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === "cancel" && (
+            <div
+              role="alertdialog"
+              aria-label={t("cancelAppt.title")}
+              className="rounded-card border border-line p-3"
+            >
+              <p className="font-medium">{t("cancelAppt.title")}</p>
+              <p className="mt-0.5 text-[13px] text-muted">{t("cancelAppt.body")}</p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => startTransition(async () => finish(await cancelAppointmentAction(appt.id)))}
+                  className="rounded-button bg-red-fill px-3 py-1.5 font-medium text-white disabled:opacity-60"
+                >
+                  {t("cancelAppt.confirm")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("view")}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                >
+                  {t("cancelAppt.keep")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === "view" && (
+            <div className="flex flex-wrap items-center gap-2">
+              {movable && (
+                <button
+                  type="button"
+                  onClick={() => setMode("move")}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                >
+                  {t("move.button")}
+                </button>
+              )}
+              {movable && (
+                <button
+                  type="button"
+                  onClick={() => setMode("cancel")}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                >
+                  {t("cancelAppt.button")}
+                </button>
+              )}
+              {noShowAllowed && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => startTransition(async () => finish(await markNoShowAction(appt.id)))}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium text-red-text-2 hover:bg-surface-2"
+                >
+                  {t("noShow")}
+                </button>
+              )}
+              <Link
+                href={`/patients?p=${appt.patient.id}`}
+                className="ms-auto text-[13px] text-muted underline hover:text-ink"
+              >
+                {t("openPatient")}
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
