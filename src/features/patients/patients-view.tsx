@@ -19,6 +19,7 @@ import type { Locale } from "@/i18n/routing";
 import type { patients } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
+import { VerifyOnlinePatient } from "@/features/booking/approvals";
 import { DeletePatientButton } from "./delete-button";
 import { PatientFormDialog, type EditablePatient } from "./patient-form";
 
@@ -249,6 +250,9 @@ export async function PatientPanel({
                 </a>
               )}
             </div>
+            {canEdit && patient.source === "online" && !patient.onlineVerifiedAt && (
+              <VerifyOnlinePatient patientId={patient.id} />
+            )}
           </div>
           {clinical && (
             <Link

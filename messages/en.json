@@ -413,6 +413,10 @@
       "errors": {
         "invalid": "Check the fields and try again."
       }
+    },
+    "booking": {
+      "title": "Online booking",
+      "hint": "Rules for booking from the clinic's page, services and doctors"
     }
   },
   "Appointments": {
@@ -1440,6 +1444,146 @@
       "upcoming": "Upcoming",
       "late": "Late",
       "stopped": "Stopped"
+    }
+  },
+  "Book": {
+    "title": "Book an appointment",
+    "intro": "Pick a service and a time, then enter your name and phone. It takes about a minute.",
+    "service": "Service",
+    "minutes": "{n} min",
+    "when": "Choose a time",
+    "doctor": "Doctor",
+    "anyDoctor": "Any available doctor",
+    "pickDay": "Pick a day",
+    "pickTime": "Pick a time",
+    "loadingSlots": "Loading times…",
+    "noDays": "No times are available in the coming days. Please contact the clinic.",
+    "noTimes": "No times available on this day.",
+    "slotsError": "Couldn't load times. Try again.",
+    "you": "Your details",
+    "name": "Name",
+    "phone": "Phone number",
+    "consent": "I agree that the clinic stores my name, phone number and appointment details to manage my booking and medical file.",
+    "whatsapp": "I'd like a WhatsApp reminder before my appointment.",
+    "confirm": "Confirm booking",
+    "booking": "Booking…",
+    "noServices": "No services are open for online booking right now.",
+    "unavailable": {
+      "title": "Online booking isn't available right now",
+      "body": "Please contact the clinic directly."
+    },
+    "errors": {
+      "invalid_name": "Enter your name (at least two letters).",
+      "invalid_phone": "That phone number isn't valid. Use a Jordanian number like 0791234567.",
+      "consent_required": "Agreeing to data storage is required.",
+      "slot_taken": "That time is no longer available. Pick another.",
+      "too_many_bookings": "You already have two upcoming bookings with this number. Contact the clinic for more.",
+      "rate_limited": "Too many attempts. Try again later.",
+      "captcha": "We couldn't verify you're not a robot. Try again.",
+      "forbidden": "Request not allowed.",
+      "not_found": "Booking isn't available.",
+      "invalid": "Check the details and try again.",
+      "unknown": "Couldn't complete the booking. Try again."
+    },
+    "manage": {
+      "title": "Your appointment",
+      "state": {
+        "pending": "Awaiting confirmation",
+        "confirmed": "Confirmed",
+        "cancelled": "Cancelled"
+      },
+      "heading": {
+        "pending": "We got your booking request",
+        "confirmed": "Your appointment is confirmed",
+        "cancelled": "This appointment was cancelled"
+      },
+      "note": {
+        "pending": "The clinic will confirm shortly. Keep this page to change or cancel.",
+        "confirmed": "See you then. Keep this page to change or cancel.",
+        "cancelled": "You can book a new appointment any time."
+      },
+      "service": "Service",
+      "when": "When",
+      "doctor": "Doctor",
+      "price": "Price",
+      "where": "Address",
+      "map": "Map",
+      "phone": "Phone",
+      "addToCalendar": "Add to calendar",
+      "change": "Change time",
+      "cancel": "Cancel appointment",
+      "pickNew": "Pick a new time",
+      "confirmChange": "Confirm change",
+      "back": "Back",
+      "cancelTitle": "Cancel this appointment?",
+      "cancelBody": "The time becomes available to others.",
+      "confirmCancel": "Yes, cancel",
+      "keep": "Keep it",
+      "tooLate": "It's too close to the appointment to change or cancel online. Please contact the clinic.",
+      "errors": {
+        "not_found": "We couldn't find this booking.",
+        "too_late": "It's too late to change online. Please contact the clinic.",
+        "slot_taken": "That time is no longer available. Pick another.",
+        "rate_limited": "Too many attempts. Try again later.",
+        "forbidden": "Request not allowed.",
+        "invalid": "Check the details and try again.",
+        "unknown": "Couldn't complete that. Try again."
+      }
+    }
+  },
+  "Booking": {
+    "approvals": {
+      "title": "Online bookings awaiting approval",
+      "approve": "Approve",
+      "decline": "Decline",
+      "newPatient": "New patient from online booking: check their details",
+      "unverified": "This patient registered through online booking and their details haven't been checked yet.",
+      "verify": "Mark verified",
+      "error": "Couldn't do that."
+    },
+    "settings": {
+      "title": "Online booking",
+      "back": "Settings",
+      "enabled": "Turn on online booking",
+      "enabledHint": "Patients book from the clinic's page without an account: just their name and phone.",
+      "link": "Booking link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "approval": "Bookings wait for reception's approval",
+      "approvalHint": "The recommended mode. Turn it off and bookings are confirmed at once.",
+      "notice": "Minimum notice",
+      "noNotice": "None",
+      "horizon": "How far ahead",
+      "buffer": "Gap between appointments",
+      "noBuffer": "None",
+      "doctors": "Doctors open to booking",
+      "doctorsHint": "Only the ticked doctors appear on the booking page.",
+      "services": "Services open to booking",
+      "servicesHint": "A service left unticked is hidden from patients.",
+      "inactive": "stopped",
+      "save": "Save",
+      "saved": "Saved",
+      "error": "Couldn't save. Check the options.",
+      "units": {
+        "hour": {
+          "one": "1 hour",
+          "two": "{n} hours",
+          "few": "{n} hours",
+          "many": "{n} hours"
+        },
+        "day": {
+          "one": "1 day",
+          "two": "{n} days",
+          "few": "{n} days",
+          "many": "{n} days"
+        },
+        "minute": {
+          "one": "1 minute",
+          "two": "{n} minutes",
+          "few": "{n} minutes",
+          "many": "{n} minutes"
+        }
+      }
     }
   }
 }

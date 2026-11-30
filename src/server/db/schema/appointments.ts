@@ -42,6 +42,10 @@ export const appointments = pgTable(
       .references(() => services.id),
     room: text("room"),
     /** The room it takes place in (optional). Two appointments in one room at once only warn. */
+    /** An online booking the clinic must approve first. The slot stays held meanwhile. */
+    pendingApproval: boolean("pending_approval").notNull().default(false),
+    /** SHA-256 of the secret in the patient's change/cancel link (the link itself is never stored). */
+    manageTokenHash: text("manage_token_hash"),
     /** Visits booked together with "repeat weekly" share this id (no table: it only groups them). */
     seriesId: uuid("series_id"),
     roomId: uuid("room_id").references((): AnyPgColumn => rooms.id),
@@ -65,6 +69,7 @@ export const appointments = pgTable(
     index("appointments_practitioner_start_idx").on(t.clinicId, t.practitionerId, t.startsAt),
     index("appointments_patient_idx").on(t.clinicId, t.patientId),
     index("appointments_series_idx").on(t.clinicId, t.seriesId),
+    index("appointments_manage_token_idx").on(t.manageTokenHash),
     check("appointments_time_order", sql`${t.endsAt} > ${t.startsAt}`),
     tenantIsolation(),
   ],

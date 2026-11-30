@@ -161,6 +161,8 @@ export const patients = pgTable(
     whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
     dataConsentAt: timestamp("data_consent_at", { withTimezone: true }),
     source: text("source").$type<"staff" | "online">().notNull().default("staff"),
+    /** Online patients are unverified until reception has checked the details (a call or a visit). */
+    onlineVerifiedAt: timestamp("online_verified_at", { withTimezone: true }),
     createdBy: uuid("created_by"),
     ...timestamps,
     deletedAt: deletedAt(),

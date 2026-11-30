@@ -1,0 +1,226 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useState } from "react";
+import { useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
+import { SlotPicker } from "./slot-picker";
+import { TurnstileWidget } from "./turnstile-widget";
+
+export type FlowService = {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  durationMin: number;
+  priceFils: number;
+};
+export type FlowDoctor = { id: string; name: string };
+
+const field =
+  "min-h-11 rounded-button border border-line-strong bg-surface px-3 py-2.5 text-[16px] focus:border-brand";
+const card = "rounded-card border border-line bg-surface p-5";
+
+/** The public booking page: service → practitioner → day and time → name and phone → confirm. */
+export function BookingFlow({
+  services,
+  doctors,
+  turnstileSiteKey,
+}: {
+  services: FlowService[];
+  doctors: FlowDoctor[];
+  turnstileSiteKey: string | null;
+}) {
+  const t = useTranslations("Book");
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const [serviceId, setServiceId] = useState<string | null>(services.length === 1 ? services[0].id : null);
+  const [doctorId, setDoctorId] = useState<string | null>(null);
+  const [start, setStart] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [whatsapp, setWhatsapp] = useState(true);
+  const [token, setToken] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onToken = useCallback((v: string | null) => setToken(v), []);
+  const service = services.find((s) => s.id === serviceId) ?? null;
+  const needsCaptcha = Boolean(turnstileSiteKey);
+  const ready = Boolean(
+    service && start && name.trim().length >= 2 && phone.trim() && consent && (!needsCaptcha || token),
+  );
+
+  async function submit() {
+    if (!service || !start) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceId: service.id,
+          practitionerId: doctorId,
+          startsAt: start,
+          name,
+          phone,
+          consent,
+          whatsappOptIn: whatsapp,
+          turnstileToken: token,
+        }),
+      });
+      const json = (await res.json()) as { ok: boolean; token?: string; error?: string };
+      if (json.ok && json.token) {
+        router.push(`/book/manage/${json.token}`);
+        return;
+      }
+      if (json.error === "slot_taken") setStart(null);
+      setError(
+        t.has(`errors.${json.error}`) ? t(`errors.${json.error}` as "errors.unknown") : t("errors.unknown"),
+      );
+    } catch {
+      setError(t("errors.unknown"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = (s: FlowService) => (locale === "en" && s.nameEn ? s.nameEn : s.nameAr);
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) void submit();
+      }}
+    >
+      <section className={card} aria-label={t("service")}>
+        <h2 className="mb-3 text-[17px] font-semibold">{t("service")}</h2>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {services.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={s.id === serviceId}
+              onClick={() => {
+                setServiceId(s.id);
+                setStart(null);
+              }}
+              className={`min-h-16 rounded-card border px-4 py-3 text-start ${s.id === serviceId ? "border-brand bg-brand-tint" : "border-line-strong hover:bg-surface-2"}`}
+            >
+              <span className="block text-[16px] font-medium">{label(s)}</span>
+              <span className="num block text-[14px] text-muted">
+                {t("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                {formatMoney(s.priceFils, locale)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {service && (
+        <section className={card} aria-label={t("when")}>
+          <h2 className="mb-3 text-[17px] font-semibold">{t("when")}</h2>
+          {doctors.length > 1 && (
+            <label className="mb-4 flex flex-col gap-1.5">
+              <span className="text-[14px] font-medium">{t("doctor")}</span>
+              <select
+                value={doctorId ?? ""}
+                onChange={(e) => {
+                  setDoctorId(e.target.value || null);
+                  setStart(null);
+                }}
+                className={field}
+              >
+                <option value="">{t("anyDoctor")}</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <SlotPicker
+            key={`${service.id}:${doctorId}`}
+            serviceId={service.id}
+            practitionerId={doctorId}
+            value={start}
+            onPick={setStart}
+          />
+        </section>
+      )}
+
+      {service && start && (
+        <section className={card} aria-label={t("you")}>
+          <h2 className="mb-3 text-[17px] font-semibold">{t("you")}</h2>
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[14px] font-medium">{t("name")}</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                required
+                maxLength={80}
+                className={field}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[14px] font-medium">{t("phone")}</span>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                dir="ltr"
+                required
+                placeholder="079 123 4567"
+                className={`${field} num text-start`}
+              />
+            </label>
+            {/* TODO(legal): final wording of the data-processing notice and where the data is stored (PLAN §11). */}
+            <label className="flex items-start gap-3 text-[15px]">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-1 size-5"
+              />
+              <span>{t("consent")}</span>
+            </label>
+            <label className="flex items-start gap-3 text-[15px]">
+              <input
+                type="checkbox"
+                checked={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.checked)}
+                className="mt-1 size-5"
+              />
+              <span>{t("whatsapp")}</span>
+            </label>
+            <TurnstileWidget siteKey={turnstileSiteKey} onToken={onToken} />
+            {error && (
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[15px] text-red-text">
+                {error}
+              </p>
+            )}
+            <p className="num text-[15px] text-muted">
+              {label(service)} · {formatDate(new Date(start), locale, { weekday: true })} ·{" "}
+              {formatTime(new Date(start), locale, { suffix: true })}
+            </p>
+            <button
+              type="submit"
+              disabled={!ready || busy}
+              className="min-h-12 rounded-button bg-brand px-6 py-3 text-[17px] font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+            >
+              {busy ? t("booking") : t("confirm")}
+            </button>
+          </div>
+        </section>
+      )}
+    </form>
+  );
+}

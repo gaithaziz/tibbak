@@ -1,0 +1,110 @@
+import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { ManageActions } from "@/features/booking/manage-actions";
+import { PublicShell } from "@/features/booking/public-shell";
+import { bookingByToken, loadPublicClinic } from "@/features/booking/service";
+import type { Locale } from "@/i18n/routing";
+import { formatDate, formatMoney, formatPhone, formatTime } from "@/lib/format";
+import { withTenant } from "@/server/db";
+import { getHostTarget } from "@/server/tenant";
+
+export async function generateMetadata() {
+  const t = await getTranslations("Book.manage");
+  return { title: t("title"), robots: { index: false, follow: false } };
+}
+
+export default function ManagePage({ params }: PageProps<"/[locale]/book/manage/[token]">) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-surface-3" />}>
+      <Manage params={params} />
+    </Suspense>
+  );
+}
+
+async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]">, "params">) {
+  const { token } = await params;
+  const target = await getHostTarget();
+  if (target.kind !== "clinic") notFound();
+  const clinic = await loadPublicClinic(target.slug);
+  if (!clinic) notFound();
+  const b = await withTenant(clinic.id, (tx) => bookingByToken(tx, clinic, token));
+  if (!b) notFound();
+  const t = await getTranslations("Book.manage");
+  const locale = (await getLocale()) as Locale;
+  const cancelled = b.status === "cancelled";
+  const state = cancelled ? "cancelled" : b.pending ? "pending" : "confirmed";
+  const service = locale === "en" && b.serviceNameEn ? b.serviceNameEn : b.serviceNameAr;
+  return (
+    <PublicShell clinic={clinic}>
+      <section className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
+        <div>
+          <span
+            className={`inline-flex rounded-full px-3 py-1 text-[14px] font-medium ${cancelled ? "bg-surface-2 text-muted" : b.pending ? "bg-amber-bg text-amber-text" : "bg-surface-2 text-good-text"}`}
+          >
+            {t(`state.${state}`)}
+          </span>
+          <h2 className="mt-3 text-[20px] font-semibold">{t(`heading.${state}`)}</h2>
+          <p className="mt-1 text-[15px] text-muted">{t(`note.${state}`)}</p>
+        </div>
+        <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-[16px]">
+          <dt className="text-muted">{t("service")}</dt>
+          <dd className="font-medium">{service}</dd>
+          <dt className="text-muted">{t("when")}</dt>
+          <dd className="num font-medium">
+            {formatDate(b.startsAt, locale, { weekday: true })} ·{" "}
+            {formatTime(b.startsAt, locale, { suffix: true })}
+          </dd>
+          <dt className="text-muted">{t("doctor")}</dt>
+          <dd>{b.practitionerName}</dd>
+          <dt className="text-muted">{t("price")}</dt>
+          <dd className="num">{formatMoney(b.priceFils, locale)}</dd>
+          {clinic.address && (
+            <>
+              <dt className="text-muted">{t("where")}</dt>
+              <dd>
+                {clinic.address}
+                {clinic.mapUrl && (
+                  <>
+                    {" "}
+                    <a
+                      href={clinic.mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-brand underline"
+                    >
+                      {t("map")}
+                    </a>
+                  </>
+                )}
+              </dd>
+            </>
+          )}
+          {clinic.phone && (
+            <>
+              <dt className="text-muted">{t("phone")}</dt>
+              <dd dir="ltr" className="num text-start">
+                <a href={`tel:${clinic.phone}`} className="text-brand">
+                  {formatPhone(clinic.phone)}
+                </a>
+              </dd>
+            </>
+          )}
+        </dl>
+        {!cancelled && (
+          <a
+            href={`/api/book/ics?t=${encodeURIComponent(token)}`}
+            className="self-start text-[15px] font-medium text-brand hover:underline"
+          >
+            {t("addToCalendar")}
+          </a>
+        )}
+        {b.canChange ? (
+          <ManageActions token={token} serviceId={b.serviceId} practitionerId={b.practitionerId} />
+        ) : (
+          !cancelled && <p className="text-[14px] text-muted">{t("tooLate")}</p>
+        )}
+      </section>
+    </PublicShell>
+  );
+}

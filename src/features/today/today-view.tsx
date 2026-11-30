@@ -36,6 +36,8 @@ type Props = {
   canWalkIn?: boolean;
   /** «تذكيرات للإرسال», a card under the schedule. */
   reminders?: ReactNode;
+  /** Online bookings waiting for approval, shown above the day's numbers. */
+  approvals?: ReactNode;
   locale: Locale;
 };
 
@@ -56,6 +58,7 @@ export async function TodayView({
   canCollect,
   canWalkIn,
   reminders,
+  approvals,
   locale,
 }: Props) {
   const t = await getTranslations("Today");
@@ -81,6 +84,8 @@ export async function TodayView({
           ) : undefined
         }
       />
+
+      {approvals && <div className="mb-4">{approvals}</div>}
 
       {/* Numbers first: the day at a glance (docs/DESIGN.md: dashboards open with visuals, not sentences). */}
       <div className="grid gap-4 lg:grid-cols-12">

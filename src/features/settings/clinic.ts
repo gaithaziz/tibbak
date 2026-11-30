@@ -149,7 +149,7 @@ export async function setupProgress(
     },
     { key: "services", done: Number(svc?.n ?? 0) > 0, href: "/settings/services" },
     { key: "team", done: Number(team?.n ?? 0) > 1, href: "/settings/team" },
-    { key: "booking", done: id.bookingEnabled, href: "/settings/clinic" },
+    { key: "booking", done: id.bookingEnabled, href: "/settings/booking" },
   ];
   return { steps, dismissed: id.setupDismissed };
 }

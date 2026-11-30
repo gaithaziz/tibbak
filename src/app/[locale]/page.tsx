@@ -19,6 +19,8 @@ import { setupProgress } from "@/features/settings/clinic";
 import { SetupChecklist } from "@/features/settings/setup-checklist";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { TodayView } from "@/features/today/today-view";
+import { PendingApprovals } from "@/features/booking/approvals";
+import { pendingApprovals } from "@/features/booking/service";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
 import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
@@ -83,6 +85,10 @@ async function Home() {
           if (!ctx.support) await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
           return listReminders(tx, actor, addDays(dateKey, 1));
         });
+        // Online bookings waiting for a yes or no (only roles that can book see them).
+        const approvals = can(ctx.member, "appointments.view_book", { ownedByMember: true })
+          ? await withTenant(ctx.clinic.id, (tx) => pendingApprovals(tx, actor))
+          : [];
         const canFlow: Record<string, boolean> = {};
         for (const p of data.options.practitioners) {
           canFlow[p.memberId] = can(ctx.member, "appointments.view_book", {
@@ -109,6 +115,11 @@ async function Home() {
               ranges={data.hours[weekdayOf(dateKey)] ?? []}
               firstFree={data.firstFree}
               canFlow={canFlow}
+              approvals={
+                <PendingApprovals
+                  rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
+                />
+              }
               reminders={
                 <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
               }
