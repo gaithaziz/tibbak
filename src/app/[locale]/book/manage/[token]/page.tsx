@@ -58,7 +58,7 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
       <section className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
         <div>
           <span
-            className={`inline-flex rounded-full px-3 py-1 text-[14px] font-medium ${cancelled ? "bg-surface-2 text-muted" : b.pending ? "bg-amber-bg text-amber-text" : "bg-surface-2 text-good-text"}`}
+            className={`inline-flex rounded-chip px-3 py-1 text-[14px] font-medium ${cancelled ? "bg-surface-2 text-muted" : b.pending ? "bg-amber-bg text-amber-text" : "bg-surface-2 text-good-text"}`}
           >
             {t(`state.${state}`)}
           </span>

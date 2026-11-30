@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { getPathname } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
+import { savedLocaleAction } from "./locale-actions";
 
 type ErrorKey = "invalid" | "invalidCode" | "rateLimited" | "unknown";
 type Step = "password" | "code" | "backup";
@@ -29,8 +30,10 @@ export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: bool
   const [pending, setPending] = useState(false);
 
   // Full load so the typed password and codes don't stay in memory in a hidden page.
-  function done() {
-    window.location.replace(getPathname({ href: "/", locale }));
+  // Opens in the language the person last chose, if they ever did.
+  async function done() {
+    const saved = await savedLocaleAction().catch(() => null);
+    window.location.replace(getPathname({ href: "/", locale: saved ?? locale }));
   }
 
   async function onPassword(event: FormEvent<HTMLFormElement>) {
@@ -47,7 +50,7 @@ export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: bool
     setPending(false);
     if (authError) return setError(errorFor(authError.status, "invalid"));
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) return setStep("code");
-    done();
+    await done();
   }
 
   async function onCode(event: FormEvent<HTMLFormElement>) {
@@ -63,7 +66,7 @@ export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: bool
         : await authClient.twoFactor.verifyBackupCode({ code, trustDevice });
     setPending(false);
     if (authError) return setError(errorFor(authError.status, "invalidCode"));
-    done();
+    await done();
   }
 
   const errorBox = error && (

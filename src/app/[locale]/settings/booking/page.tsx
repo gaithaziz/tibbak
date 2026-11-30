@@ -4,7 +4,6 @@ import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { BookingSettingsForm } from "@/features/booking/booking-settings-form";
 import { getBookingAdmin } from "@/features/booking/service";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { getEnv } from "@/server/env";
 import { can } from "@/server/permissions/can";
@@ -31,10 +30,7 @@ export default function BookingSettingsPage() {
           const scheme = base.startsWith("localhost") ? "http" : "https";
           return (
             <Page narrow="lg">
-              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
-                ‹ {t("back")}
-              </Link>
-              <PageHeader title={t("title")} />
+              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
               <BookingSettingsForm
                 initial={data.settings}
                 services={data.services}

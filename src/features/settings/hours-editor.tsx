@@ -62,7 +62,7 @@ export function HoursEditor({
           return (
             <li
               key={day}
-              className="grid min-h-16 items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"
+              className="grid min-h-14 items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"
             >
               <label className="flex items-center gap-3">
                 <input
@@ -74,7 +74,9 @@ export function HoursEditor({
                     setHours((h) => ({ ...h, [day]: e.target.checked ? [["09:00", "17:00"]] : [] }));
                   }}
                 />
-                <span className="text-[16px] font-medium">{t(`days.${day}`)}</span>
+                <span className={`text-[16px] ${open ? "font-medium" : "text-muted"}`}>
+                  {t(`days.${day}`)}
+                </span>
               </label>
               {open ? (
                 <>
@@ -133,7 +135,7 @@ export function HoursEditor({
                   })}
                 </>
               ) : (
-                <span className="text-[14px] text-muted sm:col-span-2">{t("closed")}</span>
+                <span className="text-[14px] text-faint sm:col-span-2">{t("closed")}</span>
               )}
             </li>
           );
@@ -144,7 +146,7 @@ export function HoursEditor({
           {problem}
         </p>
       )}
-      <div className="mt-5 flex items-center gap-3">
+      <div className="sticky bottom-0 mt-5 -mx-4 flex items-center gap-3 border-t border-line bg-surface-3 px-4 py-3 sm:mx-0 sm:px-0">
         <button
           type="button"
           onClick={save}

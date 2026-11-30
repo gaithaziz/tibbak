@@ -36,25 +36,29 @@ export function PackPicker({
       }}
     >
       <p className="text-[14px] text-muted">{t("hint")}</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      {drafts.length > 0 && (
+        <p className="rounded-control border border-amber-line bg-amber-bg px-3 py-2 text-[13px] text-amber-text">
+          {t("draft")}
+        </p>
+      )}
+      <ul className="divide-y divide-line-soft rounded-card border border-line">
         {keys.map((k) => (
-          <label
-            key={k}
-            className="flex cursor-pointer flex-col gap-1 rounded-card border border-line p-4 has-[:checked]:border-brand has-[:checked]:bg-brand-tint"
-          >
-            <span className="flex items-center gap-2 font-medium">
+          <li key={k}>
+            <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-surface-3 has-[:checked]:bg-surface-2">
               <input type="radio" name="pack" value={k} checked={value === k} onChange={() => setValue(k)} />
-              {t(`names.${k}`)}
-            </span>
-            <span className="text-[13px] text-muted">{t(`descriptions.${k}`)}</span>
-            {drafts.includes(k) && (
-              <span className="self-start rounded-chip bg-amber-bg px-2 py-0.5 text-[12px] font-medium text-amber-text">
-                {t("draft")}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{t(`names.${k}`)}</span>
+                <span className="block text-[13px] text-muted">{t(`descriptions.${k}`)}</span>
               </span>
-            )}
-          </label>
+              {drafts.length < keys.length && drafts.includes(k) && (
+                <span className="rounded-chip bg-amber-bg px-2 py-0.5 text-[12px] font-medium text-amber-text">
+                  {t("draftShort")}
+                </span>
+              )}
+            </label>
+          </li>
         ))}
-      </div>
+      </ul>
       <div className="flex items-center gap-3">
         <button
           type="submit"

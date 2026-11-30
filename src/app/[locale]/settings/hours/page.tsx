@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { HoursEditor } from "@/features/settings/hours-editor";
 import { getBranchHours } from "@/features/settings/service";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 
@@ -28,10 +27,11 @@ export default function HoursPage() {
           const branch = await withTenant(ctx.clinic.id, (tx) => getBranchHours(tx, actor));
           return (
             <Page narrow="lg">
-              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
-                ‹ {t("back")}
-              </Link>
-              <PageHeader title={t("title")} meta={branch?.name} />
+              <PageHeader
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+                meta={branch?.name}
+              />
               {branch ? (
                 <HoursEditor initial={branch.hours} />
               ) : (

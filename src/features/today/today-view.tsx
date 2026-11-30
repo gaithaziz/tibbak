@@ -36,14 +36,19 @@ type Props = {
   canWalkIn?: boolean;
   /** «تذكيرات للإرسال», a card under the schedule. */
   reminders?: ReactNode;
+  /** Reminders still to send (the tab count). */
+  reminderCount?: number;
   /** Online bookings waiting for approval, shown above the day's numbers. */
   approvals?: ReactNode;
+  /** Which list the tabs show under the schedule. */
+  tab?: "coming" | "reminders";
   locale: Locale;
 };
 
 const action = "inline-flex min-h-9 items-center rounded-button px-3.5 text-[14px] font-medium";
 const primary = `${action} bg-brand text-white hover:bg-brand-hover`;
 const secondary = `${action} border border-line-strong hover:bg-surface-2`;
+const quiet = `${action} text-muted hover:bg-surface-2 hover:text-ink`;
 
 export async function TodayView({
   dateKey,
@@ -58,11 +63,14 @@ export async function TodayView({
   canCollect,
   canWalkIn,
   reminders,
+  reminderCount = 0,
   approvals,
+  tab = "coming",
   locale,
 }: Props) {
   const t = await getTranslations("Today");
   const ta = await getTranslations("Appointments");
+  const tr = await getTranslations("Reminders");
   const { columns, counts, longestWait } = buildToday(appointments, now, DEFAULT_AMBER_MIN, unpaid);
   const n = (v: number) => formatNumber(v, locale);
   const doctor = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
@@ -88,61 +96,73 @@ export async function TodayView({
       {approvals && <div className="mb-4">{approvals}</div>}
 
       {/* Numbers first: the day at a glance (docs/DESIGN.md: dashboards open with visuals, not sentences). */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
-        <Card label={t("summary")} className="col-span-2 p-5 lg:col-span-6">
-          <div className="mb-4 flex items-baseline gap-2">
-            <span className="num text-[30px] font-semibold leading-none">{n(counts.total)}</span>
-            <span className="text-[15px] text-muted">{t("appointmentsToday")}</span>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Card label={t("summary")} className="lg:col-span-12">
+          <div
+            className={`grid sm:[&>*+*]:border-s sm:[&>*+*]:border-line max-sm:divide-y max-sm:divide-line ${
+              collected === null
+                ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+                : "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+            }`}
+          >
+            <div className="p-5">
+              <div className="mb-4 flex items-baseline gap-2">
+                <span className="num text-[28px] font-semibold leading-none">{n(counts.total)}</span>
+                <span className="text-[15px] text-muted">{t("appointmentsToday")}</span>
+              </div>
+              <SegmentedBar
+                numberFormat={n}
+                segments={[
+                  {
+                    key: "coming",
+                    label: t("columns.coming"),
+                    value: counts.coming,
+                    className: "bg-surface-2 border border-line-strong text-ink",
+                  },
+                  {
+                    key: "waiting",
+                    label: t("columns.waiting"),
+                    value: counts.waiting,
+                    className: "bg-ink-2 text-white",
+                  },
+                  {
+                    key: "withDoctor",
+                    label: t("columns.withDoctor"),
+                    value: counts.withDoctor,
+                    className: "bg-brand text-white",
+                  },
+                  { key: "done", label: t("done"), value: counts.done, className: "bg-done text-ink-2" },
+                  {
+                    key: "noShow",
+                    label: ta("status.no_show"),
+                    value: counts.noShow,
+                    className: "bg-red-fill text-white",
+                  },
+                ]}
+              />
+            </div>
+            <div className="p-5">
+              <p className="text-[14px] text-muted">{t("firstFree")}</p>
+              <p className="num mt-2 text-[28px] font-semibold leading-none">
+                {firstFree ? formatTime(firstFree.start, locale) : "—"}
+              </p>
+              <p className="mt-2 truncate text-[14px] text-muted">
+                {firstFree ? doctor(firstFree.practitionerId) : t("noFree")}
+              </p>
+            </div>
+            {collected !== null && (
+              <div className="p-5">
+                <p className="text-[14px] text-muted">{t("collectedToday")}</p>
+                <p className="num mt-2 whitespace-nowrap text-[28px] font-semibold leading-none">
+                  {formatMoney(collected, locale)}
+                </p>
+                <p className="mt-2 text-[14px] text-muted">
+                  {t("toPayCount", { n: n(columns.toPay.length) })}
+                </p>
+              </div>
+            )}
           </div>
-          <SegmentedBar
-            numberFormat={n}
-            segments={[
-              {
-                key: "coming",
-                label: t("columns.coming"),
-                value: counts.coming,
-                className: "bg-surface-2 border border-line-strong text-ink",
-              },
-              {
-                key: "waiting",
-                label: t("columns.waiting"),
-                value: counts.waiting,
-                className: "bg-ink-2 text-white",
-              },
-              {
-                key: "withDoctor",
-                label: t("columns.withDoctor"),
-                value: counts.withDoctor,
-                className: "bg-brand text-white",
-              },
-              { key: "done", label: t("done"), value: counts.done, className: "bg-done text-ink-2" },
-              {
-                key: "noShow",
-                label: ta("status.no_show"),
-                value: counts.noShow,
-                className: "bg-red-fill text-white",
-              },
-            ]}
-          />
         </Card>
-        <Card className={`p-4 sm:p-5 ${collected === null ? "col-span-2 lg:col-span-6" : "lg:col-span-3"}`}>
-          <p className="text-[14px] text-muted">{t("firstFree")}</p>
-          <p className="num mt-2 text-[30px] font-semibold leading-none">
-            {firstFree ? formatTime(firstFree.start, locale) : "—"}
-          </p>
-          <p className="mt-2 truncate text-[14px] text-muted">
-            {firstFree ? doctor(firstFree.practitionerId) : t("noFree")}
-          </p>
-        </Card>
-        {collected !== null && (
-          <Card className="p-4 sm:p-5 lg:col-span-3">
-            <p className="text-[14px] text-muted">{t("collectedToday")}</p>
-            <p className="num mt-2 whitespace-nowrap text-[30px] font-semibold leading-none">
-              {formatMoney(collected, locale)}
-            </p>
-            <p className="mt-2 text-[14px] text-muted">{t("toPayCount", { n: n(columns.toPay.length) })}</p>
-          </Card>
-        )}
 
         {/* The schedule is the one rich moment on the page: the full width, so a whole day fits without scrolling. */}
         <div className="col-span-2 min-w-0 max-lg:order-2 lg:col-span-12">
@@ -158,53 +178,70 @@ export async function TodayView({
 
         {/* Main column: who is coming next, and tomorrow's reminders. */}
         <div className="col-span-2 flex min-w-0 flex-col gap-4 max-lg:order-3 lg:col-span-8">
-          <Card title={t("columns.coming")} count={n(columns.coming.length)} bodyClassName="">
-            {columns.coming.length === 0 ? (
-              <EmptyRow>{appointments.length === 0 ? t("emptyTitle") : t("columnEmpty")}</EmptyRow>
-            ) : (
-              <ul className="divide-y divide-line-soft">
-                {columns.coming.map((a) => {
-                  const unconfirmed =
-                    a.status === "booked" && a.startsAt.getTime() - now.getTime() < 24 * 3_600_000;
-                  return (
-                    <li
-                      key={a.id}
-                      className="grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3 hover:bg-surface-3"
-                    >
-                      <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2">
-                          <Link
-                            href={`/patients?p=${a.patient.id}`}
-                            className="truncate text-[16px] font-medium hover:underline"
-                          >
-                            {name(a)}
-                          </Link>
-                          {a.patient.allergies.length > 0 && (
-                            <span className="shrink-0 rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
-                              {ta("allergyShort")}
-                            </span>
-                          )}
-                        </p>
-                        <p className="truncate text-[14px] text-muted">
-                          {service(a)} · {doctor(a.practitionerId)}
-                          {unconfirmed && <span className="text-amber-text"> · {t("unconfirmed")}</span>}
-                        </p>
-                      </div>
-                      {canFlow[a.practitionerId] && (
-                        <div className="flex items-center gap-2">
-                          {a.status === "booked" && <ConfirmButton id={a.id} className={secondary} />}
-                          <FlowButton id={a.id} kind="arrive" className={primary} />
+          <nav aria-label={t("lists")} className="flex gap-1 border-b border-line">
+            {(["coming", "reminders"] as const).map((k) => (
+              <Link
+                key={k}
+                href={{ pathname: "/", query: { tab: k } }}
+                aria-current={tab === k ? "page" : undefined}
+                className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+              >
+                {k === "coming" ? t("columns.coming") : tr("title")}
+                <span className="num ms-2 text-[13px] text-muted">
+                  {n(k === "coming" ? columns.coming.length : reminderCount)}
+                </span>
+              </Link>
+            ))}
+          </nav>
+          {tab === "coming" && (
+            <Card bodyClassName="">
+              {columns.coming.length === 0 ? (
+                <EmptyRow>{appointments.length === 0 ? t("emptyTitle") : t("columnEmpty")}</EmptyRow>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {columns.coming.map((a, i) => {
+                    const unconfirmed =
+                      a.status === "booked" && a.startsAt.getTime() - now.getTime() < 24 * 3_600_000;
+                    return (
+                      <li
+                        key={a.id}
+                        className="grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3 hover:bg-surface-3"
+                      >
+                        <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2">
+                            <Link
+                              href={`/patients?p=${a.patient.id}`}
+                              className="truncate text-[16px] font-medium hover:underline"
+                            >
+                              {name(a)}
+                            </Link>
+                            {a.patient.allergies.length > 0 && (
+                              <span className="shrink-0 rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                                {ta("allergyShort")}
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate text-[14px] text-muted">
+                            {service(a)} · {doctor(a.practitionerId)}
+                            {unconfirmed && <span className="text-amber-text"> · {t("unconfirmed")}</span>}
+                          </p>
                         </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-
-          {reminders}
+                        {canFlow[a.practitionerId] && (
+                          <div className="flex items-center gap-2">
+                            {a.status === "booked" && <ConfirmButton id={a.id} className={quiet} />}
+                            {/* One filled action: the next visit. The rest stay outlined. */}
+                            <FlowButton id={a.id} kind="arrive" className={i === 0 ? primary : secondary} />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+          )}
+          {tab === "reminders" && reminders}
         </div>
 
         {/* Rail: who is in the building right now, in the order the visit moves. */}
@@ -226,6 +263,7 @@ export async function TodayView({
             {inQueue === 0 && <EmptyRow>{t("queueEmpty")}</EmptyRow>}
             <QueueGroup title={t("columns.waiting")} rows={columns.waiting} tint>
               {(a) => {
+                const first = columns.waiting[0]?.id === a.id;
                 const wait = waitingMinutes(a.arrivedAt, now);
                 const amber = wait > DEFAULT_AMBER_MIN;
                 return (
@@ -240,7 +278,9 @@ export async function TodayView({
                       </span>
                     }
                   >
-                    {canFlow[a.practitionerId] && <FlowButton id={a.id} kind="call_in" className={primary} />}
+                    {canFlow[a.practitionerId] && (
+                      <FlowButton id={a.id} kind="call_in" className={first ? primary : secondary} />
+                    )}
                   </QueueRow>
                 );
               }}
@@ -298,7 +338,7 @@ function QueueGroup({
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className={`border-b border-line-soft last:border-b-0 ${tint ? "bg-[#FFFBF2]" : ""}`}>
+    <div className={`border-b border-line-soft last:border-b-0 ${tint ? "bg-amber-bg" : ""}`}>
       <h3 className="flex items-center gap-2 px-5 pt-4 text-[14px] font-medium text-muted">
         {title}
         <span className="num">{rows.length}</span>
@@ -322,7 +362,7 @@ function QueueRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-16 items-center gap-3 px-5 py-2.5">
+    <li className="flex min-h-14 items-center gap-3 px-5 py-2">
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2">
           <Link
@@ -338,8 +378,10 @@ function QueueRow({
             />
           )}
         </p>
-        <p className="truncate text-[14px] text-muted">{sub}</p>
-        {status && <p className="text-[14px]">{status}</p>}
+        <p className="truncate text-[14px] text-muted">
+          {sub}
+          {status && <> · {status}</>}
+        </p>
       </div>
       {children}
     </li>

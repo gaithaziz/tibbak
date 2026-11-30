@@ -257,7 +257,7 @@ function BlocksCard({
         ))}
       </ul>
       <form
-        className="grid gap-3 rounded-card border border-line p-4 sm:grid-cols-2"
+        className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           submit();

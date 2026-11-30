@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/components/language-switch";
 import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -31,15 +32,16 @@ import { ClinicFinder } from "@/features/auth/clinic-finder";
 import { getEnv } from "@/server/env";
 import { getHostTarget } from "@/server/tenant";
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Home />
+      <Home searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Home() {
+async function Home({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await searchParams;
   const target = await getHostTarget();
   // An unknown address (an IP, a mistyped domain) gets the same clinic finder, so "home" always leads somewhere.
   if (target.kind === "root" || target.kind === "unknown") return <Landing />;
@@ -123,6 +125,8 @@ async function Home() {
                   rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
                 />
               }
+              tab={sp.tab === "reminders" ? "reminders" : "coming"}
+              reminderCount={reminderRows.filter((r) => r.status === "pending_manual").length}
               reminders={
                 <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
               }
@@ -144,7 +148,8 @@ async function Landing() {
   const baseDomain = getEnv().APP_BASE_DOMAIN;
   const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-1 px-4">
+    <main className="relative flex min-h-screen flex-col items-center justify-center gap-1 px-4">
+      <LanguageSwitch className="absolute end-4 top-4 inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
       <span className="inline-flex size-12 items-center justify-center rounded-button bg-brand text-xl font-semibold text-white">
         ط
       </span>

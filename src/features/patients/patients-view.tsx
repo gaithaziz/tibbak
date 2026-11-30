@@ -107,11 +107,10 @@ export async function PatientList({
           {/* Column headings only where there are columns (tablet and up). */}
           <div
             aria-hidden
-            className="hidden grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_9rem] gap-x-4 border-b border-line px-4 py-2.5 text-[13px] text-muted sm:grid"
+            className="hidden grid-cols-[4.5rem_minmax(0,1fr)_9rem] gap-x-4 border-b border-line px-4 py-2.5 text-[13px] text-muted sm:grid"
           >
             <span>{t("fileNo")}</span>
             <span>{t("nameCol")}</span>
-            <span>{t("alerts")}</span>
             <span className="text-end">{t("phone")}</span>
           </div>
           <ul className="divide-y divide-line-soft">
@@ -119,17 +118,17 @@ export async function PatientList({
               <li key={p.id}>
                 <Link
                   href={hrefFor(q, page, p.id)}
-                  className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_9rem]"
+                  className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]"
                 >
                   <span className="num text-[14px] text-muted sm:order-none">
                     {formatFileNo(p.fileNo, locale)}
                   </span>
-                  <span className="min-w-0 flex-1 basis-40 truncate text-[16px] font-medium sm:basis-auto">
-                    {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
-                  </span>
-                  <span className="min-w-0">
+                  <span className="flex min-w-0 flex-1 basis-40 items-center gap-2 sm:basis-auto">
+                    <span className="truncate text-[16px] font-medium">
+                      {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
+                    </span>
                     {p.alerts.allergies.length > 0 && (
-                      <span className="inline-block max-w-full truncate rounded-chip bg-red-bg px-2 py-0.5 align-middle text-[13px] text-red-text">
+                      <span className="max-w-[40%] shrink-0 truncate rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                         {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
                       </span>
                     )}
@@ -141,27 +140,29 @@ export async function PatientList({
               </li>
             ))}
           </ul>
+          {(page > 1 || hasNext) && (
+            <nav
+              aria-label={t("pagination")}
+              className="flex items-center justify-between border-t border-line px-4 py-2.5 text-[14px]"
+            >
+              {page > 1 ? (
+                <Link href={hrefFor(q, page - 1)} className="text-muted hover:text-ink">
+                  {t("prev")}
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="num text-muted">{formatNumber(page, locale)}</span>
+              {hasNext ? (
+                <Link href={hrefFor(q, page + 1)} className="text-muted hover:text-ink">
+                  {t("next")}
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </div>
-      )}
-
-      {(page > 1 || hasNext) && (
-        <nav aria-label={t("pagination")} className="mt-4 flex items-center justify-between text-[14px]">
-          {page > 1 ? (
-            <Link href={hrefFor(q, page - 1)} className="text-muted hover:text-ink">
-              {t("prev")}
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="num text-muted">{formatNumber(page, locale)}</span>
-          {hasNext ? (
-            <Link href={hrefFor(q, page + 1)} className="text-muted hover:text-ink">
-              {t("next")}
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
       )}
     </Page>
   );

@@ -160,64 +160,50 @@ export async function RecordView({
         </section>
       )}
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <aside
-          aria-label={t("details")}
-          className="self-start rounded-card border border-line bg-surface p-5"
-        >
-          {summary && (
-            <dl className="mb-4 grid grid-cols-1 gap-3 border-b border-line-soft pb-4 text-[15px]">
-              <div>
-                <dt className="text-[13px] text-muted">{t("summary.next")}</dt>
-                <dd className="num font-medium">
-                  {summary.next
-                    ? `${formatDate(summary.next.at, locale, { weekday: true, withYear: false })} · ${formatTime(summary.next.at, locale)}`
-                    : t("summary.none")}
-                </dd>
-                {summary.next && <dd className="text-[14px] text-muted">{summary.next.service}</dd>}
-              </div>
-              <div>
-                <dt className="text-[13px] text-muted">{t("summary.last")}</dt>
-                <dd className="num">
-                  {summary.last ? formatDate(summary.last.at, locale) : t("summary.none")}
-                </dd>
-              </div>
-              {summary.balanceFils !== null && (
-                <div>
-                  <dt className="text-[13px] text-muted">{t("summary.balance")}</dt>
-                  <dd
-                    className={`num text-[18px] font-semibold ${summary.balanceFils > 0 ? "text-amber-text" : ""}`}
-                  >
-                    {formatMoney(summary.balanceFils, locale)}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          )}
-          <h2 className="text-[16px] font-semibold">{t("details")}</h2>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
-            <dt className="text-muted">{tp("phone")}</dt>
-            <dd dir="ltr" className="num text-start">
-              {formatPhone(patient.phone)}
-            </dd>
-            {patient.sex && (
-              <>
-                <dt className="text-muted">{tp("sex")}</dt>
-                <dd>{tp(patient.sex)}</dd>
-              </>
-            )}
-            {patient.dob && (
-              <>
-                <dt className="text-muted">{tp("dob")}</dt>
-                <dd className="num">{formatDate(new Date(`${patient.dob}T12:00:00Z`), locale)}</dd>
-                <dt className="text-muted">{tp("age")}</dt>
-                <dd className="num">{formatAge(patient.dob, now, locale)}</dd>
-              </>
-            )}
-          </dl>
-        </aside>
+      <section
+        aria-label={t("details")}
+        className="mt-5 grid grid-cols-2 rounded-card border border-line bg-surface text-[15px] max-sm:[&>*:nth-child(n+3)]:border-t max-sm:[&>*:nth-child(even)]:border-s max-sm:[&>*]:border-line sm:grid-cols-4 sm:[&>*+*]:border-s sm:[&>*+*]:border-line"
+      >
+        <div className="p-4">
+          <p className="text-[13px] text-muted">{t("summary.next")}</p>
+          <p className="num font-medium">
+            {summary.next
+              ? `${formatDate(summary.next.at, locale, { weekday: true, withYear: false })} · ${formatTime(summary.next.at, locale)}`
+              : t("summary.none")}
+          </p>
+          {summary.next && <p className="truncate text-[14px] text-muted">{summary.next.service}</p>}
+        </div>
+        <div className="p-4">
+          <p className="text-[13px] text-muted">{t("summary.last")}</p>
+          <p className="num">{summary.last ? formatDate(summary.last.at, locale) : t("summary.none")}</p>
+        </div>
+        {summary.balanceFils !== null && (
+          <div className="p-4">
+            <p className="text-[13px] text-muted">{t("summary.balance")}</p>
+            <p className={`num font-semibold ${summary.balanceFils > 0 ? "text-amber-text" : ""}`}>
+              {formatMoney(summary.balanceFils, locale)}
+            </p>
+          </div>
+        )}
+        <div className="p-4">
+          <p className="text-[13px] text-muted">{tp("phone")}</p>
+          <p dir="ltr" className="num text-start">
+            {formatPhone(patient.phone)}
+          </p>
+          <p className="num text-[14px] text-muted">
+            {[patient.sex ? tp(patient.sex) : null, patient.dob ? formatAge(patient.dob, now, locale) : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      </section>
+
+      <div className="mt-6">
         <div className="min-w-0">
-          <nav aria-label={t("tabsLabel")} className="flex flex-wrap gap-x-1 border-b border-line">
+          <nav
+            aria-label={t("tabsLabel")}
+            className="mb-5 flex gap-x-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
+          >
             {tabs.map(([key, label]) => (
               <Link
                 key={key}

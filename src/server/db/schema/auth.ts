@@ -22,6 +22,8 @@ export const users = pgTable("users", {
    * the platform gives the person a role in another clinic, so no clinic can reset a shared account.
    */
   managedByClinicId: uuid("managed_by_clinic_id"),
+  /** The language this person chose with the language switch ('ar' | 'en'); null until they choose. */
+  locale: text("locale"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

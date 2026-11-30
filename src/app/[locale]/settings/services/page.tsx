@@ -5,7 +5,6 @@ import { ActiveToggle } from "@/features/settings/active-toggle";
 import { listServices } from "@/features/settings/service";
 import { ServiceFormDialog } from "@/features/settings/service-form";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
@@ -29,11 +28,9 @@ export default function ServicesPage() {
           };
           const rows = await withTenant(ctx.clinic.id, (tx) => listServices(tx, actor));
           return (
-            <Page>
-              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
-                ‹ {t("back")}
-              </Link>
+            <Page narrow="xl">
               <PageHeader
+                back={{ href: "/settings", label: t("back") }}
                 title={t("title")}
                 actions={
                   <ServiceFormDialog triggerClassName="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover" />

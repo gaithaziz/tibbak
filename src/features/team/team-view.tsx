@@ -200,7 +200,7 @@ export function MemberRow({ row, isSelf }: { row: Row; isSelf: boolean }) {
           {row.email}
         </span>
         {disabled && (
-          <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] text-muted">
+          <span className="rounded-chip bg-surface-2 px-2.5 py-0.5 text-[13px] text-muted">
             {t("disabled")}
           </span>
         )}

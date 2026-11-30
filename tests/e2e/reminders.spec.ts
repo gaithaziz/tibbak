@@ -34,7 +34,7 @@ test("tomorrow's appointment shows in the reminder list and sending it by WhatsA
   await dialog.getByRole("button", { name: msg(locale, "Appointments.new.book") }).click();
   await expect(dialog).toBeHidden();
 
-  await page.reload();
+  await page.goto(url(locale, "/?tab=reminders"));
   const reminders = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: msg(locale, "Reminders.title") }) });

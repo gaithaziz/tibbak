@@ -9,8 +9,8 @@ import { localToUtc } from "@/lib/tz";
 type Day = { day: string; free: string[]; taken: string[] };
 
 /**
- * Day strip and time grid for one service (and optionally one practitioner), fed by the public slots API. Taken times
- * are shown struck through; nothing else about other patients is ever exposed.
+ * Day strip and time grid for one service (and optionally one practitioner), fed by the public slots API. Only open times
+ * are listed; nothing about other patients is ever exposed.
  */
 export function SlotPicker({
   serviceId,
@@ -78,9 +78,8 @@ export function SlotPicker({
   const noon = (d: string) => localToUtc(d, 12 * 60);
   // A grid for another day is stale: show "loading" until this day's arrives.
   const current = grid && grid.day === day ? grid : null;
-  const all = current
-    ? [...current.free.map((s) => ({ s, taken: false })), ...current.taken.map((s) => ({ s, taken: true }))]
-    : [];
+  // Only open times: a wall of struck-through slots hides the few that are free.
+  const all = current ? current.free.map((s) => ({ s, taken: false })) : [];
   all.sort((a, b) => a.s.localeCompare(b.s));
 
   return (

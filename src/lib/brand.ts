@@ -84,7 +84,7 @@ export function deriveBrand(input: string): Brand {
   }
   if (contrastWithWhite(brand) < MIN_CONTRAST) return fallback();
   const hover = rgbToHex(lchToRgb({ ...lch, l: Math.max(0.2, lch.l - 0.07) }));
-  const tint = rgbToHex(lchToRgb({ l: 0.96, c: Math.min(lch.c, 0.03), h: lch.h }));
+  const tint = rgbToHex(lchToRgb({ l: 0.96, c: Math.min(lch.c, 0.012), h: lch.h }));
   return { brand, hover, tint, adjusted, fellBack: false };
 }
 

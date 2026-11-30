@@ -248,7 +248,7 @@ export function CollectDialog({
                       type="button"
                       aria-pressed={method === k}
                       onClick={() => setMethod(k)}
-                      className={`rounded-chip px-2 py-2 ${method === k ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+                      className={`rounded-chip px-2 py-2 ${method === k ? "bg-surface font-medium ring-1 ring-line-strong" : "text-muted"}`}
                     >
                       {t(`methods.${k}`)}
                     </button>

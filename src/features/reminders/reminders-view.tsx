@@ -19,10 +19,9 @@ export async function RemindersToSend({
   const t = await getTranslations("Reminders");
   // Patients get the message in Arabic whatever language the staff use.
   const ta = await getTranslations({ locale: "ar", namespace: "Reminders" });
-  const pending = rows.filter((r) => r.status === "pending_manual").length;
 
-  return (
-    <Card title={t("title")} count={pending}>
+  const list = (
+    <>
       {rows.length === 0 ? (
         <p className="px-5 py-6 text-[14px] text-muted">{t("empty")}</p>
       ) : (
@@ -68,6 +67,13 @@ export async function RemindersToSend({
           })}
         </ul>
       )}
-    </Card>
+    </>
+  );
+  // The tab above is the visible title; the heading stays for screen readers.
+  return (
+    <section>
+      <h2 className="sr-only">{t("title")}</h2>
+      <Card>{list}</Card>
+    </section>
   );
 }

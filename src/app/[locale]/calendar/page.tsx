@@ -160,7 +160,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                           key={v}
                           href={link(dateKey, v)}
                           aria-current={v === view ? "page" : undefined}
-                          className={`rounded-chip px-3 py-1 ${v === view ? "bg-surface font-medium text-ink shadow-sm" : "text-muted"}`}
+                          className={`rounded-chip px-3 py-1 ${v === view ? "bg-surface font-medium text-ink ring-1 ring-line-strong" : "text-muted"}`}
                         >
                           {t(v)}
                         </Link>

@@ -150,62 +150,64 @@ export function BookingSettingsForm({
         </label>
       </section>
 
-      <section className={card} aria-label={t("doctors")}>
-        <h2 className="mb-1 text-[16px] font-semibold">{t("doctors")}</h2>
-        <p className="mb-3 text-[14px] text-muted">{t("doctorsHint")}</p>
-        <ul className="flex flex-col gap-2">
-          {practitioners.map((p) => (
-            <li key={p.id}>
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(p.id)}
-                  onChange={(e) => {
-                    const next = e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id);
-                    set("practitionerIds", next.length === practitioners.length ? null : next);
-                  }}
-                  className="size-5"
-                />
-                {p.name}
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <section className={card} aria-label={t("doctors")}>
+          <h2 className="mb-1 text-[16px] font-semibold">{t("doctors")}</h2>
+          <p className="mb-3 text-[14px] text-muted">{t("doctorsHint")}</p>
+          <ul className="flex flex-col gap-2">
+            {practitioners.map((p) => (
+              <li key={p.id}>
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(p.id)}
+                    onChange={(e) => {
+                      const next = e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id);
+                      set("practitionerIds", next.length === practitioners.length ? null : next);
+                    }}
+                    className="size-5"
+                  />
+                  {p.name}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className={card} aria-label={t("services")}>
-        <h2 className="mb-1 text-[16px] font-semibold">{t("services")}</h2>
-        <p className="mb-3 text-[14px] text-muted">{t("servicesHint")}</p>
-        <ul className="flex flex-col gap-2">
-          {services.map((svc) => (
-            <li key={svc.id} className={svc.active ? "" : "text-faint"}>
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  defaultChecked={svc.bookable}
-                  disabled={!svc.active}
-                  onChange={(e) =>
-                    start(async () => {
-                      await setServiceBookableAction({ id: svc.id, bookable: e.target.checked });
-                      router.refresh();
-                    })
-                  }
-                  className="size-5"
-                />
-                {svc.nameAr}
-                {!svc.active && <span className="text-[13px]">· {t("inactive")}</span>}
-              </label>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section className={card} aria-label={t("services")}>
+          <h2 className="mb-1 text-[16px] font-semibold">{t("services")}</h2>
+          <p className="mb-3 text-[14px] text-muted">{t("servicesHint")}</p>
+          <ul className="flex flex-col gap-2">
+            {services.map((svc) => (
+              <li key={svc.id} className={svc.active ? "" : "text-faint"}>
+                <label className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    defaultChecked={svc.bookable}
+                    disabled={!svc.active}
+                    onChange={(e) =>
+                      start(async () => {
+                        await setServiceBookableAction({ id: svc.id, bookable: e.target.checked });
+                        router.refresh();
+                      })
+                    }
+                    className="size-5"
+                  />
+                  {svc.nameAr}
+                  {!svc.active && <span className="text-[13px]">· {t("inactive")}</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       {error && (
         <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
           {error}
         </p>
       )}
-      <div className="flex items-center gap-3">
+      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-surface-3 px-4 py-3 sm:mx-0 sm:px-0">
         <button
           type="button"
           disabled={pending}
