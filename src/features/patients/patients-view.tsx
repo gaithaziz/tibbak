@@ -73,14 +73,14 @@ export async function PatientList({
         title={t("title")}
         actions={
           <>
-            <form action="/patients" role="search" className="flex">
+            <form action="/patients" role="search" className="flex min-w-0 flex-1 sm:flex-none">
               <input
                 type="search"
                 name="q"
                 defaultValue={q}
                 placeholder={t("searchPlaceholder")}
                 aria-label={t("searchLabel")}
-                className="w-72 rounded-button border border-line-strong px-3 py-2 text-start focus:border-brand"
+                className="w-full min-w-0 rounded-button border border-line-strong px-3 py-2 text-start focus:border-brand sm:w-72"
               />
             </form>
             <PatientFormDialog

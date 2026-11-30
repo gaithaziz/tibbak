@@ -44,9 +44,7 @@ export default function TeamPage() {
                 }
               />
               <div className="flex flex-col gap-4">
-                <Card>
-                  <AddMemberForm seatsFull={seatsFull} />
-                </Card>
+                <AddMemberForm seatsFull={seatsFull} />
                 <Card title={t("members")} count={formatNumber(rows.length, locale)}>
                   <ul>
                     {rows.map((r) => (

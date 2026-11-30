@@ -26,7 +26,7 @@ export async function CalendarWeek({
   const tc = await getTranslations("Calendar");
   const doctor = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
   return (
-    <div className="mt-5 max-w-5xl divide-y divide-line border-y border-line">
+    <div className="mt-5 max-w-5xl divide-y divide-line border-b border-line">
       {days.map(({ key, date }) => {
         const rows = appointments.filter((a) => dateKeyOf(a.startsAt) === key);
         const dayBlocks = blocksOnDay(blocks, key);
