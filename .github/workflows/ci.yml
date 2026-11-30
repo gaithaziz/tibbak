@@ -65,7 +65,12 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -X POST "$RENDER_STAGING_DEPLOY_HOOK" > /dev/null
+      - run: |
+          if [ -z "$RENDER_STAGING_DEPLOY_HOOK" ]; then
+            echo "::notice::RENDER_STAGING_DEPLOY_HOOK is not set yet (docs/RUNBOOK.md › First-time setup): nothing to deploy."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_STAGING_DEPLOY_HOOK" > /dev/null
         env:
           RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
 
