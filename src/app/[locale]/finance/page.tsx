@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
-import { financeMonth, monthKeyOf, ownIncome, reports } from "@/features/finance/service";
+import { financeMonth, monthKeyOf, ownIncome, recurringFor, reports } from "@/features/finance/service";
 import { PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { dateKeyOf } from "@/lib/tz";
@@ -31,11 +31,24 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
             const own = await withTenant(ctx.clinic.id, (tx) => ownIncome(tx, actor, month));
             return <OwnIncomeView own={own} locale={locale} />;
           }
-          const [data, rep] = await withTenant(ctx.clinic.id, async (tx) => [
-            await financeMonth(tx, actor, month, now),
-            await reports(tx, actor, month),
-          ]);
-          return <FinanceView data={data} reports={rep} locale={locale} today={dateKeyOf(now)} />;
+          const [data, rep, recurring] = await withTenant(
+            ctx.clinic.id,
+            async (tx) =>
+              [
+                await financeMonth(tx, actor, month, now),
+                await reports(tx, actor, month),
+                await recurringFor(tx, actor, month, now),
+              ] as const,
+          );
+          return (
+            <FinanceView
+              data={data}
+              reports={rep}
+              recurring={recurring}
+              locale={locale}
+              today={dateKeyOf(now)}
+            />
+          );
         }}
       </StaffGate>
     </Suspense>

@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -195,6 +197,31 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
  * Money the clinic spent (docs/DOMAIN.md › Entities). Financial record: never hard-deleted. A mistaken
  * entry is voided with a reason and drops out of the totals, but stays in the book.
  */
+/** A bill or salary that repeats every month. Never deleted: stop it instead. */
+export const recurringExpenses = pgTable(
+  "recurring_expenses",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    category: text("category").$type<ExpenseCategory>().notNull(),
+    amountFils: bigint("amount_fils", { mode: "number" }).notNull(),
+    /** Day of the month it falls due (1–28, so every month has it). */
+    dayOfMonth: integer("day_of_month").notNull(),
+    /** What it is, e.g. "الإيجار" or an employee's name for a salary. */
+    note: text("note").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("recurring_expenses_clinic_idx").on(t.clinicId),
+    check("recurring_positive", sql`${t.amountFils} > 0 and ${t.dayOfMonth} between 1 and 28`),
+    tenantIsolation(),
+  ],
+);
+
 export const expenses = pgTable(
   "expenses",
   {
@@ -210,6 +237,8 @@ export const expenses = pgTable(
     /** Local (Asia/Amman) calendar day the money was spent. */
     date: date("date").notNull(),
     note: text("note"),
+    /** Set when it was recorded from a recurring bill; at most one live entry per bill per month. */
+    recurringId: uuid("recurring_id").references((): AnyPgColumn => recurringExpenses.id),
     createdBy: uuid("created_by").notNull(),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),

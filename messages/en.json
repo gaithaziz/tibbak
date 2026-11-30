@@ -1268,7 +1268,9 @@
         "unknown": "Couldn't save. Try again.",
         "not_found": "Expense not found.",
         "reason_required": "Write a reason.",
-        "already_void": "This expense is already voided."
+        "already_void": "This expense is already voided.",
+        "inactive": "This item is stopped.",
+        "already_recorded": "This item is already recorded for this month."
       }
     },
     "reports": {
@@ -1280,6 +1282,26 @@
       "byService": "Income by service",
       "closes": "Cash box closes",
       "balanced": "Balanced"
+    },
+    "allDebts": "All debts",
+    "debtCols": {
+      "patient": "Patient",
+      "since": "Since",
+      "owes": "Owes"
+    },
+    "recurring": {
+      "title": "Monthly bills and salaries",
+      "add": "Add monthly item",
+      "what": "What (e.g. Rent, or an employee's name)",
+      "day": "Due day (1–28)",
+      "empty": "No monthly items. Add rent and salaries so they're remembered every month.",
+      "markPaid": "Mark paid",
+      "stop": "Stop",
+      "resume": "Resume",
+      "paid": "Paid",
+      "upcoming": "Upcoming",
+      "late": "Late",
+      "stopped": "Stopped"
     }
   }
 }

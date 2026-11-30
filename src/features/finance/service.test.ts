@@ -22,11 +22,16 @@ import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 import {
   addExpense,
+  addRecurring,
+  allDebts,
   exportMonthCsv,
   financeMonth,
   monthKeyOf,
   ownIncome,
+  recordRecurring,
+  recurringFor,
   reports,
+  setRecurringActive,
   voidExpense,
   type Actor,
 } from "./service";
@@ -322,5 +327,95 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     expect(m.expensesFils).toBe(0);
     expect(m.debts.totalFils).toBe(0);
     expect(await as(clinicB, (tx) => tx.select().from(expenses))).toEqual([]);
+  });
+  it("keeps recurring bills: owner and accountant only, validated", async () => {
+    const ok = { category: "salaries" as const, amountFils: 500_000, dayOfMonth: 25, note: "رهف" };
+    expect((await as(clinicA, (tx) => addRecurring(tx, actor("acc"), ok))).ok).toBe(true);
+    for (const bad of [
+      { dayOfMonth: 29 },
+      { dayOfMonth: 0 },
+      { amountFils: 0 },
+      { note: "  " },
+      { category: "x" },
+    ])
+      expect(
+        await as(clinicA, (tx) => addRecurring(tx, actor("own"), { ...ok, ...bad } as typeof ok)),
+      ).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    await expect(as(clinicA, (tx) => addRecurring(tx, actor("rec"), ok))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(as(clinicA, (tx) => recurringFor(tx, actor("d1"), "2030-02"))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it("records a recurring bill once a month, dated on its due day, and lets a voided one be redone", async () => {
+    const add = await as(clinicA, (tx) =>
+      addRecurring(tx, actor("own"), {
+        category: "rent",
+        amountFils: 250_000,
+        dayOfMonth: 5,
+        note: "إيجار شهري",
+      }),
+    );
+    if (!add.ok) throw new Error("setup");
+    let list = await as(clinicA, (tx) => recurringFor(tx, actor("own"), "2030-02", NOW));
+    expect(list.find((b) => b.id === add.id)).toMatchObject({
+      recorded: false,
+      late: true,
+      dueDate: "2030-02-05",
+    });
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-02", NOW))).toEqual({
+      ok: true,
+    });
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-02", NOW))).toEqual({
+      ok: false,
+      error: "already_recorded",
+    });
+    list = await as(clinicA, (tx) => recurringFor(tx, actor("own"), "2030-02", NOW));
+    expect(list.find((b) => b.id === add.id)).toMatchObject({ recorded: true, late: false });
+    const [row] = await owner.select().from(expenses).where(eq(expenses.recurringId, add.id));
+    expect(row).toMatchObject({ date: "2030-02-05", amountFils: 250_000, note: "إيجار شهري" });
+    // A different month is a separate entry; a future due day records as today.
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-03", NOW))).toEqual({
+      ok: true,
+    });
+    const all = await owner.select().from(expenses).where(eq(expenses.recurringId, add.id));
+    expect(all.some((e) => e.date === "2030-03-05")).toBe(true);
+    // Voiding frees the month again.
+    await as(clinicA, (tx) => voidExpense(tx, actor("own"), row.id, "خطأ"));
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-02", NOW))).toEqual({
+      ok: true,
+    });
+    // A future month can't be recorded.
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-04", NOW))).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    // Stopped bills can't be recorded and aren't late.
+    await as(clinicA, (tx) => setRecurringActive(tx, actor("own"), add.id, false));
+    expect(await as(clinicA, (tx) => recordRecurring(tx, actor("own"), add.id, "2030-01", NOW))).toEqual({
+      ok: false,
+      error: "inactive",
+    });
+    // Another clinic can't see or touch it.
+    expect(
+      await as(clinicB, (tx) => recordRecurring(tx, actor("own", clinicB), add.id, "2030-01", NOW)),
+    ).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await as(clinicB, (tx) => recurringFor(tx, actor("own", clinicB), "2030-02", NOW))).toEqual([]);
+  });
+
+  it("lists every debt, oldest first, owner and accountant only", async () => {
+    const d = await as(clinicA, (tx) => allDebts(tx, actor("acc"), NOW));
+    expect(d.totalFils).toBe(80_000);
+    expect(d.list).toHaveLength(1);
+    expect(d.list[0].name).toBe("مريض سري");
+    await expect(as(clinicA, (tx) => allDebts(tx, actor("rec"), NOW))).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

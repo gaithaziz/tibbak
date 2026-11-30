@@ -12,6 +12,7 @@ import {
   clinics,
   expenses,
   files,
+  recurringExpenses,
   invoiceItems,
   invoices,
   members,
@@ -387,5 +388,19 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.execute(sql`delete from expenses where clinic_id = ${clinicA}`);
+  });
+  it("keeps recurring bills inside their clinic and never deletes them", async () => {
+    await owner.insert(recurringExpenses).values({
+      clinicId: clinicA,
+      category: "rent",
+      amountFils: 1000,
+      dayOfMonth: 1,
+      note: "x",
+      createdBy: uuidv7(),
+    });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(recurringExpenses))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(recurringExpenses))).toHaveLength(1);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(recurringExpenses))).rejects.toThrow();
+    await owner.execute(sql`delete from recurring_expenses where clinic_id = ${clinicA}`);
   });
 });

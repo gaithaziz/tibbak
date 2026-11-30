@@ -232,6 +232,20 @@
       "when": 1796023276240,
       "tag": "0032_expenses_no_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796025596881,
+      "tag": "0033_recurring_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796025597364,
+      "tag": "0034_recurring_expenses_rules",
+      "breakpoints": true
     }
   ]
 }

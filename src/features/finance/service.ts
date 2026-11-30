@@ -15,6 +15,7 @@ import {
   members,
   patients,
   payments,
+  recurringExpenses,
   users,
 } from "@/server/db/schema";
 import { grantOf } from "@/server/permissions/can";
@@ -67,6 +68,7 @@ export async function addExpense(
   a: Actor,
   input: ExpenseInput,
   now = new Date(),
+  recurringId: string | null = null,
 ): Promise<ExpenseResult> {
   assertFull(a);
   if (!EXPENSE_CATEGORIES.includes(input.category)) return { ok: false, error: "invalid" };
@@ -87,10 +89,16 @@ export async function addExpense(
       amountFils: input.amountFils,
       date: input.date,
       note,
+      recurringId,
       createdBy: a.memberId,
     })
     .returning({ id: expenses.id });
-  await audit(tx, { ...base(a), action: "expense.create", entity: "expense", entityId: row.id });
+  await audit(tx, {
+    ...base(a),
+    action: recurringId ? "expense.recurring_record" : "expense.create",
+    entity: "expense",
+    entityId: row.id,
+  });
   return { ok: true, id: row.id };
 }
 
@@ -286,7 +294,7 @@ async function monthSeries(tx: Tx, month: string): Promise<MonthPoint[]> {
 }
 
 /** Money patients still owe on open invoices, split by whether the invoice is older than 30 days. */
-async function debts(tx: Tx, now: Date) {
+export async function debts(tx: Tx, now: Date, limit = 8) {
   const cutoff = new Date(now.getTime() - 30 * 86_400_000);
   const rows = await tx
     .select({
@@ -308,7 +316,7 @@ async function debts(tx: Tx, now: Date) {
     totalFils: total,
     overdueFils: overdue,
     recentFils: total - overdue,
-    list: rows.slice(0, 8).map((r) => ({
+    list: rows.slice(0, limit).map((r) => ({
       patientId: r.patientId,
       name: r.name,
       fileNo: r.fileNo,
@@ -316,6 +324,178 @@ async function debts(tx: Tx, now: Date) {
       since: new Date(r.since),
     })),
   };
+}
+
+/** Every patient who still owes, oldest first, for the full debts page. Owner and accountant. */
+export async function allDebts(tx: Tx, a: Actor, now = new Date()) {
+  assertFull(a);
+  return debts(tx, now, 1000);
+}
+
+// ───────────────────────── recurring bills and salaries ─────────────────────────
+
+export type Recurring = {
+  id: string;
+  category: ExpenseCategory;
+  amountFils: number;
+  dayOfMonth: number;
+  note: string;
+  active: boolean;
+};
+export type RecurringInput = Pick<Recurring, "category" | "amountFils" | "dayOfMonth" | "note">;
+export type RecurringResult = { ok: true; id: string } | { ok: false; error: "invalid" };
+
+/** Saves a bill or salary that repeats every month. */
+export async function addRecurring(tx: Tx, a: Actor, input: RecurringInput): Promise<RecurringResult> {
+  assertFull(a);
+  const note = input.note.trim().slice(0, 120);
+  if (
+    !EXPENSE_CATEGORIES.includes(input.category) ||
+    !Number.isInteger(input.amountFils) ||
+    input.amountFils < 1 ||
+    input.amountFils > 10_000_000_000 ||
+    !Number.isInteger(input.dayOfMonth) ||
+    input.dayOfMonth < 1 ||
+    input.dayOfMonth > 28 ||
+    !note
+  )
+    return { ok: false, error: "invalid" };
+  const [row] = await tx
+    .insert(recurringExpenses)
+    .values({
+      clinicId: a.clinicId,
+      category: input.category,
+      amountFils: input.amountFils,
+      dayOfMonth: input.dayOfMonth,
+      note,
+      createdBy: a.memberId,
+    })
+    .returning({ id: recurringExpenses.id });
+  await audit(tx, {
+    ...base(a),
+    action: "recurring_expense.create",
+    entity: "recurring_expense",
+    entityId: row.id,
+  });
+  return { ok: true, id: row.id };
+}
+
+/** Stops or resumes a recurring bill. Past records stay. */
+export async function setRecurringActive(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  active: boolean,
+): Promise<{ ok: boolean }> {
+  assertFull(a);
+  const rows = await tx
+    .update(recurringExpenses)
+    .set({ active })
+    .where(eq(recurringExpenses.id, id))
+    .returning({ id: recurringExpenses.id });
+  if (rows.length === 0) return { ok: false };
+  await audit(tx, {
+    ...base(a),
+    action: active ? "recurring_expense.resume" : "recurring_expense.stop",
+    entity: "recurring_expense",
+    entityId: id,
+  });
+  return { ok: true };
+}
+
+export type RecurringDue = Recurring & {
+  /** The day it falls due in this month (`YYYY-MM-DD`). */
+  dueDate: string;
+  /** Recorded already this month. */
+  recorded: boolean;
+  /** Not recorded and the due day has passed. */
+  late: boolean;
+};
+
+/** All recurring bills with whether each was recorded for `month`. Stopped ones are listed last and never "late". */
+export async function recurringFor(
+  tx: Tx,
+  a: Actor,
+  month: string,
+  now = new Date(),
+): Promise<RecurringDue[]> {
+  assertFull(a);
+  const bills = await tx.select().from(recurringExpenses).orderBy(asc(recurringExpenses.dayOfMonth));
+  const done = await tx
+    .select({ rid: expenses.recurringId })
+    .from(expenses)
+    .where(
+      and(
+        isNull(expenses.voidedAt),
+        sql`${expenses.recurringId} is not null`,
+        gte(expenses.date, monthStart(month)),
+        lt(expenses.date, nextMonthStart(month)),
+      ),
+    );
+  const recorded = new Set(done.map((d) => d.rid));
+  const today = dateKeyOf(now);
+  return bills
+    .map((b) => {
+      const dueDate = `${month}-${String(b.dayOfMonth).padStart(2, "0")}`;
+      const isRecorded = recorded.has(b.id);
+      return {
+        id: b.id,
+        category: b.category,
+        amountFils: b.amountFils,
+        dayOfMonth: b.dayOfMonth,
+        note: b.note,
+        active: b.active,
+        dueDate,
+        recorded: isRecorded,
+        late: b.active && !isRecorded && dueDate < today,
+      };
+    })
+    .sort((x, y) => Number(y.active) - Number(x.active));
+}
+
+export type RecordRecurringResult =
+  { ok: true } | { ok: false; error: "not_found" | "inactive" | "already_recorded" | "invalid" };
+
+/** Records a recurring bill as paid for `month`, dated on its due day (or today when that day hasn't come). */
+export async function recordRecurring(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  month: string,
+  now = new Date(),
+): Promise<RecordRecurringResult> {
+  assertFull(a);
+  if (month !== monthKeyOf(month, now)) return { ok: false, error: "invalid" };
+  const [bill] = await tx.select().from(recurringExpenses).where(eq(recurringExpenses.id, id));
+  if (!bill) return { ok: false, error: "not_found" };
+  if (!bill.active) return { ok: false, error: "inactive" };
+  const due = `${month}-${String(bill.dayOfMonth).padStart(2, "0")}`;
+  const today = dateKeyOf(now);
+  const [dup] = await tx
+    .select({ id: expenses.id })
+    .from(expenses)
+    .where(
+      and(
+        eq(expenses.recurringId, id),
+        isNull(expenses.voidedAt),
+        gte(expenses.date, monthStart(month)),
+        lt(expenses.date, nextMonthStart(month)),
+      ),
+    );
+  if (dup) return { ok: false, error: "already_recorded" };
+  const res = await addExpense(
+    tx,
+    a,
+    {
+      category: bill.category,
+      amountFils: bill.amountFils,
+      date: due < today ? due : today,
+      note: bill.note,
+    },
+    now,
+    bill.id,
+  );
+  return res.ok ? { ok: true } : { ok: false, error: "invalid" };
 }
 
 // ───────────────────────── reports ─────────────────────────

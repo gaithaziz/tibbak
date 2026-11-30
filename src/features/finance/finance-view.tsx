@@ -6,7 +6,8 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatMonth, formatNumber } from "@/lib/format";
 import { addMonths } from "@/lib/tz";
 import { ExpenseForm, VoidExpenseButton } from "./expense-form";
-import type { FinanceMonth, MonthPoint, OwnIncome, Reports } from "./service";
+import { AddRecurringForm, RecurringActions } from "./recurring";
+import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from "./service";
 
 const section = "rounded-card border border-line bg-surface p-5";
 const h2 = "text-[17px] font-semibold";
@@ -149,16 +150,19 @@ function WeekBars({
 export async function FinanceView({
   data,
   reports,
+  recurring,
   locale,
   today,
 }: {
   data: FinanceMonth;
   reports: Reports;
+  recurring: RecurringDue[];
   locale: Locale;
   today: string;
 }) {
   const t = await getTranslations("Finance");
   const te = await getTranslations("Finance.expenses");
+  const tr = await getTranslations("Finance.recurring");
   const m = (n: number) => formatMoney(n, locale);
   const net = data.incomeFils - data.expensesFils;
   const prevNet = data.prevIncomeFils - data.prevExpensesFils;
@@ -263,7 +267,11 @@ export async function FinanceView({
               <tbody>
                 {data.debts.list.map((r, i) => (
                   <tr key={r.patientId} className="border-b border-line-soft last:border-0">
-                    <td className="py-2.5">{r.name}</td>
+                    <td className="py-2.5">
+                      <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
+                        {r.name}
+                      </Link>
+                    </td>
                     <td className={`num py-2.5 text-muted ${i === 0 ? "text-amber-text" : ""}`}>
                       {t("since", { date: formatDate(r.since, locale) })}
                     </td>
@@ -273,8 +281,58 @@ export async function FinanceView({
               </tbody>
             </table>
           )}
+          {data.debts.list.length > 0 && (
+            <Link
+              href="/finance/debts"
+              className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
+            >
+              {t("allDebts")}
+            </Link>
+          )}
         </section>
       </div>
+
+      <section className="mt-6" aria-label={tr("title")}>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h2 className={h2}>{tr("title")}</h2>
+          <div className="ms-auto">
+            <AddRecurringForm />
+          </div>
+        </div>
+        <Card>
+          {recurring.length === 0 ? (
+            <p className="px-6 py-8 text-center text-muted">{tr("empty")}</p>
+          ) : (
+            <ul>
+              {recurring.map((b) => (
+                <li
+                  key={b.id}
+                  className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0 ${b.active ? "" : "text-faint"}`}
+                >
+                  <span className="num w-24 text-muted">
+                    {formatDate(new Date(`${b.dueDate}T12:00:00Z`), locale, { withYear: false })}
+                  </span>
+                  <span className="w-28 font-medium">{te(`categories.${b.category}`)}</span>
+                  <span className="min-w-0 flex-1 truncate">{b.note}</span>
+                  <span className="text-[13px]">
+                    {!b.active ? (
+                      tr("stopped")
+                    ) : b.recorded ? (
+                      tr("paid")
+                    ) : b.late ? (
+                      <span className="text-amber-text">{tr("late")}</span>
+                    ) : (
+                      tr("upcoming")
+                    )}
+                  </span>
+                  <RecurringActions id={b.id} month={data.month} active={b.active} recorded={b.recorded} />
+                  <span className="num w-28 text-end font-medium">{m(b.amountFils)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
 
       <section className="mt-6" aria-label={te("title")}>
         <div className="mb-3 flex flex-wrap items-center gap-3">
