@@ -593,7 +593,9 @@
     "allRooms": "All rooms",
     "rooms": "Rooms",
     "wholeClinic": "Whole clinic",
-    "allDay": "All day"
+    "allDay": "All day",
+    "openDay": "Open the day",
+    "close": "Close"
   },
   "Billing": {
     "title": "Collect payment",
