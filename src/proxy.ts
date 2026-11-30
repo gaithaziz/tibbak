@@ -1,13 +1,12 @@
 import { getSessionCookie } from "better-auth/cookies";
 import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy, originOf } from "./lib/csp";
+import { PUBLIC_PATH } from "./lib/public-paths";
 import { parseHost } from "./lib/host";
 import { routing } from "./i18n/routing";
 
 const intl = createMiddleware(routing);
-
-/** Pages a signed-out visitor may open on a clinic or the admin subdomain. */
-const PUBLIC_PATH = /^\/(en\/)?login\/?$/;
 
 /**
  * 1. On clinic subdomains, send visitors without a session cookie to the login page. This is only a
@@ -27,10 +26,18 @@ export default function proxy(request: NextRequest) {
     }
   }
 
-  return intl(request);
+  const response = intl(request);
+  response.headers.set(
+    "Content-Security-Policy",
+    contentSecurityPolicy({
+      storageOrigin: originOf(process.env.S3_ENDPOINT),
+      dev: process.env.NODE_ENV === "development",
+    }),
+  );
+  return response;
 }
 
 export const config = {
   // Everything except API routes, Next internals and files with an extension.
-  matcher: "/((?!api|_next|_vercel|.*\\..*).*)",
+  matcher: "/((?!api|_next|_vercel|icons|.*\\..*).*)",
 };

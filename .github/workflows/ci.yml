@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -42,3 +43,38 @@ jobs:
         env:
           DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/tebbak_test
           BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-000
+      - name: Install the browser for the end-to-end flows
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end flows (Arabic and English)
+        run: bash scripts/e2e.sh
+        env:
+          BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-000
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+
+  # (the end-to-end flows run as the last step of `check`, below)
+
+  # Deploys never run from a pull request. Staging follows main once the checks pass; production is started by hand
+  # (Actions → CI → Run workflow → production) and needs the "production" environment's approval in GitHub.
+  # The hooks are Render deploy-hook URLs kept in repository secrets (never in the repo).
+  deploy-staging:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS -X POST "$RENDER_STAGING_DEPLOY_HOOK" > /dev/null
+        env:
+          RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+
+  deploy-production:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: curl -fsS -X POST "$RENDER_PRODUCTION_DEPLOY_HOOK" > /dev/null
+        env:
+          RENDER_PRODUCTION_DEPLOY_HOOK: ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK }}

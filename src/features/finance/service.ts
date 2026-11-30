@@ -20,6 +20,7 @@ import {
   recurringExpenses,
   users,
 } from "@/server/db/schema";
+import { csvCell } from "@/lib/csv";
 import { exceedsQuota } from "@/features/clinical/quota";
 import { grantOf } from "@/server/permissions/can";
 import { ALLOWED_MIME, receiptKey } from "@/server/storage";
@@ -586,13 +587,6 @@ export async function reports(tx: Tx, a: Actor, month: string): Promise<Reports>
 
 // ───────────────────────── CSV export ─────────────────────────
 
-/** A cell safe for Excel: quoted, and never read as a formula. */
-function cell(v: string | number): string {
-  const s = String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 const jd = (fils: number) => (fils / 1000).toFixed(3);
 
 /**
@@ -630,7 +624,7 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
   for (const e of spent) lines.push([e.date, "expense", e.category, jd(e.amountFils), "", e.note ?? ""]);
   lines.sort((x, y) => (x[0] === "date" ? -1 : y[0] === "date" ? 1 : x[0].localeCompare(y[0])));
   await audit(tx, { ...base(a), action: "finance.export", entity: "finance", reason: month });
-  return `﻿${lines.map((l) => l.map(cell).join(",")).join("\r\n")}\r\n`;
+  return `﻿${lines.map((l) => l.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
 // ───────────────────────── receipts ─────────────────────────

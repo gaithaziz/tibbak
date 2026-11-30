@@ -48,6 +48,9 @@ function createAuth() {
       cookiePrefix: AUTH_COOKIE_PREFIX,
       // Cookies stay on the clinic's own subdomain (no cross-subdomain sessions).
       crossSubDomainCookies: { enabled: false },
+      // Behind Cloudflare and Render the socket address is the proxy's: read the visitor's address from the forwarded
+      // headers, so sign-in rate limits count real clients (docs/ARCHITECTURE.md › Auth).
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
     },
     telemetry: { enabled: false },
     plugins: [

@@ -1,4 +1,5 @@
 import PgBoss from "pg-boss";
+import { buildExport } from "@/features/export/job";
 import { runClinicLifecycle } from "@/features/admin/lifecycle-job";
 import { buildRemindersForAllClinics } from "@/features/reminders/service";
 import { addDays, dateKeyOf } from "@/lib/tz";
@@ -11,7 +12,11 @@ import { getEnv } from "@/server/env";
  * schema-creation rights. Jobs carry no patient data, only clinic or record ids.
  */
 
-export const QUEUES = { dailyReminders: "reminders.daily", lifecycle: "clinic.lifecycle" } as const;
+export const QUEUES = {
+  dailyReminders: "reminders.daily",
+  lifecycle: "clinic.lifecycle",
+  dataExport: "clinic.export",
+} as const;
 
 const g = globalThis as unknown as { __tebbakBoss?: Promise<PgBoss> };
 
@@ -40,6 +45,15 @@ export function startJobs(): Promise<PgBoss> {
     await boss.schedule(QUEUES.lifecycle, "0 3 * * *", {}, { tz: "Asia/Amman" });
     await boss.work(QUEUES.lifecycle, async () => {
       await runClinicLifecycle();
+    });
+
+    // A clinic asked for its data: build the ZIP parts. The job carries ids only.
+    await boss.createQueue(QUEUES.dataExport);
+    await boss.work(QUEUES.dataExport, async (jobs) => {
+      for (const job of jobs) {
+        const { clinicId, exportId } = job.data as { clinicId: string; exportId: string };
+        await buildExport(db(), clinicId, exportId);
+      }
     });
     return boss;
   })().catch((error) => {

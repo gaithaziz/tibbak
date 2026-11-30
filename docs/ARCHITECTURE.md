@@ -138,7 +138,7 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 - Patient data never goes into logs, URLs/query strings, analytics, Sentry payloads, emails' subject lines or test fixtures. Use IDs only.
 - Encryption at rest (Neon, R2) + TLS everywhere. Daily backups + point-in-time restore (Neon). Rehearse a full restore before the first paying clinic.
 - Rate limits on login, public booking and webhook endpoints. Turnstile on public booking.
-- Security headers via Next config: built (nosniff, referrer, X-Frame-Options DENY, permissions policy, and a CSP limited to frame-ancestors/base-uri/form-action/object-src). A script-src CSP needs nonces for Next's inline scripts and is still to do; HSTS comes from Cloudflare.
+- Security headers via Next config: built (nosniff, referrer, X-Frame-Options DENY, permissions policy, and a CSP limited to frame-ancestors/base-uri/form-action/object-src). The full CSP is set per request in `src/proxy.ts` from `src/lib/csp.ts` (runtime env: storage and Turnstile hosts): default-src, connect-src, img-src, frame-src and the rest are locked to our own origin, Turnstile and the file-storage host. `script-src` keeps `'unsafe-inline'` deliberately: Next's bootstrap and streamed page data are inline scripts, nonces need every page rendered per request (Cache Components can't), and a strict script-src was tried and left every page blank. SRI integrity hashes are on (`experimental.sri`). HSTS comes from Cloudflare.
 - Super-admin support access: reason required, time-limited, audited, banner shown in the clinic.
 - Data residency: EU (Frankfurt) **if the lawyer confirms it's allowed**; otherwise move to a Jordanian host (PLAN §11). Hence the portability rules below.
 

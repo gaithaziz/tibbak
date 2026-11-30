@@ -417,6 +417,10 @@
     "booking": {
       "title": "Online booking",
       "hint": "Rules for booking from the clinic's page, services and doctors"
+    },
+    "export": {
+      "title": "Data export",
+      "hint": "A full copy of the clinic's data and files"
     }
   },
   "Appointments": {
@@ -1584,6 +1588,44 @@
           "many": "{n} minutes"
         }
       }
+    }
+  },
+  "Offline": {
+    "title": "No connection",
+    "body": "Check your internet connection and try again. Patient data is never stored on this device.",
+    "install": "Install the app"
+  },
+  "Export": {
+    "title": "Data export",
+    "hint": "A full copy of the clinic's data and files",
+    "back": "Settings",
+    "what": "Tebbak prepares all the clinic's data: tables as CSV that open in Excel, plus patient files and receipts.",
+    "safety": "An export contains medical data: keep it somewhere safe and don't share it. Download links last 7 days and every download is logged.",
+    "request": "Request a new export",
+    "building": "Preparing…",
+    "noStorage": "File storage isn't set up in this environment.",
+    "history": "Previous exports",
+    "none": "No exports yet.",
+    "status": {
+      "queued": "Waiting",
+      "running": "Preparing",
+      "ready": "Ready",
+      "failed": "Failed",
+      "expired": "Expired"
+    },
+    "part": "Part {n} ({mb} MB)",
+    "expires": "Expires {date}",
+    "errors": {
+      "in_progress": "An export is already being prepared.",
+      "too_many": "You've reached today's export limit. Try tomorrow.",
+      "unavailable": "File storage isn't available.",
+      "not_found": "Export not found.",
+      "expired": "This export has expired.",
+      "forbidden": "You don't have permission for this.",
+      "read_only": "Not available in a support session.",
+      "signed_out": "Your session ended. Sign in again.",
+      "invalid": "Invalid request.",
+      "unknown": "Couldn't do that. Try again."
     }
   }
 }

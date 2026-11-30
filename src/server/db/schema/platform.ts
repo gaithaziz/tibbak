@@ -1,15 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  bigint,
-  date,
-  index,
-  integer,
-  pgPolicy,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { bigint, date, index, integer, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { id, platformAdmin, platformInsert, platformRead, tenantIsolation } from "./_helpers";
 import { users } from "./auth";
 import { clinics } from "./clinics";
@@ -90,4 +80,3 @@ export const supportGrants = pgTable(
     }),
   ],
 );
-

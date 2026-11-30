@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Alexandria, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
@@ -28,7 +28,11 @@ const alexandria = Alexandria({
 export const metadata: Metadata = {
   title: { default: "طبّك · Tebbak", template: "%s · طبّك" },
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "طبّك", statusBarStyle: "default" },
+  icons: { apple: "/icons/192" },
 };
+
+export const viewport: Viewport = { themeColor: "#0f5e58" };
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

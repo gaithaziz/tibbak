@@ -396,3 +396,30 @@ export const orders = pgTable(
   },
   (t) => [index("orders_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
+
+export type ExportStatus = "queued" | "running" | "ready" | "failed";
+
+/**
+ * A request for all of a clinic's data as CSV tables and files, built by a background job and downloaded through
+ * short-lived signed links. `parts` lists the ZIP objects in storage. Audited; the objects expire (storage lifecycle rule).
+ */
+export const dataExports = pgTable(
+  "data_exports",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    requestedBy: uuid("requested_by")
+      .notNull()
+      .references(() => members.id),
+    status: text("status").$type<ExportStatus>().notNull().default("queued"),
+    parts: jsonb("parts").$type<{ key: string; sizeBytes: number }[]>().notNull().default([]),
+    /** Only an error code, never data. */
+    error: text("error"),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("data_exports_clinic_idx").on(t.clinicId, t.createdAt), tenantIsolation()],
+);

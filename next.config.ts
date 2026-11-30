@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Hash-based script integrity: lets a strict script-src work with cache components, which nonces can't (docs/ARCHITECTURE.md › Security).
+  experimental: { sri: { algorithm: "sha256" } },
   // Security headers (docs/ARCHITECTURE.md › Security). HSTS comes from Cloudflare/Render. A script-src CSP
   // needs nonces for Next's inline scripts; until that is set up, lock down framing, forms, plugins and base URI.
   async headers() {
@@ -18,10 +20,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
-          },
+          // The script-src policy is set per request in src/proxy.ts (it needs runtime env: storage and Turnstile hosts).
         ],
       },
     ];

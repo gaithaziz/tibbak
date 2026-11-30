@@ -5,6 +5,8 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { createReadStream } from "node:fs";
+import type { Readable } from "node:stream";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getEnv } from "@/server/env";
 
@@ -124,4 +126,51 @@ export async function deleteObject(key: string): Promise<void> {
 /** `clinics/{clinicId}/logo/{versionId}.{ext}` */
 export function clinicLogoKey(clinicId: string, versionId: string, mime: string): string {
   return `clinics/${clinicId}/logo/${versionId}.${extensionFor(mime)}`;
+}
+
+/** A file from disk to storage, streamed (exports; a part can be over a gigabyte). */
+export async function putObjectFile(
+  key: string,
+  path: string,
+  sizeBytes: number,
+  mime: string,
+): Promise<void> {
+  await s3().send(
+    new PutObjectCommand({
+      Bucket: getEnv().S3_BUCKET,
+      Key: key,
+      Body: createReadStream(path),
+      ContentLength: sizeBytes,
+      ContentType: mime,
+    }),
+  );
+}
+
+/** An object as a stream, or null when it is missing. */
+export async function getObjectStream(key: string): Promise<Readable | null> {
+  try {
+    const res = await s3().send(new GetObjectCommand({ Bucket: getEnv().S3_BUCKET, Key: key }));
+    return (res.Body as Readable | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** `clinics/{clinicId}/exports/{exportId}-{n}.zip` */
+export function exportKey(clinicId: string, exportId: string, part: number): string {
+  return `clinics/${clinicId}/exports/${exportId}-${part}.zip`;
+}
+
+/** A signed GET URL (5 minutes) that downloads the object under a friendly name. Issue it only after `can()` and an audit event. */
+export function signedAttachmentUrl(key: string, filename: string): Promise<string> {
+  return getSignedUrl(
+    s3(),
+    new GetObjectCommand({
+      Bucket: getEnv().S3_BUCKET,
+      Key: key,
+      ResponseContentType: "application/zip",
+      ResponseContentDisposition: `attachment; filename="${filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`,
+    }),
+    { expiresIn: DOWNLOAD_URL_TTL_S },
+  );
 }

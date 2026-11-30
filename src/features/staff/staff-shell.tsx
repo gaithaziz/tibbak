@@ -6,6 +6,7 @@ import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Icon } from "@/components/ui/icons";
 import { QuickSearch } from "@/features/patients/quick-search";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { Pwa } from "./pwa";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
@@ -129,6 +130,7 @@ export async function StaffShell({
               icon={<Icon name="logout" size={16} />}
               className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
+            <Pwa />
           </div>
         </div>
       </aside>

@@ -2,7 +2,7 @@
 
 Tebbak is a multi-tenant web app for outpatient clinics in Jordan (dental, physio, dermatology, GP and most other specialties except psychiatry). Each clinic gets a branded workspace for patients, appointments, finance, online booking and WhatsApp reminders. A platform super-admin (the owner of Tebbak) manages clinics and subscriptions. Basic plan: 20 JD/month including tax, so cost per clinic must stay near zero.
 
-**Status (2026-11-29):** scaffold, staff login (two-step for owners) and the first feature set from `docs/BUILD-QUEUE.md`: patients, services and hours, appointments + calendar (overlap-safe), Today screen, billing and cash box, clinical notes / tests / files (signed URLs), manual WhatsApp reminders with pg-boss. Super-admin console (clinics, payments, lifecycle, support access) and team management are built (M1.1–M1.3). Finance (expenses, month screen, CSV, doctor's own income, reports) is built on `feat/m3-finance`; calendar gaps on `feat/m5-calendar`; online booking on `feat/m4-online-booking` (each branch is stacked on the one before). Not built yet: email invites and password reset (M1.4), setup wizard and theming (M1.5), online booking, WhatsApp Cloud API, dental chart and treatment plan, physio pack, finance month, deployment (planned in `docs/MVP-COMPLETION-PLAN.md`; automated WhatsApp is Phase 2). The queue's work lives on branches `feat/t1-patients` … `feat/t7-reminders`, then `fix/review-pass`.
+**Status (2026-11-29):** scaffold, staff login (two-step for owners) and the first feature set from `docs/BUILD-QUEUE.md`: patients, services and hours, appointments + calendar (overlap-safe), Today screen, billing and cash box, clinical notes / tests / files (signed URLs), manual WhatsApp reminders with pg-boss. Super-admin console (clinics, payments, lifecycle, support access) and team management are built (M1.1–M1.3). Finance (expenses, month screen, CSV, doctor's own income, reports) is built on `feat/m3-finance`; calendar gaps on `feat/m5-calendar`; online booking on `feat/m4-online-booking`; launch readiness (CSP, PWA, data export, end-to-end tests, runbook) on `feat/m6-launch` (each branch is stacked on the one before). Not built yet: email invites and password reset (M1.4), setup wizard and theming (M1.5), online booking, WhatsApp Cloud API, dental chart and treatment plan, physio pack, finance month, deployment (planned in `docs/MVP-COMPLETION-PLAN.md`; automated WhatsApp is Phase 2). The queue's work lives on branches `feat/t1-patients` … `feat/t7-reminders`, then `fix/review-pass`.
 
 Demo logins for local development are in `scripts/seed.ts` (fake accounts; never reuse elsewhere).
 
@@ -68,7 +68,7 @@ pnpm db:generate --custom --name <name>   # hand-written SQL (grants, revokes)
 - Local Postgres runs on port **5433** (5432 is often taken by a Postgres already installed on the Mac).
 - Vitest loads `.env.local`, so `pnpm test` runs the RLS tests (`src/server/db/rls.test.ts`) against `tebbak_test` when Docker is up. Without `TEST_DATABASE_URL`/`TEST_DATABASE_URL_MIGRATOR` they're skipped. CI sets them itself.
 - Docker on this Mac runs through Colima (`colima start`).
-- Playwright is not installed yet; add it with the first real flow.
+- Playwright: `pnpm test:e2e` (headless, Arabic and English) against a seeded test database; see `tests/e2e` and `scripts/e2e.sh`.
 
 ## Where things are
 

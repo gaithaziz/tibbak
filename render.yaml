@@ -1,0 +1,55 @@
+# Render blueprint: one web service per environment, built from the Dockerfile (docs/ARCHITECTURE.md › Deploy).
+# Secrets are never in this file: every `sync: false` value is typed into Render's dashboard by the owner.
+# Auto-deploy is OFF: CI calls each service's deploy hook only after the checks pass (.github/workflows/ci.yml).
+services:
+  - type: web
+    name: tebbak-staging
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    autoDeploy: false
+    healthCheckPath: /login
+    # Migrations run as the owner role before the new version takes traffic.
+    preDeployCommand: node migrate.cjs
+    domains:
+      - staging.tebbak.online
+      - "*.staging.tebbak.online"
+    envVars: &env
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, sync: false } # app_user, Neon staging branch
+      - { key: DATABASE_URL_MIGRATOR, sync: false } # owner role: pre-deploy migrations only
+      - { key: DATABASE_URL_PLATFORM, sync: false } # platform_admin role: super-admin console only
+      - { key: BETTER_AUTH_SECRET, generateValue: true }
+      - { key: APP_BASE_DOMAIN, value: staging.tebbak.online }
+      - { key: S3_ENDPOINT, sync: false } # R2, EU jurisdiction
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: TURNSTILE_SITE_KEY, sync: false }
+      - { key: TURNSTILE_SECRET, sync: false }
+      - { key: SENTRY_DSN, sync: false }
+  - type: web
+    name: tebbak-production
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    autoDeploy: false
+    healthCheckPath: /login
+    preDeployCommand: node migrate.cjs
+    domains:
+      - tebbak.online
+      - "*.tebbak.online"
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, sync: false } # app_user, Neon main
+      - { key: DATABASE_URL_MIGRATOR, sync: false }
+      - { key: DATABASE_URL_PLATFORM, sync: false }
+      - { key: BETTER_AUTH_SECRET, generateValue: true }
+      - { key: APP_BASE_DOMAIN, value: tebbak.online }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: TURNSTILE_SITE_KEY, sync: false }
+      - { key: TURNSTILE_SECRET, sync: false }
+      - { key: SENTRY_DSN, sync: false }

@@ -12,6 +12,7 @@ import {
   cashBoxes,
   clinicalNotes,
   clinics,
+  dataExports,
   expenses,
   files,
   recurringExpenses,
@@ -425,5 +426,17 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     }
     await owner.execute(sql`delete from calendar_blocks where clinic_id = ${clinicA}`);
     await owner.execute(sql`delete from rooms where clinic_id = ${clinicA}`);
+  });
+  it("keeps data exports inside their clinic and never deletes them", async () => {
+    const [m] = await owner
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.clinicId, clinicA))
+      .limit(1);
+    await owner.insert(dataExports).values({ clinicId: clinicA, requestedBy: m.id });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(dataExports))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(dataExports))).toHaveLength(1);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(dataExports))).rejects.toThrow();
+    await owner.execute(sql`delete from data_exports where clinic_id = ${clinicA}`);
   });
 });

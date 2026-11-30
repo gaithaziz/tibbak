@@ -22,13 +22,15 @@ export type ActionFailure = { ok: false; error: "forbidden" | "signed_out" | "re
 export async function runStaff<T>(
   name: string,
   fn: (actor: StaffActor) => Promise<T>,
-  options: { write?: boolean } = {},
+  options: { write?: boolean; noSupport?: boolean } = {},
 ): Promise<T | ActionFailure> {
   const ctx = await getStaffContext();
   if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
   if ((options.write ?? true) && (ctx.clinic.status === "read_only" || ctx.support)) {
     return { ok: false, error: "read_only" };
   }
+  // Data that leaves the clinic (exports) is never available to a platform support session, even a read-only one.
+  if (options.noSupport && ctx.support) return { ok: false, error: "read_only" };
   const actor: StaffActor = {
     clinicId: ctx.clinic.id,
     userId: ctx.user.id,

@@ -1,0 +1,71 @@
+# Runbook
+
+How to run, deploy, back up and restore Tebbak. Anything marked **owner** needs an account or a decision only the owner can make; everything else is already in the repo.
+
+## Environments
+
+| | local | staging | production |
+|---|---|---|---|
+| Address | `smile.localhost:3000` | `*.staging.tebbak.online` | `*.tebbak.online` |
+| Database | Docker Postgres 17 (port 5433) | Neon branch `staging` | Neon `main` |
+| Files | S3Mock | R2 bucket (EU) `tebbak-staging` | R2 bucket (EU) `tebbak-prod` |
+| Data | fake (seed) | fake only | real |
+| Service | `pnpm dev` | Render `tebbak-staging` | Render `tebbak-production` |
+
+`render.yaml` describes both services. Secrets (`sync: false` values) are typed into Render's dashboard and never committed. Variables are listed in ARCHITECTURE › Environments, plus `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` (online booking stays **closed in production** until both are set).
+
+Three database roles, created once in the Neon console (the migrations don't create roles): `app_user` (the running app, subject to row-level security), `tebbak_migrator` (owns the tables; migrations only), `platform_admin` (super-admin console only; explicit column grants, never BYPASSRLS).
+
+## First-time setup (owner)
+
+1. **Render** (Frankfurt): New → Blueprint → this repo. Add the secrets per service. Add the custom domains and, in Cloudflare DNS, follow Render's wildcard instructions (root domain DNS-only/grey cloud; `_acme-challenge` not proxied).
+2. **Neon** (Frankfurt): project with `main` and a `staging` branch; create the three roles; cap autoscaling at 1 CU. Enable point-in-time restore (see Backups).
+3. **R2**: two buckets in the **EU jurisdiction**, private. CORS for signed uploads from the app origins (`PUT` and `GET`, headers `Content-Type`, `Content-Length`). Lifecycle rule: expire objects under `clinics/*/exports/` after 8 days (data exports are meant to be short-lived).
+4. **Cloudflare Turnstile**: one widget for `*.tebbak.online` and one for staging; put the keys in Render.
+5. **Sentry**: one project; `SENTRY_DSN` in Render.
+6. **GitHub**: repository secrets `RENDER_STAGING_DEPLOY_HOOK` and `RENDER_PRODUCTION_DEPLOY_HOOK` (Render → service → Settings → Deploy Hook); an environment named `production` with a required reviewer.
+7. Create the platform admin account (the first super-admin) with the seed-free path in the admin docs, then set up two-step login at first sign-in.
+
+## Deploying
+
+- **Staging:** every push to `main` runs CI (lint, typecheck, tests with Postgres, build, end-to-end). When CI is green the `deploy-staging` job calls the staging deploy hook. Render builds the Docker image and runs `node migrate.cjs` as the pre-deploy command, **as the migrator role**, before the new version receives traffic. A failed migration stops the deploy; the old version keeps serving.
+- **Production:** GitHub → Actions → CI → Run workflow (branch `main`) → approve the `production` environment. Same image, same pre-deploy migration.
+- **Rolling back code:** Render → service → Deploys → redeploy the previous image. Migrations are forward-only; a bad migration is fixed with a new migration, or by restoring (below) if data was damaged.
+- **Migrations by hand** (rarely): `DATABASE_URL_MIGRATOR=… node migrate.cjs` from the built image, or `pnpm db:migrate` locally.
+
+## Backups and restore
+
+Neon keeps a history (point-in-time restore); the window depends on the plan. **Owner:** confirm the retention window on the chosen plan and note it here: `____ days`.
+
+**Restore a database to a moment in time (production or staging)**
+
+1. Neon console → the branch → *Restore* (or *Create branch* from a timestamp, which leaves the original untouched; prefer this for investigations).
+2. If restoring over `main`: put the clinic in maintenance first (Render → suspend the service, or switch every clinic to read-only from the super-admin console), restore, then resume.
+3. Check: sign in to a clinic, open Today, open a patient and a file; the nightly lifecycle job and reminders resume by themselves.
+4. Files are not in the database. R2 versioning is off by default; a deleted file cannot be recovered unless bucket versioning was enabled. **Owner:** decide whether to enable versioning (cost: storage of old versions).
+
+**Rehearsal (do before the first pilot, then each quarter).** `scripts/restore-rehearsal.sh <source-url> <admin-url>` dumps a database, restores it into a scratch database and compares the row count of every table; it prints counts only. For the real rehearsal, create a Neon branch from a past point in time, then run the script with that branch as the source and the staging server's admin URL as the target. Record the result here:
+
+| Date | Source | Result | Time taken | By |
+|---|---|---|---|---|
+| 2026-11-30 | local Postgres 17 (fake data) | OK: 52 tables, 350 rows identical after restore | under 10 s | automated rehearsal while building M6 |
+| | Neon staging branch, point-in-time | | | **owner: pending** |
+
+## Moving to another host
+
+The app needs only a Postgres, an S3-compatible bucket and the env vars: restore a dump (or a Neon branch export) into the new Postgres, copy the bucket (`rclone`), change the env vars and DNS. No vendor features are used (ARCHITECTURE › Portability).
+
+## Data export
+
+Settings → «تصدير البيانات» (owner only): CSV per table plus a ZIP of files, built by a background job, downloadable for 7 days through short-lived links; every request and download is audited. Available in read-only status; never in a support session. If it fails, the row shows «فشل»; check the server log for `pg-boss` errors, then request again.
+
+## Routine support
+
+- **A clinic can't sign in:** the owner resets a member's password from Settings → Team. Owner locked out of two-step login: super-admin console → clinic → «إعادة ضبط التحقق بخطوتين» (reason required, audited).
+- **Looking at a clinic's data:** super-admin console → clinic → «بدء دخول الدعم» (reason required): read-only for 30 minutes, visible to the clinic's team. Never ask for passwords.
+- **A clinic hasn't paid:** record the payment in the console; the nightly job moves statuses (trial → active → past due → read-only → suspended). Nothing is ever deleted for non-payment.
+- **Demo data:** `pnpm db:reset-demo` wipes and reseeds «عيادة سمايل» (local or staging only; it refuses anything else).
+
+## Alerts to watch
+
+Sentry (errors, no patient data), Render service health, Neon storage and compute, R2 storage. A rise in `429` responses on `/api/book` means someone is probing the public booking page; Turnstile and the rate limits already cap it.
