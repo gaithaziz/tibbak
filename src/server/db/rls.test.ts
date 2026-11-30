@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findActiveMember } from "@/server/members";
 import { createDb, runAsTenant, type Db } from "./index";
+import { purgeClinics } from "./test-cleanup";
 import {
   appointments,
   auditLog,
@@ -88,12 +89,8 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
 
   afterAll(async () => {
     if (!owner) return;
-    await owner.delete(auditLog).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
-    await owner.execute(sql`delete from appointments where clinic_id in (${clinicA}, ${clinicB})`);
-    await owner.delete(patients).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
-    await owner.delete(members).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+    await purgeClinics(owner, [clinicA, clinicB]);
     await owner.delete(users).where(sql`id in (${staffUser}, ${invitedUser})`);
-    await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
     await owner.$client.end();
     await app.$client.end();
   });

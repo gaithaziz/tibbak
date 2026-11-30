@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cancelAppointment, createAppointment, flowAppointment } from "@/features/appointments/service";
 import { addItemToLatestPlan, listPlans, setItemStatus } from "@/features/plans/service";
 import { createDb, runAsTenant, type Db } from "@/server/db";
+import { purgeClinics } from "@/server/db/test-cleanup";
 import {
-  appointments,
   auditLog,
   branches,
   clinics,
@@ -94,7 +94,15 @@ describe.skipIf(!appUrl || !ownerUrl)(
     });
 
     afterAll(async () => {
-      await owner.delete(appointments).where(eq(appointments.clinicId, clinicA));
+      await purgeClinics(owner, [clinicA, clinicB]);
+      await owner.execute(
+        sql`delete from users where id in (${sql.join(
+          Object.values(userIds).map((u) => sql`${u}`),
+          sql`, `,
+        )})`,
+      );
+      await owner.$client.end();
+      await app.$client.end();
     });
 
     it("records lab work with a lab and a tooth; only chart writers may, reception can't even read", async () => {

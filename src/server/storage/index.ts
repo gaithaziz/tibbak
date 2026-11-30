@@ -44,7 +44,13 @@ export function extensionFor(mime: string): string {
 }
 
 export function isStorageConfigured(): boolean {
-  const e = getEnv();
+  let e: ReturnType<typeof getEnv>;
+  try {
+    e = getEnv();
+  } catch {
+    // The app's own env isn't set (a bare test run): storage is simply not available.
+    return false;
+  }
   return Boolean(e.S3_ENDPOINT && e.S3_BUCKET && e.S3_ACCESS_KEY_ID && e.S3_SECRET_ACCESS_KEY);
 }
 

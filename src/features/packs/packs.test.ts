@@ -1,4 +1,5 @@
-import { eq, sql } from "drizzle-orm";
+import { purgeClinics } from "@/server/db/test-cleanup";
+import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
@@ -59,9 +60,7 @@ describe.skipIf(!appUrl || !ownerUrl)("applying a pack (real Postgres)", () => {
   });
   afterAll(async () => {
     if (!owner) return;
-    await owner.execute(sql`delete from audit_log where clinic_id = ${clinicId}`);
-    await owner.delete(services).where(eq(services.clinicId, clinicId));
-    await owner.delete(clinics).where(eq(clinics.id, clinicId));
+    await purgeClinics(owner, [clinicId]);
     await Promise.all([owner.$client.end(), app.$client.end()]);
   });
 
