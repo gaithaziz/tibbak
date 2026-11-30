@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localToUtc } from "@/lib/tz";
-import { blockedReason, expandBlocks, type BlockRule } from "./blocks";
+import { blockedReason, blocksOnDay, expandBlocks, type BlockRule } from "./blocks";
 
 const rule = (over: Partial<BlockRule>): BlockRule => ({
   id: "b1",
@@ -80,5 +80,21 @@ describe("blockedReason", () => {
   });
   it("treats touching ends as free", () => {
     expect(blockedReason(intervals, "d1", at("2030-01-06", "10:00"), at("2030-01-06", "10:30"))).toBeNull();
+  });
+});
+
+describe("blocksOnDay", () => {
+  it("lists the blocks touching a local day, in time order", () => {
+    const all = expandBlocks(
+      [
+        rule({ id: "b", startsAt: at("2030-01-06", "12:00"), endsAt: at("2030-01-06", "13:00") }),
+        rule({ id: "a", startsAt: at("2030-01-06", "09:00"), endsAt: at("2030-01-07", "10:00") }),
+      ],
+      at("2030-01-05", "00:00"),
+      at("2030-01-09", "00:00"),
+    );
+    expect(blocksOnDay(all, "2030-01-06").map((b) => b.blockId)).toEqual(["a", "b"]);
+    expect(blocksOnDay(all, "2030-01-07").map((b) => b.blockId)).toEqual(["a"]);
+    expect(blocksOnDay(all, "2030-01-08")).toEqual([]);
   });
 });

@@ -2,15 +2,26 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  cancelSeriesFrom,
   createAppointment,
   createSeries,
+  packageHint,
   createWalkIn,
   findSlots,
   moveAppointment,
 } from "@/features/appointments/service";
 import { localToUtc } from "@/lib/tz";
 import { createDb, runAsTenant, type Db } from "@/server/db";
-import { appointments, branches, clinics, members, patients, services, users } from "@/server/db/schema";
+import {
+  appointments,
+  branches,
+  clinics,
+  members,
+  packages,
+  patients,
+  services,
+  users,
+} from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -462,6 +473,101 @@ describe.skipIf(!appUrl || !ownerUrl)(
         createWalkIn(tx, actor("rec"), { patientId: patient, serviceId: service }, now),
       );
       expect(r).toMatchObject({ ok: true, practitionerId: ids.d2 });
+    });
+    it("links a series, and cancels this visit and the rest, leaving earlier and finished ones", async () => {
+      const d = sunday();
+      const res = await as(clinicA, (tx) =>
+        createSeries(tx, actor("rec"), {
+          patientId: patient,
+          serviceId: service,
+          practitionerId: ids.d1,
+          startsAt: at("11:30", d),
+          weeks: 4,
+        }),
+      );
+      if (!res.ok) throw new Error("setup");
+      const rows = await owner.select().from(appointments).where(eq(appointments.patientId, patient));
+      const mine = rows
+        .filter((r) => res.placed.some((p) => p.id === r.id))
+        .sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime());
+      expect(new Set(mine.map((r) => r.seriesId)).size).toBe(1);
+      expect(mine[0].seriesId).not.toBeNull();
+      await owner.update(appointments).set({ status: "completed" }).where(eq(appointments.id, mine[0].id));
+      const out = await as(clinicA, (tx) => cancelSeriesFrom(tx, actor("rec"), mine[1].id));
+      expect(out).toEqual({ ok: true, cancelled: 3 });
+      const after = await owner
+        .select()
+        .from(appointments)
+        .where(eq(appointments.seriesId, mine[0].seriesId!));
+      expect(after.filter((r) => r.status === "cancelled")).toHaveLength(3);
+      expect(after.find((r) => r.id === mine[0].id)?.status).toBe("completed");
+      const single = await book("rec", "d2", at("12:30", d));
+      if (!single.ok) throw new Error("setup");
+      expect(await as(clinicA, (tx) => cancelSeriesFrom(tx, actor("rec"), single.id))).toEqual({
+        ok: false,
+        error: "not_series",
+      });
+      expect(await as(clinicA, (tx) => cancelSeriesFrom(tx, actor("rec"), uuidv7()))).toEqual({
+        ok: false,
+        error: "not_found",
+      });
+      const other = await as(clinicA, (tx) =>
+        createSeries(tx, actor("rec"), {
+          patientId: patient2,
+          serviceId: service,
+          practitionerId: ids.d1,
+          startsAt: at("10:30", d),
+          weeks: 2,
+        }),
+      );
+      if (!other.ok) throw new Error("setup");
+      await expect(
+        as(clinicA, (tx) => cancelSeriesFrom(tx, actor("d2"), other.placed[0].id)),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("says which session of the package a new booking would be", async () => {
+      const fresh = uuidv7();
+      await owner
+        .insert(patients)
+        .values({
+          id: fresh,
+          clinicId: clinicA,
+          fileNo: 99,
+          nameAr: "مريض باقة",
+          phone: "+962793000099",
+          phoneKey: "793000099",
+        });
+      const [{ id: pkg }] = await owner
+        .insert(packages)
+        .values({
+          clinicId: clinicA,
+          patientId: fresh,
+          serviceId: service,
+          sessionsTotal: 3,
+          sessionsUsed: 1,
+          priceFils: 60_000,
+        })
+        .returning({ id: packages.id });
+      const hint = () => as(clinicA, (tx) => packageHint(tx, actor("rec"), fresh, service));
+      expect(await hint()).toMatchObject({ nth: 2, total: 3 });
+      const d = sunday();
+      const bookFresh = (hm: string) =>
+        as(clinicA, (tx) =>
+          createAppointment(tx, actor("rec"), {
+            patientId: fresh,
+            serviceId: service,
+            practitionerId: ids.d2,
+            startsAt: at(hm, d),
+          }),
+        );
+      await bookFresh("09:00");
+      expect(await hint()).toMatchObject({ nth: 3, total: 3, left: 1 });
+      await bookFresh("10:00");
+      expect(await hint()).toBeNull(); // every session is used or booked
+      expect(await as(clinicA, (tx) => packageHint(tx, actor("rec"), patient, service))).toBeNull();
+      await owner.update(packages).set({ cancelledAt: new Date() }).where(eq(packages.id, pkg));
+      expect(await hint()).toBeNull();
     });
   },
 );

@@ -70,3 +70,12 @@ export function blockedReason(
   );
   return hit ? hit.reason : null;
 }
+
+/** The blocks that touch one local day, in time order. */
+export function blocksOnDay(intervals: BlockedInterval[], dayKey: string): BlockedInterval[] {
+  const start = localToUtc(dayKey, 0);
+  const end = localToUtc(addDays(dayKey, 1), 0);
+  return intervals
+    .filter((b) => b.start < end && b.end > start)
+    .sort((x, y) => x.start.getTime() - y.start.getTime());
+}

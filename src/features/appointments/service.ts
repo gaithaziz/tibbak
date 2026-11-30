@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -6,6 +6,7 @@ import {
   appointments,
   members,
   messages,
+  packages,
   patients,
   rooms,
   services,
@@ -13,6 +14,7 @@ import {
   type AppointmentSource,
   type AppointmentStatus,
 } from "@/server/db/schema";
+import { uuidv7 } from "@/server/db/uuid";
 import { blockedReason } from "@/features/calendar/blocks";
 import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/service";
 import { can, grantOf } from "@/server/permissions/can";
@@ -130,6 +132,7 @@ export type AppointmentView = {
   endsAt: Date;
   practitionerId: string;
   roomId: string | null;
+  seriesId: string | null;
   patient: { id: string; nameAr: string; nameEn: string | null; fileNo: number; allergies: string[] };
   service: { id: string; nameAr: string; nameEn: string | null };
   note: string | null;
@@ -151,6 +154,7 @@ export async function listAppointments(
       endsAt: appointments.endsAt,
       practitionerId: appointments.practitionerId,
       roomId: appointments.roomId,
+      seriesId: appointments.seriesId,
       note: appointments.note,
       arrivedAt: appointments.arrivedAt,
       patientId: patients.id,
@@ -182,6 +186,7 @@ export async function listAppointments(
     endsAt: r.endsAt,
     practitionerId: r.practitionerId,
     roomId: r.roomId,
+    seriesId: r.seriesId,
     note: r.note,
     arrivedAt: r.arrivedAt,
     patient: {
@@ -287,7 +292,12 @@ export async function createAppointment(
     overrideBlock?: boolean;
     overrideRoom?: boolean;
   },
-  extra: { source?: AppointmentSource; status?: AppointmentStatus; arrivedAt?: Date } = {},
+  extra: {
+    source?: AppointmentSource;
+    status?: AppointmentStatus;
+    arrivedAt?: Date;
+    seriesId?: string;
+  } = {},
 ): Promise<BookResult> {
   assertCanBook(a, input.practitionerId);
   const [[patient], [service], [practitioner], branch] = await Promise.all([
@@ -344,6 +354,7 @@ export async function createAppointment(
           note: input.note ?? null,
           reminderOptIn: input.reminderOptIn ?? true,
           roomId: input.roomId ?? null,
+          seriesId: extra.seriesId ?? null,
           source: extra.source ?? "staff",
           status: extra.status ?? "booked",
           arrivedAt: extra.arrivedAt ?? null,
@@ -716,6 +727,7 @@ export async function createSeries(
   void _weeks;
   const day = dateKeyOf(input.startsAt);
   const minutes = minutesOfDay(input.startsAt);
+  const seriesId = uuidv7();
   const placed: { startsAt: Date; id: string }[] = [];
   const failed: { startsAt: Date; error: BookError; reason?: string }[] = [];
   for (let i = 0; i < weeks; i++) {
@@ -724,6 +736,7 @@ export async function createSeries(
       tx,
       a,
       i === 0 ? { ...one, startsAt } : { ...one, startsAt, overrideBlock: false, overrideRoom: false },
+      { seriesId },
     );
     if (res.ok) placed.push({ startsAt, id: res.id });
     else if (!["overlap", "blocked", "room_busy"].includes(res.error)) return res;
@@ -780,4 +793,86 @@ export async function createWalkIn(
     if (res.error !== "overlap" && res.error !== "blocked") return res;
   }
   return { ok: false, error: "no_free_practitioner" };
+}
+
+export type CancelSeriesResult =
+  { ok: true; cancelled: number } | { ok: false; error: "not_found" | "not_series" };
+
+/**
+ * Cancels this visit and every later visit of its weekly series that is still booked or confirmed (a visit that
+ * already happened or was started is left alone). Each one needs the same right as cancelling it by hand.
+ */
+export async function cancelSeriesFrom(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  now = new Date(),
+): Promise<CancelSeriesResult> {
+  const appt = await load(tx, id);
+  if (!appt) return { ok: false, error: "not_found" };
+  if (!appt.seriesId) return { ok: false, error: "not_series" };
+  const rows = await tx
+    .select()
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.seriesId, appt.seriesId),
+        gte(appointments.startsAt, appt.startsAt),
+        isNull(appointments.deletedAt),
+        inArray(appointments.status, ["booked", "confirmed"]),
+      ),
+    );
+  let cancelled = 0;
+  for (const row of rows) {
+    assertCanMoveCancel(a, row.practitionerId);
+    const res = await transition(tx, a, row.id, "cancel", now);
+    if (res.ok) cancelled++;
+  }
+  return { ok: true, cancelled };
+}
+
+export type PackageHint = { nth: number; total: number; left: number } | null;
+
+/**
+ * "Session 3 of 8": when the patient has a usable package for this service, which session a new booking would be
+ * (sessions used + visits already booked and not yet done + 1). Null when there is no package or every session is used or booked.
+ */
+export async function packageHint(
+  tx: Tx,
+  a: Actor,
+  patientId: string,
+  serviceId: string,
+  now = new Date(),
+): Promise<PackageHint> {
+  requireView(a);
+  const today = dateKeyOf(now);
+  const [pkg] = await tx
+    .select()
+    .from(packages)
+    .where(
+      and(
+        eq(packages.patientId, patientId),
+        eq(packages.serviceId, serviceId),
+        isNull(packages.cancelledAt),
+        lt(packages.sessionsUsed, packages.sessionsTotal),
+        or(isNull(packages.expiresOn), gte(packages.expiresOn, today)),
+      ),
+    )
+    .orderBy(asc(packages.createdAt))
+    .limit(1);
+  if (!pkg) return null;
+  const rows = await tx
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.patientId, patientId),
+        eq(appointments.serviceId, serviceId),
+        isNull(appointments.deletedAt),
+        inArray(appointments.status, ["booked", "confirmed", "arrived", "in_session"]),
+      ),
+    );
+  const nth = pkg.sessionsUsed + rows.length + 1;
+  if (nth > pkg.sessionsTotal) return null; // every session is already used or booked
+  return { nth, total: pkg.sessionsTotal, left: pkg.sessionsTotal - nth + 1 };
 }

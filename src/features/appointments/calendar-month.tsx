@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatNumber, formatTime, TIME_ZONE } from "@/lib/format";
 import { addDays, dateKeyOf, daysInMonth, localToUtc, weekdayOf } from "@/lib/tz";
 import { HoverCard } from "@/components/ui/hover-card";
+import { blocksOnDay, type BlockedInterval } from "@/features/calendar/blocks";
 import { DayCard } from "./appointment-card";
 import type { AppointmentView } from "./service";
 
@@ -21,6 +22,7 @@ export async function CalendarMonth({
   closedDays,
   doctors,
   locale,
+  blocks = [],
 }: {
   /** `YYYY-MM-01` */
   monthStart: string;
@@ -31,6 +33,7 @@ export async function CalendarMonth({
   /** member id → name, for the hover card. */
   doctors: Record<string, string>;
   locale: Locale;
+  blocks?: BlockedInterval[];
 }) {
   const t = await getTranslations("Calendar");
   const ta = await getTranslations("Appointments");
@@ -75,6 +78,8 @@ export async function CalendarMonth({
           const isToday = key === todayKey;
           const list = byDay.get(key) ?? [];
           const closed = closedDays.has(weekdayOf(key));
+          const dayBlocks = blocksOnDay(blocks, key);
+          const clinicBlock = dayBlocks.find((b) => b.practitionerId === null);
           const day = Number(key.slice(8));
           return (
             <HoverCard
@@ -94,7 +99,7 @@ export async function CalendarMonth({
                 aria-label={`${formatNumber(day, locale)} · ${ta("count", { n: formatNumber(list.length, locale) })}`}
                 className={`group flex min-h-16 flex-col gap-1 border-line-soft p-1.5 hover:bg-surface-3 sm:min-h-32 sm:p-2 ${
                   i % 7 !== 6 ? "border-e" : ""
-                } ${i < days.length - 7 ? "border-b" : ""} ${!inMonth ? "bg-surface-3 text-faint" : closed ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line-soft)_6px_7px)]" : ""}`}
+                } ${i < days.length - 7 ? "border-b" : ""} ${!inMonth ? "bg-surface-3 text-faint" : clinicBlock ? "bg-amber-bg/60" : closed ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line-soft)_6px_7px)]" : ""}`}
               >
                 <span className="flex items-center justify-between gap-1">
                   <span
@@ -110,6 +115,15 @@ export async function CalendarMonth({
                     </span>
                   )}
                 </span>
+
+                {dayBlocks.length > 0 && (
+                  <span className="hidden truncate text-[12px] font-medium text-amber-text sm:block">
+                    {clinicBlock ? clinicBlock.reason : dayBlocks[0].reason}
+                    {dayBlocks.length > 1 &&
+                      !clinicBlock &&
+                      ` +${formatNumber(dayBlocks.length - 1, locale)}`}
+                  </span>
+                )}
 
                 {/* Phones: just the count as dots (the day opens on tap). */}
                 {list.length > 0 && (

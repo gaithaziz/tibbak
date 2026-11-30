@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
+import { blocksOnDay, type BlockedInterval } from "@/features/calendar/blocks";
 import type { AppointmentView } from "./service";
 
 /** Week as a simple list per day (the MVP week view). */
@@ -12,12 +13,14 @@ export async function CalendarWeek({
   practitioners,
   locale,
   todayKey,
+  blocks = [],
 }: {
   days: { key: string; date: Date }[];
   appointments: AppointmentView[];
   practitioners: { memberId: string; name: string }[];
   locale: Locale;
   todayKey: string;
+  blocks?: BlockedInterval[];
 }) {
   const t = await getTranslations("Appointments");
   const tc = await getTranslations("Calendar");
@@ -26,6 +29,7 @@ export async function CalendarWeek({
     <div className="mt-5 divide-y divide-line border-y border-line">
       {days.map(({ key, date }) => {
         const rows = appointments.filter((a) => dateKeyOf(a.startsAt) === key);
+        const dayBlocks = blocksOnDay(blocks, key);
         return (
           <section
             key={key}
@@ -40,36 +44,51 @@ export async function CalendarWeek({
                 <span className="num">{formatDate(date, locale, { weekday: true, withYear: false })}</span>
               </Link>
             </h2>
-            {rows.length === 0 ? (
-              <p className="text-[14px] text-muted">{tc("dayEmpty")}</p>
-            ) : (
-              <ul className="divide-y divide-line-soft">
-                {rows.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                    <span className="num w-24 text-[15px]">
-                      {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
-                    </span>
-                    <span className="flex-1 text-[16px] font-medium">
-                      {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
-                    </span>
-                    {a.patient.allergies.length > 0 && (
-                      <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
-                        {t("allergyShort")}
-                      </span>
-                    )}
-                    <span className="text-[14px] text-muted">
-                      {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
-                    </span>
-                    <span className="text-[14px] text-muted">{doctor(a.practitionerId)}</span>
-                    <span
-                      className={`text-[14px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+            <div className="flex flex-col gap-2">
+              {dayBlocks.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {dayBlocks.map((b) => (
+                    <li
+                      key={`${b.blockId}-${b.start.getTime()}`}
+                      className="num rounded-chip border border-amber-fill/60 bg-amber-bg px-2.5 py-0.5 text-[13px] text-amber-text"
                     >
-                      {t(`status.${a.status}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      {b.reason} · {b.practitionerId ? doctor(b.practitionerId) : tc("wholeClinic")} ·{" "}
+                      {formatTime(b.start, locale)}–{formatTime(b.end, locale)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rows.length === 0 ? (
+                <p className="text-[14px] text-muted">{tc("dayEmpty")}</p>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {rows.map((a) => (
+                    <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                      <span className="num w-24 text-[15px]">
+                        {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
+                      </span>
+                      <span className="flex-1 text-[16px] font-medium">
+                        {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
+                      </span>
+                      {a.patient.allergies.length > 0 && (
+                        <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                          {t("allergyShort")}
+                        </span>
+                      )}
+                      <span className="text-[14px] text-muted">
+                        {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                      </span>
+                      <span className="text-[14px] text-muted">{doctor(a.practitionerId)}</span>
+                      <span
+                        className={`text-[14px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+                      >
+                        {t(`status.${a.status}`)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         );
       })}

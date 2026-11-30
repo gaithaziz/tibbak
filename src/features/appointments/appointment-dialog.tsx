@@ -8,6 +8,7 @@ import { formatDate, formatTime } from "@/lib/format";
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
 import {
   cancelAppointmentAction,
+  cancelSeriesAction,
   confirmAppointmentAction,
   markNoShowAction,
   moveAppointmentAction,
@@ -237,6 +238,16 @@ export function AppointmentDetails({
                 >
                   {t("cancelAppt.confirm")}
                 </button>
+                {appt.seriesId && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => startTransition(async () => finish(await cancelSeriesAction(appt.id)))}
+                    className="rounded-button bg-red-fill px-3 py-1.5 font-medium text-white disabled:opacity-60"
+                  >
+                    {t("cancelAppt.confirmSeries")}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setMode("view")}

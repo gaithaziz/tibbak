@@ -443,7 +443,8 @@
       "title": "Cancel this appointment?",
       "body": "The time becomes free to book again.",
       "confirm": "Cancel appointment",
-      "keep": "Keep"
+      "keep": "Keep",
+      "confirmSeries": "Cancel this and the rest of the series"
     },
     "new": {
       "button": "New appointment",
@@ -504,7 +505,8 @@
       "seriesFailed": "These couldn't be booked:",
       "done": "Done",
       "bookSeries": "Book {n} visits",
-      "moveAnyway": "Move anyway"
+      "moveAnyway": "Move anyway",
+      "packageHint": "Patient's package: this is session {nth} of {total}."
     },
     "errors": {
       "overlap": "This time is taken for the doctor.",
@@ -545,7 +547,7 @@
       "register": "Register arrival",
       "registering": "Registering…",
       "change": "Change",
-      "noMatch": "No match. Create the patient from “New appointment”, then come back.",
+      "noMatch": "No match. Type their phone number to create a new patient.",
       "doctor": "Practitioner",
       "anyDoctor": "First free practitioner",
       "ok": "Arrival registered with {name}."
@@ -564,7 +566,8 @@
     "month": "Month",
     "monthGrid": "Days of the month",
     "allRooms": "All rooms",
-    "rooms": "Rooms"
+    "rooms": "Rooms",
+    "wholeClinic": "Whole clinic"
   },
   "Billing": {
     "title": "Collect payment",

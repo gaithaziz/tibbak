@@ -6,6 +6,7 @@ import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import {
   cancelAppointment,
+  cancelSeriesFrom,
   confirmAppointment,
   createAppointment,
   createSeries,
@@ -15,6 +16,7 @@ import {
   getBookingOptions,
   markNoShow,
   moveAppointment,
+  packageHint,
   searchPatientsForBooking,
   type PatientHit,
   type PractitionerOption,
@@ -196,4 +198,19 @@ export async function walkInAction(input: unknown) {
   const parsed = walkInInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
   return run((a) => withTenant(a.clinicId, (tx) => createWalkIn(tx, a, parsed.data)));
+}
+
+export async function cancelSeriesAction(id: unknown) {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => cancelSeriesFrom(tx, a, parsed.data)));
+}
+
+export async function packageHintAction(raw: unknown) {
+  const p = z.object({ patientId: z.uuid(), serviceId: z.uuid() }).safeParse(raw);
+  if (!p.success) return { ok: false as const, error: "invalid" as const };
+  return runRead(async (a) => ({
+    ok: true as const,
+    hint: await withTenant(a.clinicId, (tx) => packageHint(tx, a, p.data.patientId, p.data.serviceId)),
+  }));
 }

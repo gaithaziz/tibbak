@@ -31,6 +31,8 @@ export const appointments = pgTable(
       .references(() => services.id),
     room: text("room"),
     /** The room it takes place in (optional). Two appointments in one room at once only warn. */
+    /** Visits booked together with "repeat weekly" share this id (no table: it only groups them). */
+    seriesId: uuid("series_id"),
     roomId: uuid("room_id").references((): AnyPgColumn => rooms.id),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
@@ -51,6 +53,7 @@ export const appointments = pgTable(
     index("appointments_clinic_start_idx").on(t.clinicId, t.startsAt),
     index("appointments_practitioner_start_idx").on(t.clinicId, t.practitionerId, t.startsAt),
     index("appointments_patient_idx").on(t.clinicId, t.patientId),
+    index("appointments_series_idx").on(t.clinicId, t.seriesId),
     check("appointments_time_order", sql`${t.endsAt} > ${t.startsAt}`),
     tenantIsolation(),
   ],

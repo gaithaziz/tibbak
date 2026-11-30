@@ -2,12 +2,14 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { createPatientAction } from "@/features/patients/actions";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatMoney, formatNumber, formatPhone } from "@/lib/format";
+import { formatMoney, formatNumber, formatPhone, normalizePhone } from "@/lib/format";
 import { getBookingOptionsAction, searchPatientsAction, walkInAction, type BookingOptions } from "./actions";
 import type { PatientHit } from "./service";
 
+const looksLikePhone = (q: string) => /^[\d٠-٩\s+]{6,}$/.test(q.trim());
 const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
 
 /** «زائر بدون موعد»: an existing patient arrives now; they get the first free practitioner and show as arrived. */
@@ -26,6 +28,9 @@ export function WalkIn({ className }: { className: string }) {
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [doctor, setDoctor] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [consent, setConsent] = useState(false);
   const [pending, start] = useTransition();
 
   function open() {
@@ -36,6 +41,9 @@ export function WalkIn({ className }: { className: string }) {
     setServiceId(null);
     setDoctor("");
     setError(null);
+    setCreating(false);
+    setNewName("");
+    setConsent(false);
     dialog.current?.showModal();
     getBookingOptionsAction().then((res) => {
       if (res.ok && "services" in res)
@@ -52,6 +60,32 @@ export function WalkIn({ className }: { className: string }) {
     }, 250);
     return () => clearTimeout(handle);
   }, [query, patient]);
+
+  async function createNewPatient() {
+    setError(null);
+    const res = await createPatientAction({
+      nameAr: newName,
+      phone: query,
+      dataConsent: consent,
+      whatsappOptIn: true,
+    });
+    const phone = normalizePhone(query) ?? query;
+    if (res.ok && res.id) {
+      setPatient({ id: res.id, nameAr: newName.trim(), nameEn: null, phone, fileNo: 0, allergies: [] });
+      setCreating(false);
+    } else if (!res.ok && res.error === "duplicate") {
+      setPatient({ ...res.existing, nameEn: null, phone, allergies: [] });
+      setCreating(false);
+    } else if (!res.ok && res.error === "validation") {
+      setError(
+        res.fields.dataConsent
+          ? tn("errors.consent")
+          : res.fields.phone
+            ? tn("errors.phone")
+            : tn("errors.name"),
+      );
+    } else setError(tn("errors.unknown"));
+  }
 
   function submit() {
     if (!patient || !serviceId) return;
@@ -151,7 +185,45 @@ export function WalkIn({ className }: { className: string }) {
                       ))}
                     </ul>
                   )}
-                  {searched && hits.length === 0 && <p className="text-[14px] text-muted">{t("noMatch")}</p>}
+                  {searched && hits.length === 0 && looksLikePhone(query) && !creating && (
+                    <button
+                      type="button"
+                      onClick={() => setCreating(true)}
+                      className="self-start rounded-button border border-dashed border-brand px-3 py-2 text-[15px] text-brand"
+                    >
+                      + {tn("newPatientWithNumber")}
+                    </button>
+                  )}
+                  {searched && hits.length === 0 && !looksLikePhone(query) && (
+                    <p className="text-[14px] text-muted">{t("noMatch")}</p>
+                  )}
+                  {creating && (
+                    <div className="flex flex-col gap-2 rounded-card border border-line p-3">
+                      <input
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder={tn("newName")}
+                        aria-label={tn("newName")}
+                        className={field}
+                      />
+                      <label className="flex items-center gap-2 text-[14px]">
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(e) => setConsent(e.target.checked)}
+                          className="size-4"
+                        />
+                        {tn("consent")}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={createNewPatient}
+                        className="self-start rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                      >
+                        {tn("savePatient")}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </section>

@@ -153,12 +153,73 @@ export function CalendarDay({
     );
   }
 
+  /** Drops an appointment at screen point (x, y): the column under it and the snapped time. */
+  function dropAt(a: AppointmentView, x: number, y: number, grab: number) {
+    const col = document.elementsFromPoint(x, y).find((el) => (el as HTMLElement).dataset.col) as
+      HTMLElement | undefined;
+    if (!col) return;
+    const practitionerId = col.dataset.col!;
+    if (!canManage[practitionerId]) return;
+    const raw = startMin + (y - grab - col.getBoundingClientRect().top) / PX_PER_MIN;
+    const snapped = Math.round(raw / SNAP_MIN) * SNAP_MIN;
+    const startsAt = new Date(dayStart.getTime() + snapped * 60_000);
+    if (startsAt.getTime() === a.startsAt.getTime() && practitionerId === a.practitionerId) return;
+    void moveTo(a.id, startsAt.toISOString(), practitionerId);
+  }
+
+  /** Mouse: drag after 6px. Touch: press and hold, then drag (a quick swipe still scrolls the page). */
   function startDrag(e: React.PointerEvent, a: AppointmentView) {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
     if (!canManage[a.practitionerId] || !canMove(a.status)) return;
     const startX = e.clientX;
     const startY = e.clientY;
-    const grab = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const target = e.currentTarget as HTMLElement;
+    const grab = e.clientY - target.getBoundingClientRect().top;
+
+    if (e.pointerType === "touch") {
+      let active = false;
+      let cancelled = false;
+      const onTouchMove = (ev: TouchEvent) => {
+        const t = ev.touches[0];
+        if (!active) {
+          // Moved before the hold finished: the person is scrolling.
+          if (Math.hypot(t.clientX - startX, t.clientY - startY) > 8) cancel();
+          return;
+        }
+        ev.preventDefault();
+        setDrag({ id: a.id, dx: t.clientX - startX, dy: t.clientY - startY });
+      };
+      const cleanup = () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("touchcancel", cancel);
+      };
+      function cancel() {
+        cancelled = true;
+        cleanup();
+        setDrag(null);
+      }
+      const onTouchEnd = (ev: TouchEvent) => {
+        cleanup();
+        setDrag(null);
+        if (!active || cancelled) return;
+        dragged.current = true;
+        setTimeout(() => (dragged.current = false), 0);
+        const t = ev.changedTouches[0];
+        dropAt(a, t.clientX, t.clientY, grab);
+      };
+      const timer = window.setTimeout(() => {
+        active = true;
+        navigator.vibrate?.(15);
+        setDrag({ id: a.id, dx: 0, dy: 0 });
+      }, 450);
+      window.addEventListener("touchmove", onTouchMove, { passive: false });
+      window.addEventListener("touchend", onTouchEnd);
+      window.addEventListener("touchcancel", cancel);
+      return;
+    }
+
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
     let moved = false;
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
@@ -172,20 +233,29 @@ export function CalendarDay({
       setDrag(null);
       if (!moved) return;
       setTimeout(() => (dragged.current = false), 0);
-      const col = document
-        .elementsFromPoint(ev.clientX, ev.clientY)
-        .find((el) => (el as HTMLElement).dataset.col) as HTMLElement | undefined;
-      if (!col) return;
-      const practitionerId = col.dataset.col!;
-      if (!canManage[practitionerId]) return;
-      const raw = startMin + (ev.clientY - grab - col.getBoundingClientRect().top) / PX_PER_MIN;
-      const snapped = Math.round(raw / SNAP_MIN) * SNAP_MIN;
-      const startsAt = new Date(dayStart.getTime() + snapped * 60_000);
-      if (startsAt.getTime() === a.startsAt.getTime() && practitionerId === a.practitionerId) return;
-      void moveTo(a.id, startsAt.toISOString(), practitionerId);
+      dropAt(a, ev.clientX, ev.clientY, grab);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+  }
+
+  /** Keyboard: Alt + ↑/↓ moves 15 minutes, Alt + ←/→ moves to the neighbouring practitioner's column. */
+  function keyMove(e: React.KeyboardEvent, a: AppointmentView) {
+    if (!e.altKey || !canManage[a.practitionerId] || !canMove(a.status)) return;
+    let startsAt = a.startsAt;
+    let practitionerId = a.practitionerId;
+    if (e.key === "ArrowUp") startsAt = new Date(a.startsAt.getTime() - SNAP_MIN * 60_000);
+    else if (e.key === "ArrowDown") startsAt = new Date(a.startsAt.getTime() + SNAP_MIN * 60_000);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      // Columns run right to left in Arabic, so "right" is the previous column there.
+      const forward = (e.key === "ArrowRight") === (locale !== "ar");
+      const i = practitioners.findIndex((p) => p.memberId === a.practitionerId);
+      const next = practitioners[i + (forward ? 1 : -1)];
+      if (!next || !canManage[next.memberId]) return;
+      practitionerId = next.memberId;
+    } else return;
+    e.preventDefault();
+    void moveTo(a.id, startsAt.toISOString(), practitionerId);
   }
 
   if (practitioners.length === 0) {
@@ -333,8 +403,14 @@ export function CalendarDay({
                               if (!dragged.current) setSelected(a);
                             }}
                             onPointerDown={(e) => startDrag(e, a)}
+                            onKeyDown={(e) => keyMove(e, a)}
+                            aria-keyshortcuts={
+                              canManage[a.practitionerId] && canMove(a.status)
+                                ? "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                                : undefined
+                            }
                             aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
-                            className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)} ${drag?.id === a.id ? "z-20 cursor-grabbing opacity-80 shadow-lg" : ""}`}
+                            className={`absolute inset-x-1 select-none [-webkit-touch-callout:none] overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)} ${drag?.id === a.id ? "z-20 cursor-grabbing opacity-80 shadow-lg" : ""}`}
                             style={{
                               top,
                               height: h,

@@ -12,6 +12,7 @@ import {
   createSeriesAction,
   findSlotsAction,
   getBookingOptionsAction,
+  packageHintAction,
   searchPatientsAction,
   type BookingOptions,
   type SlotDto,
@@ -52,6 +53,7 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [manualDoc, setManualDoc] = useState("");
   const [note, setNote] = useState("");
   const [reminder, setReminder] = useState(true);
+  const [hint, setHint] = useState<{ nth: number; total: number } | null>(null);
   const [roomId, setRoomId] = useState("");
   const [weeks, setWeeks] = useState(1);
   /** Blocked time or a busy room: staff may book anyway after seeing this. */
@@ -79,6 +81,7 @@ export function NewAppointment({ className, children }: { className: string; chi
     setNote("");
     setReminder(true);
     setRoomId("");
+    setHint(null);
     setWeeks(1);
     setWarning(null);
     setSeries(null);
@@ -172,6 +175,18 @@ export function NewAppointment({ className, children }: { className: string; chi
       cancelled = true;
     };
   }, [serviceId]);
+
+  // "Session 3 of 8" when the patient has a package for this service.
+  useEffect(() => {
+    if (!patient || !serviceId) return;
+    let cancelled = false;
+    packageHintAction({ patientId: patient.id, serviceId }).then((res) => {
+      if (!cancelled) setHint(res.ok && "hint" in res && res.hint ? res.hint : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [patient, serviceId]);
 
   const service = options?.services.find((s) => s.id === serviceId) ?? null;
   const docName = (id: string) => options?.practitioners.find((p) => p.memberId === id)?.name ?? "";
@@ -436,6 +451,14 @@ export function NewAppointment({ className, children }: { className: string; chi
             <section aria-label={t("time")} className="flex flex-col gap-2">
               <span className="text-[14px] font-medium">{t("time")}</span>
               {!service && <p className="text-[14px] text-muted">{t("pickServiceFirst")}</p>}
+              {hint && patient && service && (
+                <p role="status" className="rounded-control bg-surface-2 px-3 py-2 text-[14px]">
+                  {t("packageHint", {
+                    nth: formatNumber(hint.nth, locale),
+                    total: formatNumber(hint.total, locale),
+                  })}
+                </p>
+              )}
               {service && !manual && (
                 <div className="flex flex-col gap-2">
                   {slots === null && <p className="text-[14px] text-muted">{t("loadingSlots")}</p>}

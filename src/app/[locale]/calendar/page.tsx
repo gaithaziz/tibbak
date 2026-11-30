@@ -215,6 +215,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   }
                   doctors={Object.fromEntries(options.practitioners.map((p) => [p.memberId, p.name]))}
                   locale={locale}
+                  blocks={blocks}
                 />
               ) : (
                 <CalendarWeek
@@ -223,6 +224,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   practitioners={options.practitioners}
                   locale={locale}
                   todayKey={todayKey}
+                  blocks={blocks}
                 />
               )}
             </Page>
