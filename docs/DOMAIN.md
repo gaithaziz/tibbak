@@ -46,9 +46,9 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `branches` | `name`, `address`, `map_url`, `phone`, `working_hours` (jsonb per weekday), `timezone` (default `Asia/Amman`) |
 | `users` | Better Auth user: `name`, `email?`, `phone?`, `locale`, `two_factor_enabled` |
 | `members` | `user_id`, `role` (key), `is_practitioner`, `branch_ids[]`, `discount_limit_pct?`, `status` (invited/active/disabled) |
-| `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?`, `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online) |
+| `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?`, `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online), `online_verified_at?` |
 | `services` | `name_ar`, `name_en`, `duration_min`, `price_fils`, `is_bookable_online`, `pack_key?` |
-| `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room?`, `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
+| `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room_id?`, `series_id?` (weekly repeat), `pending_approval` + `manage_token_hash?` (online bookings), `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
 | `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `signed_at?` (`form_responses` is unused: forms live in `form_entries`) |
 | `form_entries` | `visit_id`, `patient_id`, `author_id`, `template_key`, `template_version`, `values` (jsonb, validated against the template), `signed_at?` (locked by trigger), `amends_entry_id?` |
 | `clinical_notes` | `visit_id`, `body`, `template_key?`, `signed_at?`, amendments as new rows linked to the original |
