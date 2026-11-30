@@ -15,7 +15,7 @@ import type { AppointmentView } from "./service";
 import { canMove, isUnconfirmed } from "./state";
 
 /** 1.8px per minute = 108px per hour: a 15-minute step is 27px and a 20-minute visit fits a clear one-line block. */
-const PX_PER_MIN = 1.8;
+const PX_PER_MIN = 2;
 const SNAP_MIN = 15;
 
 type Props = {
@@ -303,6 +303,11 @@ export function CalendarDay({
           );
         })}
       </ul>
+      {ranges.length === 0 && (
+        <p className="mt-5 rounded-card border border-line bg-surface-2 px-4 py-3 text-[15px] text-muted">
+          {t("closedDay")}
+        </p>
+      )}
       <div className="mt-5 hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
         <div className="flex min-w-fit">
           <div className="sticky start-0 z-10 w-14 shrink-0 border-e border-line-soft bg-surface">
@@ -418,38 +423,41 @@ export function CalendarDay({
                                 drag?.id === a.id ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
                             }}
                           >
-                            {h < 44 ? (
-                              <span className="flex items-baseline gap-1.5 truncate">
+                            {(() => {
+                              const svcName =
+                                locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr;
+                              const allergy = a.patient.allergies.length > 0 && (
+                                <span className="shrink-0 text-[12px] font-medium text-red-text-2">
+                                  ● {t("allergyShort")}
+                                </span>
+                              );
+                              const time = (
                                 <span className="num text-[12px] opacity-80">
                                   {formatTime(a.startsAt, locale)}
                                 </span>
-                                <span className="truncate font-medium">{label}</span>
-                                {a.patient.allergies.length > 0 && (
-                                  <span className="text-[12px] font-medium text-red-text-2">
-                                    ● {t("allergyShort")}
+                              );
+                              // Short visits: one line. Medium: name, then time and service. Tall: three lines.
+                              if (h < 40)
+                                return (
+                                  <span className="flex items-baseline gap-1.5">
+                                    {time}
+                                    <span className="truncate font-medium">{label}</span>
+                                    {allergy}
                                   </span>
-                                )}
-                              </span>
-                            ) : (
-                              <>
-                                <span className="num block text-[12px] opacity-80">
-                                  {formatTime(a.startsAt, locale)}
-                                  {a.patient.allergies.length > 0 && (
-                                    <span className="ms-1.5 font-medium text-red-text-2">
-                                      ● {t("allergyShort")}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="block truncate font-medium">{label}</span>
-                                {h > 50 && (
-                                  <span className="block truncate text-[13px] opacity-80">
-                                    {locale === "en" && a.service.nameEn
-                                      ? a.service.nameEn
-                                      : a.service.nameAr}
+                                );
+                              return (
+                                <>
+                                  <span className="flex items-baseline gap-1.5">
+                                    <span className="truncate font-medium">{label}</span>
+                                    {allergy}
                                   </span>
-                                )}
-                              </>
-                            )}
+                                  <span className="flex items-baseline gap-1.5 text-[13px] opacity-80">
+                                    {time}
+                                    <span className="truncate">· {svcName}</span>
+                                  </span>
+                                </>
+                              );
+                            })()}
                           </button>
                         </HoverCard>
                       );

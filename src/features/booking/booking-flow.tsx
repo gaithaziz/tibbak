@@ -98,7 +98,7 @@ export function BookingFlow({
     >
       <section className={card} aria-label={t("service")}>
         <h2 className="mb-3 text-[17px] font-semibold">{t("service")}</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2">
           {services.map((s) => (
             <button
               key={s.id}
@@ -108,13 +108,13 @@ export function BookingFlow({
                 setServiceId(s.id);
                 setStart(null);
               }}
-              className={`min-h-16 rounded-card border px-4 py-3 text-start ${s.id === serviceId ? "border-brand bg-brand-tint" : "border-line-strong hover:bg-surface-2"}`}
+              className={`min-h-16 rounded-card border px-3 py-2.5 text-start ${s.id === serviceId ? "border-brand bg-brand-tint" : "border-line-strong hover:bg-surface-2"}`}
             >
               <span className="block text-[16px] font-medium">{label(s)}</span>
               <span className="num block text-[14px] text-muted">
-                {t("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
-                {formatMoney(s.priceFils, locale)}
+                {t("minutes", { n: formatNumber(s.durationMin, locale) })}
               </span>
+              <span className="num block text-[14px] text-muted">{formatMoney(s.priceFils, locale)}</span>
             </button>
           ))}
         </div>

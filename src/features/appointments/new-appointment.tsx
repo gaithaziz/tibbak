@@ -485,9 +485,17 @@ export function NewAppointment({ className, children }: { className: string; chi
                         type="button"
                         aria-pressed={selected}
                         onClick={() => setChosen({ practitionerId: s.practitionerId, start: s.start })}
-                        className={`num rounded-button border px-3 py-2.5 text-start ${selected ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                        className={`flex items-center gap-3 rounded-button border px-3 py-2 text-start ${selected ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
                       >
-                        {slotLabel(s)}
+                        <span className="num w-16 shrink-0 text-[17px] font-semibold">
+                          {formatTime(new Date(s.start), locale)}
+                        </span>
+                        <span className="min-w-0 text-[14px] leading-tight text-muted">
+                          <span className="num block">
+                            {formatDate(new Date(s.start), locale, { weekday: true, withYear: false })}
+                          </span>
+                          <span className="block truncate">{docName(s.practitionerId)}</span>
+                        </span>
                       </button>
                     );
                   })}

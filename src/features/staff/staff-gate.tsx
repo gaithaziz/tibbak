@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { UnknownClinic } from "@/features/auth/unknown-clinic";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
 import { redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -31,7 +32,11 @@ export async function StaffGate({
   const ctx = await getStaffContext();
   switch (ctx.kind) {
     case "no_clinic":
-      notFound();
+      return (
+        <main>
+          <UnknownClinic />
+        </main>
+      );
     case "signed_out":
       return redirect({ href: "/login", locale });
     case "must_change_password":

@@ -88,8 +88,8 @@ export async function TodayView({
       {approvals && <div className="mb-4">{approvals}</div>}
 
       {/* Numbers first: the day at a glance (docs/DESIGN.md: dashboards open with visuals, not sentences). */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card label={t("summary")} className="p-5 lg:col-span-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+        <Card label={t("summary")} className="col-span-2 p-5 lg:col-span-6">
           <div className="mb-4 flex items-baseline gap-2">
             <span className="num text-[30px] font-semibold leading-none">{n(counts.total)}</span>
             <span className="text-[15px] text-muted">{t("appointmentsToday")}</span>
@@ -125,7 +125,7 @@ export async function TodayView({
             ]}
           />
         </Card>
-        <Card className={`p-5 ${collected === null ? "lg:col-span-6" : "lg:col-span-3"}`}>
+        <Card className={`p-4 sm:p-5 ${collected === null ? "col-span-2 lg:col-span-6" : "lg:col-span-3"}`}>
           <p className="text-[14px] text-muted">{t("firstFree")}</p>
           <p className="num mt-2 text-[30px] font-semibold leading-none">
             {firstFree ? formatTime(firstFree.start, locale) : "—"}
@@ -135,7 +135,7 @@ export async function TodayView({
           </p>
         </Card>
         {collected !== null && (
-          <Card className="p-5 lg:col-span-3">
+          <Card className="p-4 sm:p-5 lg:col-span-3">
             <p className="text-[14px] text-muted">{t("collectedToday")}</p>
             <p className="num mt-2 whitespace-nowrap text-[30px] font-semibold leading-none">
               {formatMoney(collected, locale)}
@@ -144,8 +144,8 @@ export async function TodayView({
           </Card>
         )}
 
-        {/* Main column: the schedule is the one rich moment on the page. */}
-        <div className="flex min-w-0 flex-col gap-4 max-lg:order-2 lg:col-span-8">
+        {/* The schedule is the one rich moment on the page: the full width, so a whole day fits without scrolling. */}
+        <div className="col-span-2 min-w-0 max-lg:order-2 lg:col-span-12">
           <Schedule
             dateKey={dateKey}
             now={now}
@@ -154,7 +154,10 @@ export async function TodayView({
             ranges={ranges}
             locale={locale}
           />
+        </div>
 
+        {/* Main column: who is coming next, and tomorrow's reminders. */}
+        <div className="col-span-2 flex min-w-0 flex-col gap-4 max-lg:order-3 lg:col-span-8">
           <Card title={t("columns.coming")} count={n(columns.coming.length)} bodyClassName="">
             {columns.coming.length === 0 ? (
               <EmptyRow>{appointments.length === 0 ? t("emptyTitle") : t("columnEmpty")}</EmptyRow>
@@ -205,7 +208,10 @@ export async function TodayView({
         </div>
 
         {/* Rail: who is in the building right now, in the order the visit moves. */}
-        <aside aria-label={t("queue")} className="flex min-w-0 flex-col gap-4 max-lg:order-1 lg:col-span-4">
+        <aside
+          aria-label={t("queue")}
+          className="flex min-w-0 flex-col gap-4 col-span-2 max-lg:order-1 lg:col-span-4"
+        >
           <Card
             title={t("queue")}
             count={n(inQueue)}

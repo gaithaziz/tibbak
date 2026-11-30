@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
+import { listPatientAppointments } from "@/features/appointments/service";
+import { patientBalance } from "@/features/billing/service";
 import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
 import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
@@ -75,6 +77,22 @@ async function Record({
           return {
             record: await getRecord(tx, actor, patientId.data),
             canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            appts: can(ctx.member, "appointments.view_book", { ownedByMember: true })
+              ? await listPatientAppointments(
+                  tx,
+                  {
+                    clinicId: actor.clinicId,
+                    userId: actor.userId,
+                    memberId: actor.memberId,
+                    role: actor.role,
+                  },
+                  patientId.data,
+                  30,
+                )
+              : [],
+            balance: can(ctx.member, "payments.collect", { mode: "write" })
+              ? await patientBalance(tx, patientId.data)
+              : null,
             findings: tab === "body" ? await listFindings(tx, actor, patientId.data) : null,
             photos: tab === "photos" ? await listPhotos(tx, actor, patientId.data) : null,
             prescriptions:
@@ -116,6 +134,18 @@ async function Record({
             locale={locale}
             memberId={ctx.member.id}
             canWrite={data.canWrite}
+            summary={(() => {
+              const now = new Date();
+              const upcoming = data.appts
+                .filter((a) => a.startsAt > now && (a.status === "booked" || a.status === "confirmed"))
+                .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
+              const last = data.appts.find((a) => a.status === "completed");
+              return {
+                next: upcoming ? { at: upcoming.startsAt, service: upcoming.serviceName } : null,
+                last: last ? { at: last.startsAt, service: last.serviceName } : null,
+                balanceFils: data.balance,
+              };
+            })()}
             forms={data.forms}
             findings={data.findings?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}
             photos={data.photos}

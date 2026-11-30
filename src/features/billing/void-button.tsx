@@ -31,7 +31,7 @@ export function VoidInvoiceButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-[14px] text-red-text-2 hover:underline"
+        className="text-[14px] text-muted hover:text-red-text-2 hover:underline"
       >
         {t("start", { n: number })}
       </button>

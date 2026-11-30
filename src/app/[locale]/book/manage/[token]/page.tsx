@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Link } from "@/i18n/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ManageActions } from "@/features/booking/manage-actions";
@@ -29,7 +30,24 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
   const clinic = await loadPublicClinic(target.slug);
   if (!clinic) notFound();
   const b = await withTenant(clinic.id, (tx) => bookingByToken(tx, clinic, token));
-  if (!b) notFound();
+  if (!b) {
+    // A wrong or old link: say so inside the clinic's own page and offer a fresh booking, not the staff login.
+    const te = await getTranslations("Errors.notFound");
+    return (
+      <PublicShell clinic={clinic}>
+        <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-6 text-center">
+          <h1 className="text-[20px] font-semibold">{te("title")}</h1>
+          <p className="text-muted">{te("body")}</p>
+          <Link
+            href="/book"
+            className="mt-3 inline-flex min-h-11 items-center rounded-button bg-brand px-5 font-medium text-white hover:bg-brand-hover"
+          >
+            {te("book")}
+          </Link>
+        </section>
+      </PublicShell>
+    );
+  }
   const t = await getTranslations("Book.manage");
   const locale = (await getLocale()) as Locale;
   const cancelled = b.status === "cancelled";
@@ -52,8 +70,8 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
           <dd className="font-medium">{service}</dd>
           <dt className="text-muted">{t("when")}</dt>
           <dd className="num font-medium">
-            {formatDate(b.startsAt, locale, { weekday: true })} ·{" "}
-            {formatTime(b.startsAt, locale, { suffix: true })}
+            <span className="block">{formatDate(b.startsAt, locale, { weekday: true })}</span>
+            <span className="block">{formatTime(b.startsAt, locale, { suffix: true })}</span>
           </dd>
           <dt className="text-muted">{t("doctor")}</dt>
           <dd>{b.practitionerName}</dd>

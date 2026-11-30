@@ -2,7 +2,7 @@ import { Page } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatAge, formatDate, formatPhone, formatTime } from "@/lib/format";
+import { formatAge, formatDate, formatMoney, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
 import { BodyChart } from "@/features/body/body-chart";
 import { PhotosTab } from "@/features/body/photos-tab";
@@ -39,6 +39,7 @@ export async function RecordView({
   locale,
   memberId,
   canWrite,
+  summary,
   canUpload,
   canSeeResults,
   forms,
@@ -71,6 +72,11 @@ export async function RecordView({
   locale: Locale;
   memberId: string;
   canWrite: boolean;
+  summary: {
+    next: { at: Date; service: string } | null;
+    last: { at: Date; service: string } | null;
+    balanceFils: number | null;
+  };
   canUpload: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
@@ -159,6 +165,35 @@ export async function RecordView({
           aria-label={t("details")}
           className="self-start rounded-card border border-line bg-surface p-5"
         >
+          {summary && (
+            <dl className="mb-4 grid grid-cols-1 gap-3 border-b border-line-soft pb-4 text-[15px]">
+              <div>
+                <dt className="text-[13px] text-muted">{t("summary.next")}</dt>
+                <dd className="num font-medium">
+                  {summary.next
+                    ? `${formatDate(summary.next.at, locale, { weekday: true, withYear: false })} · ${formatTime(summary.next.at, locale)}`
+                    : t("summary.none")}
+                </dd>
+                {summary.next && <dd className="text-[14px] text-muted">{summary.next.service}</dd>}
+              </div>
+              <div>
+                <dt className="text-[13px] text-muted">{t("summary.last")}</dt>
+                <dd className="num">
+                  {summary.last ? formatDate(summary.last.at, locale) : t("summary.none")}
+                </dd>
+              </div>
+              {summary.balanceFils !== null && (
+                <div>
+                  <dt className="text-[13px] text-muted">{t("summary.balance")}</dt>
+                  <dd
+                    className={`num text-[18px] font-semibold ${summary.balanceFils > 0 ? "text-amber-text" : ""}`}
+                  >
+                    {formatMoney(summary.balanceFils, locale)}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
           <h2 className="text-[16px] font-semibold">{t("details")}</h2>
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
             <dt className="text-muted">{tp("phone")}</dt>
@@ -182,7 +217,7 @@ export async function RecordView({
           </dl>
         </aside>
         <div className="min-w-0">
-          <nav aria-label={t("tabsLabel")} className="flex gap-1 overflow-x-auto border-b border-line">
+          <nav aria-label={t("tabsLabel")} className="flex flex-wrap gap-x-1 border-b border-line">
             {tabs.map(([key, label]) => (
               <Link
                 key={key}

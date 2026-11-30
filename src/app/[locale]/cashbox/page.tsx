@@ -36,18 +36,19 @@ export default function CashboxPage() {
             <Page narrow="md">
               <PageHeader title={t("title")} meta={formatDate(now, locale, { weekday: true })} />
 
-              <dl className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-4">
+              <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
-                  <div key={k}>
+                  <div key={k} className="rounded-card border border-line bg-surface px-4 py-3">
                     <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
-                    <dd className="num whitespace-nowrap text-[20px] font-semibold leading-tight sm:text-[24px]">
+                    <dd className="num mt-1 whitespace-nowrap text-[20px] font-semibold leading-tight">
                       {m(box.totals[k])}
                     </dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-6 border-t border-line pt-4 text-[15px]">
-                {t("collected")}: <span className="num font-semibold">{m(box.collectedFils)}</span>
+              <p className="mt-4 flex items-baseline justify-between rounded-card bg-surface-2 px-4 py-3 text-[15px]">
+                {t("collected")}
+                <span className="num text-[20px] font-semibold">{m(box.collectedFils)}</span>
               </p>
 
               {box.closed ? (

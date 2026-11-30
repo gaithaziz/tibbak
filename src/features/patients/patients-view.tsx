@@ -68,7 +68,7 @@ export async function PatientList({
   const t = await getTranslations("Patients");
   const looksLikePhone = /^[\d٠-٩\s+]{6,}$/.test(q);
   return (
-    <Page>
+    <Page narrow="xl">
       <PageHeader
         title={t("title")}
         actions={
@@ -340,7 +340,7 @@ export async function PatientPanel({
         )}
         {extra}
         {openInvoices.length > 0 && (
-          <div className="flex flex-col gap-1 border-b border-line px-6 py-3">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line px-6 py-3">
             {openInvoices.map((inv) => (
               <VoidInvoiceButton
                 key={inv.id}
@@ -359,16 +359,17 @@ export async function PatientPanel({
           ) : (
             <ul className="mt-2 divide-y divide-line-soft">
               {appointments.map((a) => (
-                <li key={a.id} className="flex items-center gap-3 py-2.5">
-                  <span className="num w-32 shrink-0 text-[14px]">
-                    {formatDate(a.startsAt, locale, { withYear: false })} · {formatTime(a.startsAt, locale)}
+                <li key={a.id} className="flex items-center gap-4 py-2.5">
+                  <span className="num w-16 shrink-0 text-[14px] leading-tight">
+                    <span className="block">{formatDate(a.startsAt, locale, { withYear: false })}</span>
+                    <span className="block text-muted">{formatTime(a.startsAt, locale)}</span>
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[15px]">
-                    {a.serviceName}
-                    <span className="text-muted"> · {a.doctorName}</span>
+                  <span className="min-w-0 flex-1 text-[15px] leading-tight">
+                    <span className="block truncate">{a.serviceName}</span>
+                    <span className="block truncate text-[14px] text-muted">{a.doctorName}</span>
                   </span>
                   <span
-                    className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
+                    className={`shrink-0 rounded-chip px-2 py-0.5 text-[13px] ${a.status === "no_show" ? "bg-red-bg text-red-text" : "bg-surface-2 text-muted"}`}
                   >
                     {tAppt(`status.${a.status}`)}
                   </span>

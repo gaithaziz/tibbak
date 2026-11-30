@@ -39,7 +39,7 @@ export async function RemindersToSend({
             return (
               <li
                 key={r.id}
-                className="grid min-h-16 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3"
+                className="grid min-h-14 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-2"
               >
                 <span className="num text-[16px] font-medium">{formatTime(r.startsAt, locale)}</span>
                 <div className="min-w-0">
@@ -60,7 +60,7 @@ export async function RemindersToSend({
                     id={r.id}
                     href={whatsappLink(r.patient.phone, text)}
                     label={t("send")}
-                    className="inline-flex items-center rounded-button border border-wa-line bg-wa-bg px-3 py-2 text-[14px] font-medium text-wa-text hover:bg-[#E3F3EA]"
+                    className="inline-flex items-center min-h-9 rounded-button border border-wa-line bg-wa-bg px-3 text-[14px] font-medium text-wa-text hover:bg-[#E3F3EA]"
                   />
                 )}
               </li>

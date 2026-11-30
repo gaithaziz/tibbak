@@ -27,6 +27,8 @@ import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
 import { redirect } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
+import { ClinicFinder } from "@/features/auth/clinic-finder";
+import { getEnv } from "@/server/env";
 import { getHostTarget } from "@/server/tenant";
 
 export default function HomePage() {
@@ -39,7 +41,8 @@ export default function HomePage() {
 
 async function Home() {
   const target = await getHostTarget();
-  if (target.kind === "root") return <Landing />;
+  // An unknown address (an IP, a mistyped domain) gets the same clinic finder, so "home" always leads somewhere.
+  if (target.kind === "root" || target.kind === "unknown") return <Landing />;
   if (target.kind === "admin") return <AdminHome />;
   if (target.kind !== "clinic") notFound();
 
@@ -138,6 +141,8 @@ async function Home() {
 
 async function Landing() {
   const t = await getTranslations("App");
+  const baseDomain = getEnv().APP_BASE_DOMAIN;
+  const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-1 px-4">
       <span className="inline-flex size-12 items-center justify-center rounded-button bg-brand text-xl font-semibold text-white">
@@ -145,6 +150,18 @@ async function Landing() {
       </span>
       <h1 className="mt-3 text-[22px] font-semibold">{t("name")}</h1>
       <p className="text-muted">{t("tagline")}</p>
+      <ClinicFinder baseDomain={baseDomain} protocol={protocol} />
+      {process.env.NODE_ENV !== "production" && (
+        <p className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[14px] text-muted">
+          <span>{t("find.dev")}:</span>
+          <a className="text-brand hover:underline" href={`${protocol}://smile.${baseDomain}/login`}>
+            {t("find.demoClinic")}
+          </a>
+          <a className="text-brand hover:underline" href={`${protocol}://admin.${baseDomain}/login`}>
+            {t("find.demoAdmin")}
+          </a>
+        </p>
+      )}
     </main>
   );
 }

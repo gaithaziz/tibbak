@@ -1,7 +1,17 @@
 {
   "App": {
     "name": "Tebbak",
-    "tagline": "Clinic management"
+    "tagline": "Clinic management",
+    "find": {
+      "title": "Open your clinic",
+      "label": "Clinic code",
+      "hint": "The part before the first dot in your clinic address, like smile",
+      "open": "Open",
+      "invalid": "That code is not valid. Use English letters and numbers only.",
+      "dev": "Local testing",
+      "demoClinic": "Smile demo clinic",
+      "demoAdmin": "Platform admin"
+    }
   },
   "Nav": {
     "today": "Today",
@@ -532,6 +542,7 @@
       "room_not_found": "The room isn't available.",
       "no_free_practitioner": "No practitioner is free right now."
     },
+    "closedDay": "The clinic is closed this day (see working hours).",
     "dayEmpty": "No appointments.",
     "unconfirmed": "Unconfirmed",
     "confirm": "Confirm",
@@ -762,7 +773,8 @@
       "unknown": "Couldn't save. Try again.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
-    "details": "Details"
+    "details": "Details",
+    "summary": { "next": "Next visit", "last": "Last visit", "balance": "Balance owed", "none": "—" }
   },
   "Reminders": {
     "title": "Reminders to send",
@@ -1588,6 +1600,24 @@
           "many": "{n} minutes"
         }
       }
+    }
+  },
+  "Errors": {
+    "noClinic": {
+      "title": "No clinic uses this code",
+      "body": "Check the clinic code (the part before the first dot in its address) or ask the clinic for the right address.",
+      "root": "Back to the start page"
+    },
+    "notFound": {
+      "title": "We couldn't find this page",
+      "body": "The link may be wrong or expired. If the clinic sent it to you, ask them for a new one.",
+      "home": "Back to home",
+      "book": "Book a new appointment"
+    },
+    "generic": {
+      "title": "Something went wrong",
+      "body": "Nothing new was saved. Try again, and if it keeps happening tell the clinic owner.",
+      "retry": "Try again"
     }
   },
   "Offline": {

@@ -1,9 +1,9 @@
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { brandStyle } from "@/lib/brand";
-import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type CSSProperties } from "react";
 import { LoginForm } from "@/features/auth/login-form";
+import { UnknownClinic } from "@/features/auth/unknown-clinic";
 import { getCurrentClinic, getHostTarget } from "@/server/tenant";
 
 export async function generateMetadata() {
@@ -25,7 +25,7 @@ export default function LoginPage() {
 async function ClinicLogin() {
   if ((await getHostTarget()).kind === "admin") return <AdminLogin />;
   const clinic = await getCurrentClinic();
-  if (!clinic) notFound();
+  if (!clinic) return <UnknownClinic />;
   const t = await getTranslations("Login");
   const locale = await getLocale();
   const name = locale === "en" && clinic.nameEn ? clinic.nameEn : clinic.nameAr;

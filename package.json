@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed-visual": "tsx scripts/seed-visual.ts",
     "db:studio": "drizzle-kit studio",
     "test:e2e": "bash scripts/e2e.sh",
     "db:reset-demo": "ALLOW_DEMO_RESET=1 tsx scripts/reset-demo.ts"
