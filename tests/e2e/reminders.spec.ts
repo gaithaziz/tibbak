@@ -38,12 +38,24 @@ test("tomorrow's appointment shows in the reminder list and sending it by WhatsA
   const reminders = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: msg(locale, "Reminders.title") }) });
-  const row = reminders.getByRole("listitem").filter({ hasText: "سارة خليل" }).first();
+  // The Arabic run may already have sent its own reminder for the same patient: take one still waiting to be sent.
+  const sendName = msg(locale, "Reminders.send");
+  const row = reminders
+    .getByRole("listitem")
+    .filter({ hasText: "سارة خليل" })
+    .filter({ has: page.getByRole("link", { name: sendName }) })
+    .first();
   await expect(row).toBeVisible();
-  const send = row.getByRole("link", { name: msg(locale, "Reminders.send") });
+  const sentRows = reminders
+    .getByRole("listitem")
+    .filter({ hasText: "سارة خليل" })
+    .filter({ hasText: msg(locale, "Reminders.sent") });
+  const sentBefore = await sentRows.count();
+  const send = row.getByRole("link", { name: sendName });
   await expect(send).toHaveAttribute("href", /^https:\/\/wa\.me\/962\d+\?text=/);
   const popup = context.waitForEvent("page");
   await send.click();
   await (await popup).close();
-  await expect(row.getByText(msg(locale, "Reminders.sent"))).toBeVisible();
+  // The row switches from the send link to "sent", so it is one more sent row, not the same locator.
+  await expect(sentRows).toHaveCount(sentBefore + 1);
 });
