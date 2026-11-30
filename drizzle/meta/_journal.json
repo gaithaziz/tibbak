@@ -246,6 +246,20 @@
       "when": 1796025597364,
       "tag": "0034_recurring_expenses_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796025820038,
+      "tag": "0035_calendar_blocks_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796025820471,
+      "tag": "0036_calendar_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -1,12 +1,15 @@
 "use server";
 
 import { z } from "zod";
+import { listRooms } from "@/features/calendar/service";
 import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import {
   cancelAppointment,
   confirmAppointment,
   createAppointment,
+  createSeries,
+  createWalkIn,
   findSlots,
   flowAppointment,
   getBookingOptions,
@@ -18,7 +21,11 @@ import {
   type ServiceOption,
 } from "./service";
 
-export type BookingOptions = { services: ServiceOption[]; practitioners: PractitionerOption[] };
+export type BookingOptions = {
+  services: ServiceOption[];
+  practitioners: PractitionerOption[];
+  rooms: { id: string; name: string }[];
+};
 export type SlotDto = { practitionerId: string; start: string; end: string };
 
 const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("appointments", fn);
@@ -29,7 +36,10 @@ const iso = z.iso.datetime();
 export async function getBookingOptionsAction() {
   return runRead(async (a) => ({
     ok: true as const,
-    ...(await withTenant(a.clinicId, (tx) => getBookingOptions(tx, a))),
+    ...(await withTenant(a.clinicId, async (tx) => ({
+      ...(await getBookingOptions(tx, a)),
+      rooms: await listRooms(tx, a),
+    }))),
   }));
 }
 
@@ -84,6 +94,9 @@ const createInput = z.object({
     .nullish()
     .transform((v) => v || null),
   reminderOptIn: z.boolean().default(true),
+  roomId: z.uuid().nullish(),
+  overrideBlock: z.boolean().optional(),
+  overrideRoom: z.boolean().optional(),
 });
 
 export async function createAppointmentAction(input: unknown) {
@@ -96,7 +109,14 @@ export async function createAppointmentAction(input: unknown) {
   );
 }
 
-const moveInput = z.object({ id: z.uuid(), startsAt: iso, practitionerId: z.uuid().optional() });
+const moveInput = z.object({
+  id: z.uuid(),
+  startsAt: iso,
+  practitionerId: z.uuid().optional(),
+  roomId: z.uuid().nullish(),
+  overrideBlock: z.boolean().optional(),
+  overrideRoom: z.boolean().optional(),
+});
 
 export async function moveAppointmentAction(input: unknown) {
   const parsed = moveInput.safeParse(input);
@@ -106,6 +126,9 @@ export async function moveAppointmentAction(input: unknown) {
       moveAppointment(tx, a, parsed.data.id, {
         startsAt: new Date(parsed.data.startsAt),
         practitionerId: parsed.data.practitionerId,
+        roomId: parsed.data.roomId,
+        overrideBlock: parsed.data.overrideBlock,
+        overrideRoom: parsed.data.overrideRoom,
       }),
     ),
   );
@@ -137,4 +160,40 @@ export async function confirmAppointmentAction(id: unknown) {
   const parsed = z.uuid().safeParse(id);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
   return run((a) => withTenant(a.clinicId, (tx) => confirmAppointment(tx, a, parsed.data)));
+}
+
+const seriesInput = createInput.extend({ weeks: z.number().int().min(2).max(12) });
+
+/** "Repeat weekly × N": returns what was placed and what couldn't be (as ISO times), never forcing the rest. */
+export async function createSeriesAction(input: unknown) {
+  const parsed = seriesInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run(async (a) => {
+    const res = await withTenant(a.clinicId, (tx) =>
+      createSeries(tx, a, { ...parsed.data, startsAt: new Date(parsed.data.startsAt) }),
+    );
+    if (!res.ok) return res;
+    return {
+      ok: true as const,
+      placed: res.placed.length,
+      failed: res.failed.map((f) => ({
+        startsAt: f.startsAt.toISOString(),
+        error: f.error,
+        reason: f.reason,
+      })),
+    };
+  });
+}
+
+const walkInInput = z.object({
+  patientId: z.uuid(),
+  serviceId: z.uuid(),
+  practitionerId: z.uuid().optional(),
+  roomId: z.uuid().nullish(),
+});
+
+export async function walkInAction(input: unknown) {
+  const parsed = walkInInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => createWalkIn(tx, a, parsed.data)));
 }

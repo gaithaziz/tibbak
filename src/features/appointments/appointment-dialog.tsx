@@ -20,12 +20,14 @@ const field = "rounded-button border border-line-strong px-3 py-2.5 text-start f
 /** What the staff can do with one appointment: see it, move it, cancel it, mark it a no-show. */
 export function AppointmentDetails({
   appt,
+  rooms = [],
   practitioners,
   canManage,
   canConfirm,
   onClose,
 }: {
   appt: AppointmentView;
+  rooms?: { id: string; name: string }[];
   practitioners: { memberId: string; name: string }[];
   /** The server's verdict for this appointment's practitioner (own-scope roles can only manage their own). */
   canManage: boolean;
@@ -56,12 +58,39 @@ export function AppointmentDetails({
     (appt.status === "booked" || appt.status === "confirmed") &&
     appt.startsAt.getTime() <= openedAt;
 
-  function finish(res: { ok: boolean; error?: string }) {
+  // Blocked time or a busy room: say so, and let staff move anyway.
+  const [warning, setWarning] = useState<string | null>(null);
+
+  function finish(res: { ok: boolean; error?: string; reason?: string }) {
     if (res.ok) {
       onClose();
       router.refresh();
-    } else setError(t(`errors.${res.error ?? "unknown"}`));
+    } else if (res.error === "blocked" || res.error === "room_busy") {
+      setError(null);
+      setWarning(
+        res.error === "blocked"
+          ? t("new.blockedWarning", { reason: res.reason ?? "" })
+          : t("new.roomBusyWarning"),
+      );
+    } else {
+      setWarning(null);
+      setError(t(`errors.${res.error ?? "unknown"}`));
+    }
   }
+
+  const room = rooms.find((r) => r.id === appt.roomId)?.name;
+  const moveNow = (override: boolean) =>
+    startTransition(async () =>
+      finish(
+        await moveAppointmentAction({
+          id: appt.id,
+          startsAt: localToUtc(date, parseHm(time)).toISOString(),
+          practitionerId: doc,
+          overrideBlock: override,
+          overrideRoom: override,
+        }),
+      ),
+    );
 
   return (
     <div
@@ -87,6 +116,7 @@ export function AppointmentDetails({
             </p>
             <p className="text-[14px] text-muted">
               {locale === "en" && appt.service.nameEn ? appt.service.nameEn : appt.service.nameAr} · {doctor}
+              {room && <> · {room}</>}
             </p>
           </div>
           <button
@@ -154,21 +184,27 @@ export function AppointmentDetails({
                   </select>
                 </label>
               )}
+              {warning && (
+                <div
+                  role="alert"
+                  className="flex flex-col gap-2 rounded-control bg-amber-bg px-3 py-2 text-[14px] text-amber-text"
+                >
+                  <p>{warning}</p>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => moveNow(true)}
+                    className="self-start rounded-button border border-amber-fill bg-surface px-3 py-1.5 font-medium"
+                  >
+                    {t("new.moveAnyway")}
+                  </button>
+                </div>
+              )}
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={pending || !date || !time}
-                  onClick={() =>
-                    startTransition(async () =>
-                      finish(
-                        await moveAppointmentAction({
-                          id: appt.id,
-                          startsAt: localToUtc(date, parseHm(time)).toISOString(),
-                          practitionerId: doc,
-                        }),
-                      ),
-                    )
-                  }
+                  onClick={() => moveNow(false)}
                   className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-60"
                 >
                   {t("move.confirm")}

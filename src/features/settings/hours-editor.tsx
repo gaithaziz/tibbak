@@ -9,7 +9,14 @@ import { WEEKDAYS, type WorkingHours } from "./hours";
 const time = "w-32 rounded-control border border-line-strong px-2 py-1.5 num text-[15px] focus:border-brand";
 
 /** Seven rows, each closed or up to two ranges (times are the branch's local wall-clock). */
-export function HoursEditor({ initial }: { initial: WorkingHours }) {
+export function HoursEditor({
+  initial,
+  save: saveHours = saveHoursAction,
+}: {
+  initial: WorkingHours;
+  /** Where the hours go; the branch's by default. */
+  save?: (hours: WorkingHours) => Promise<SettingsResult>;
+}) {
   const t = useTranslations("Settings.hours");
   const router = useRouter();
   const [hours, setHours] = useState<WorkingHours>(initial);
@@ -27,7 +34,7 @@ export function HoursEditor({ initial }: { initial: WorkingHours }) {
 
   function save() {
     startTransition(async () => {
-      const res = await saveHoursAction(hours);
+      const res = await saveHours(hours);
       setResult(res);
       setSaved(res.ok);
       if (res.ok) router.refresh();

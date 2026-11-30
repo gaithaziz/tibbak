@@ -6,6 +6,8 @@ import { createDb, runAsTenant, type Db } from "./index";
 import {
   appointments,
   auditLog,
+  calendarBlocks,
+  rooms,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -402,5 +404,26 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(recurringExpenses))).toHaveLength(1);
     await expect(runAsTenant(app, clinicA, (tx) => tx.delete(recurringExpenses))).rejects.toThrow();
     await owner.execute(sql`delete from recurring_expenses where clinic_id = ${clinicA}`);
+  });
+  it("keeps rooms and calendar blocks inside their clinic and never deletes them", async () => {
+    const [branch] = await owner.insert(branches).values({ clinicId: clinicA, name: "ف" }).returning();
+    await owner.insert(rooms).values({ clinicId: clinicA, branchId: branch.id, name: "غ" });
+    await owner.insert(calendarBlocks).values({
+      clinicId: clinicA,
+      branchId: branch.id,
+      kind: "weekly",
+      reason: "x",
+      weekday: "fri",
+      fromMin: 0,
+      toMin: 60,
+      createdBy: uuidv7(),
+    });
+    for (const table of [rooms, calendarBlocks]) {
+      expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(table))).toEqual([]);
+      expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(table))).toHaveLength(1);
+      await expect(runAsTenant(app, clinicA, (tx) => tx.delete(table))).rejects.toThrow();
+    }
+    await owner.execute(sql`delete from calendar_blocks where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from rooms where clinic_id = ${clinicA}`);
   });
 });

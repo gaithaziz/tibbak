@@ -1,16 +1,18 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatTime } from "@/lib/format";
 import { dayBounds, minutesOfDay, parseHm } from "@/lib/tz";
 import { HoverCard } from "@/components/ui/hover-card";
+import { useRouter } from "@/i18n/navigation";
+import { moveAppointmentAction } from "./actions";
 import { AppointmentCard } from "./appointment-card";
 import { AppointmentDetails } from "./appointment-dialog";
 import { OPEN_EVENT } from "./new-appointment";
 import type { AppointmentView } from "./service";
-import { isUnconfirmed } from "./state";
+import { canMove, isUnconfirmed } from "./state";
 
 /** 1.8px per minute = 108px per hour: a 15-minute step is 27px and a 20-minute visit fits a clear one-line block. */
 const PX_PER_MIN = 1.8;
@@ -26,6 +28,9 @@ type Props = {
   /** Per practitioner: may the signed-in member book / move / cancel there (decided on the server). */
   canBook: Record<string, boolean>;
   canManage: Record<string, boolean>;
+  /** Blocked time touching this day (holidays, courses, days off); practitionerId null = the whole clinic. */
+  blocks?: { practitionerId: string | null; startsAt: string; endsAt: string; reason: string }[];
+  rooms?: { id: string; name: string }[];
 };
 
 function blockClass(a: AppointmentView, unconfirmed: boolean): string {
@@ -54,11 +59,25 @@ export function CalendarDay({
   appointments,
   canBook,
   canManage,
+  blocks = [],
+  rooms = [],
 }: Props) {
   const t = useTranslations("Appointments");
   const locale = useLocale() as Locale;
   const [now, setNow] = useState<Date | null>(null);
   const [selected, setSelected] = useState<AppointmentView | null>(null);
+  const router = useRouter();
+  const tn = useTranslations("Appointments.new");
+  // Dragging an appointment to another time or practitioner (mouse only; the Move dialog is the keyboard way).
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const dragged = useRef(false);
+  const [moveWarning, setMoveWarning] = useState<{
+    id: string;
+    startsAt: string;
+    practitionerId: string;
+    text: string;
+  } | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   // The now-line moves every minute. Starts null so server and client markup match on first render.
   useEffect(() => {
@@ -100,6 +119,73 @@ export function CalendarDay({
     const snapped = Math.floor(raw / SNAP_MIN) * SNAP_MIN;
     const startsAt = new Date(dayStart.getTime() + snapped * 60_000).toISOString();
     window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { practitionerId, startsAt } }));
+  }
+
+  async function moveTo(id: string, startsAt: string, practitionerId: string, override = false) {
+    setMoveError(null);
+    const res = await moveAppointmentAction({
+      id,
+      startsAt,
+      practitionerId,
+      overrideBlock: override,
+      overrideRoom: override,
+    });
+    if (res.ok) {
+      setMoveWarning(null);
+      router.refresh();
+      return;
+    }
+    if (res.error === "blocked" || res.error === "room_busy") {
+      setMoveWarning({
+        id,
+        startsAt,
+        practitionerId,
+        text:
+          res.error === "blocked"
+            ? tn("blockedWarning", { reason: "reason" in res && res.reason ? res.reason : "" })
+            : tn("roomBusyWarning"),
+      });
+      return;
+    }
+    setMoveWarning(null);
+    setMoveError(
+      tn.has(`errors.${res.error}`) ? tn(`errors.${res.error}` as "errors.unknown") : tn("errors.unknown"),
+    );
+  }
+
+  function startDrag(e: React.PointerEvent, a: AppointmentView) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (!canManage[a.practitionerId] || !canMove(a.status)) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const grab = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    let moved = false;
+    const onMove = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+      moved = true;
+      dragged.current = true;
+      setDrag({ id: a.id, dx: ev.clientX - startX, dy: ev.clientY - startY });
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      setDrag(null);
+      if (!moved) return;
+      setTimeout(() => (dragged.current = false), 0);
+      const col = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .find((el) => (el as HTMLElement).dataset.col) as HTMLElement | undefined;
+      if (!col) return;
+      const practitionerId = col.dataset.col!;
+      if (!canManage[practitionerId]) return;
+      const raw = startMin + (ev.clientY - grab - col.getBoundingClientRect().top) / PX_PER_MIN;
+      const snapped = Math.round(raw / SNAP_MIN) * SNAP_MIN;
+      const startsAt = new Date(dayStart.getTime() + snapped * 60_000);
+      if (startsAt.getTime() === a.startsAt.getTime() && practitionerId === a.practitionerId) return;
+      void moveTo(a.id, startsAt.toISOString(), practitionerId);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   }
 
   if (practitioners.length === 0) {
@@ -174,6 +260,7 @@ export function CalendarDay({
                   {p.name}
                 </div>
                 <div
+                  data-col={p.memberId}
                   className={`relative ${canBook[p.memberId] ? "cursor-cell" : ""}`}
                   style={{ height }}
                   onClick={(e) => {
@@ -208,6 +295,25 @@ export function CalendarDay({
                       style={{ top: (a - startMin) * PX_PER_MIN, height: (b - a) * PX_PER_MIN }}
                     />
                   ))}
+                  {blocks
+                    .filter((b) => b.practitionerId === null || b.practitionerId === p.memberId)
+                    .map((b) => {
+                      const from = Math.max(startMin, minuteOf(new Date(b.startsAt)));
+                      const to = Math.min(endMin, minuteOf(new Date(b.endsAt)));
+                      if (to <= from) return null;
+                      return (
+                        <div
+                          key={`${b.startsAt}-${b.endsAt}-${b.reason}-${b.practitionerId}`}
+                          data-bg="1"
+                          className="absolute inset-x-0 border-y border-amber-fill/50 bg-[repeating-linear-gradient(45deg,transparent_0_6px,var(--amber-fill)_6px_7px)] bg-amber-bg/60"
+                          style={{ top: (from - startMin) * PX_PER_MIN, height: (to - from) * PX_PER_MIN }}
+                        >
+                          <span className="pointer-events-none block truncate px-2 py-0.5 text-[12px] font-medium text-amber-text">
+                            {b.reason}
+                          </span>
+                        </div>
+                      );
+                    })}
                   {appointments
                     .filter((a) => a.practitionerId === p.memberId)
                     .map((a) => {
@@ -223,10 +329,18 @@ export function CalendarDay({
                           <button
                             data-compact
                             type="button"
-                            onClick={() => setSelected(a)}
+                            onClick={() => {
+                              if (!dragged.current) setSelected(a);
+                            }}
+                            onPointerDown={(e) => startDrag(e, a)}
                             aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
-                            className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)}`}
-                            style={{ top, height: h }}
+                            className={`absolute inset-x-1 overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)} ${drag?.id === a.id ? "z-20 cursor-grabbing opacity-80 shadow-lg" : ""}`}
+                            style={{
+                              top,
+                              height: h,
+                              transform:
+                                drag?.id === a.id ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined,
+                            }}
                           >
                             {h < 44 ? (
                               <span className="flex items-baseline gap-1.5 truncate">
@@ -281,9 +395,39 @@ export function CalendarDay({
           </div>
         </div>
       </div>
+      {moveWarning && (
+        <div
+          role="alertdialog"
+          aria-label={moveWarning.text}
+          className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-lg flex-wrap items-center gap-3 rounded-card border border-amber-fill bg-amber-bg px-4 py-3 text-[15px] text-amber-text shadow-lg"
+        >
+          <span className="flex-1">{moveWarning.text}</span>
+          <button
+            type="button"
+            onClick={() =>
+              void moveTo(moveWarning.id, moveWarning.startsAt, moveWarning.practitionerId, true)
+            }
+            className="rounded-button border border-amber-fill bg-surface px-3 py-1.5 font-medium"
+          >
+            {tn("moveAnyway")}
+          </button>
+          <button type="button" onClick={() => setMoveWarning(null)} className="px-2 py-1.5 text-muted">
+            {t("cancel")}
+          </button>
+        </div>
+      )}
+      {moveError && (
+        <p
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-lg rounded-card bg-red-bg px-4 py-3 text-red-text shadow-lg"
+        >
+          {moveError}
+        </p>
+      )}
       {selected && (
         <AppointmentDetails
           appt={selected}
+          rooms={rooms}
           practitioners={practitioners}
           canManage={canManage[selected.practitionerId] ?? false}
           canConfirm={canBook[selected.practitionerId] ?? false}

@@ -2,11 +2,23 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-or
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
-import { appointments, members, messages, patients, services, users } from "@/server/db/schema";
+import {
+  appointments,
+  members,
+  messages,
+  patients,
+  rooms,
+  services,
+  users,
+  type AppointmentSource,
+  type AppointmentStatus,
+} from "@/server/db/schema";
+import { blockedReason } from "@/features/calendar/blocks";
+import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/service";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
-import { dayBounds } from "@/lib/tz";
+import { addDays, dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
 import { addVisitToInvoice } from "@/features/billing/service";
 import { consumePackageSession } from "@/features/packages/service";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
@@ -117,6 +129,7 @@ export type AppointmentView = {
   startsAt: Date;
   endsAt: Date;
   practitionerId: string;
+  roomId: string | null;
   patient: { id: string; nameAr: string; nameEn: string | null; fileNo: number; allergies: string[] };
   service: { id: string; nameAr: string; nameEn: string | null };
   note: string | null;
@@ -137,6 +150,7 @@ export async function listAppointments(
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       practitionerId: appointments.practitionerId,
+      roomId: appointments.roomId,
       note: appointments.note,
       arrivedAt: appointments.arrivedAt,
       patientId: patients.id,
@@ -167,6 +181,7 @@ export async function listAppointments(
     startsAt: r.startsAt,
     endsAt: r.endsAt,
     practitionerId: r.practitionerId,
+    roomId: r.roomId,
     note: r.note,
     arrivedAt: r.arrivedAt,
     patient: {
@@ -186,12 +201,58 @@ export function listDay(tx: Tx, a: Actor, dateKey: string) {
   return listAppointments(tx, a, { from: start, to: end });
 }
 
-export type BookResult =
-  | { ok: true; id: string }
-  | {
-      ok: false;
-      error: "overlap" | "patient_not_found" | "service_not_found" | "practitioner_not_found" | "no_branch";
-    };
+export type BookError =
+  | "overlap"
+  | "blocked"
+  | "room_busy"
+  | "room_not_found"
+  | "patient_not_found"
+  | "service_not_found"
+  | "practitioner_not_found"
+  | "no_branch";
+/** `reason` is the block's reason when `error` is "blocked". */
+export type BookResult = { ok: true; id: string } | { ok: false; error: BookError; reason?: string };
+
+/** Another live appointment in the same room at the same time (the room warning; it never blocks by itself). */
+async function roomBusy(tx: Tx, roomId: string, start: Date, end: Date, exceptId?: string) {
+  const rows = await tx
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.roomId, roomId),
+        isNull(appointments.deletedAt),
+        inArray(appointments.status, [...ACTIVE_STATUSES]),
+        lt(appointments.startsAt, end),
+        gt(appointments.endsAt, start),
+        exceptId ? ne(appointments.id, exceptId) : undefined,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** The warnings staff may override: blocked time and a busy room. Returns the first one that applies. */
+async function conflicts(
+  tx: Tx,
+  input: { practitionerId: string; roomId?: string | null; overrideBlock?: boolean; overrideRoom?: boolean },
+  start: Date,
+  end: Date,
+  exceptId?: string,
+): Promise<BookResult | null> {
+  if (!input.overrideBlock) {
+    const reason = blockedReason(
+      await blockedIntervalsUnchecked(tx, start, end),
+      input.practitionerId,
+      start,
+      end,
+    );
+    if (reason !== null) return { ok: false, error: "blocked", reason };
+  }
+  if (input.roomId && !input.overrideRoom && (await roomBusy(tx, input.roomId, start, end, exceptId)))
+    return { ok: false, error: "room_busy" };
+  return null;
+}
 
 async function hasOverlap(tx: Tx, practitionerId: string, start: Date, end: Date, exceptId?: string) {
   const rows = await tx
@@ -221,7 +282,12 @@ export async function createAppointment(
     startsAt: Date;
     note?: string | null;
     reminderOptIn?: boolean;
+    roomId?: string | null;
+    /** Staff were warned about blocked time / a busy room and chose to book anyway. */
+    overrideBlock?: boolean;
+    overrideRoom?: boolean;
   },
+  extra: { source?: AppointmentSource; status?: AppointmentStatus; arrivedAt?: Date } = {},
 ): Promise<BookResult> {
   assertCanBook(a, input.practitionerId);
   const [[patient], [service], [practitioner], branch] = await Promise.all([
@@ -249,10 +315,19 @@ export async function createAppointment(
   if (!service) return { ok: false, error: "service_not_found" };
   if (!practitioner) return { ok: false, error: "practitioner_not_found" };
   if (!branch) return { ok: false, error: "no_branch" };
+  if (input.roomId) {
+    const [room] = await tx
+      .select({ id: rooms.id })
+      .from(rooms)
+      .where(and(eq(rooms.id, input.roomId), eq(rooms.active, true)));
+    if (!room) return { ok: false, error: "room_not_found" };
+  }
 
   const endsAt = new Date(input.startsAt.getTime() + service.durationMin * 60_000);
   if (await hasOverlap(tx, input.practitionerId, input.startsAt, endsAt))
     return { ok: false, error: "overlap" };
+  const conflict = await conflicts(tx, input, input.startsAt, endsAt);
+  if (conflict) return conflict;
   try {
     // A savepoint, so a constraint violation (a race with another booking) doesn't abort the caller's transaction.
     const id = await tx.transaction(async (sp) => {
@@ -268,7 +343,10 @@ export async function createAppointment(
           endsAt,
           note: input.note ?? null,
           reminderOptIn: input.reminderOptIn ?? true,
-          source: "staff",
+          roomId: input.roomId ?? null,
+          source: extra.source ?? "staff",
+          status: extra.status ?? "booked",
+          arrivedAt: extra.arrivedAt ?? null,
           createdBy: a.memberId,
         })
         .returning({ id: appointments.id });
@@ -298,13 +376,32 @@ async function load(tx: Tx, id: string) {
 
 export type ChangeResult =
   | { ok: true }
-  | { ok: false; error: "not_found" | "overlap" | "invalid_state" | "practitioner_not_found" | "too_early" };
+  | {
+      ok: false;
+      error:
+        | "not_found"
+        | "overlap"
+        | "invalid_state"
+        | "practitioner_not_found"
+        | "too_early"
+        | "blocked"
+        | "room_busy"
+        | "room_not_found";
+      reason?: string;
+    };
 
 export async function moveAppointment(
   tx: Tx,
   a: Actor,
   id: string,
-  to: { startsAt: Date; practitionerId?: string },
+  to: {
+    startsAt: Date;
+    practitionerId?: string;
+    /** undefined keeps the room, null clears it. */
+    roomId?: string | null;
+    overrideBlock?: boolean;
+    overrideRoom?: boolean;
+  },
 ): Promise<ChangeResult> {
   const appt = await load(tx, id);
   if (!appt) return { ok: false, error: "not_found" };
@@ -324,12 +421,29 @@ export async function moveAppointment(
   }
   const endsAt = new Date(to.startsAt.getTime() + (appt.endsAt.getTime() - appt.startsAt.getTime()));
   if (await hasOverlap(tx, practitionerId, to.startsAt, endsAt, id)) return { ok: false, error: "overlap" };
+  const roomId = to.roomId === undefined ? appt.roomId : to.roomId;
+  if (to.roomId) {
+    const [room] = await tx
+      .select({ id: rooms.id })
+      .from(rooms)
+      .where(and(eq(rooms.id, to.roomId), eq(rooms.active, true)));
+    if (!room) return { ok: false, error: "room_not_found" };
+  }
+  const conflict = await conflicts(
+    tx,
+    { practitionerId, roomId, overrideBlock: to.overrideBlock, overrideRoom: to.overrideRoom },
+    to.startsAt,
+    endsAt,
+    id,
+  );
+  if (conflict && !conflict.ok)
+    return { ok: false, error: conflict.error as "blocked" | "room_busy", reason: conflict.reason };
   try {
     await tx.transaction((sp) =>
       sp
         .update(appointments)
         // A moved appointment needs the patient to reconfirm the new time, and any reminder already sent is stale.
-        .set({ startsAt: to.startsAt, endsAt, practitionerId, status: "booked", confirmedAt: null })
+        .set({ startsAt: to.startsAt, endsAt, practitionerId, roomId, status: "booked", confirmedAt: null })
         .where(eq(appointments.id, id)),
     );
   } catch (error) {
@@ -445,11 +559,18 @@ export async function findSlots(
         lt(appointments.startsAt, horizon),
       ),
     );
+  // Blocked time is busy time, for the whole clinic or one practitioner.
+  const blocked = (await blockedIntervalsUnchecked(tx, from, horizon)).flatMap((b) =>
+    (b.practitionerId ? [b.practitionerId] : ids)
+      .filter((id) => ids.includes(id))
+      .map((practitionerId) => ({ practitionerId, start: b.start, end: b.end })),
+  );
   return findFreeSlots({
     from,
     practitionerIds: ids,
     hours: await getWorkingHours(tx, a),
-    busy: busyRows,
+    practitionerHours: await memberHoursMap(tx, ids),
+    busy: [...busyRows, ...blocked],
     durationMin: service.durationMin,
     count: input.count ?? 3,
   });
@@ -570,4 +691,93 @@ export async function listPatientAppointments(
     .orderBy(desc(appointments.startsAt))
     .limit(limit);
   return rows;
+}
+
+export type SeriesResult =
+  | {
+      ok: true;
+      placed: { startsAt: Date; id: string }[];
+      failed: { startsAt: Date; error: BookError; reason?: string }[];
+    }
+  | { ok: false; error: BookError; reason?: string };
+
+/**
+ * "Repeat weekly × N": the same time of day, every seven days, N visits in all. Every occurrence is checked for
+ * overlaps, blocked time and the room; the ones that can't be placed are reported, never forced. The first one may
+ * use the overrides (the staff saw its warning); the rest never do.
+ */
+export async function createSeries(
+  tx: Tx,
+  a: Actor,
+  input: Parameters<typeof createAppointment>[2] & { weeks: number },
+): Promise<SeriesResult> {
+  const weeks = Math.min(12, Math.max(1, Math.floor(input.weeks)));
+  const { weeks: _weeks, ...one } = input;
+  void _weeks;
+  const day = dateKeyOf(input.startsAt);
+  const minutes = minutesOfDay(input.startsAt);
+  const placed: { startsAt: Date; id: string }[] = [];
+  const failed: { startsAt: Date; error: BookError; reason?: string }[] = [];
+  for (let i = 0; i < weeks; i++) {
+    const startsAt = i === 0 ? input.startsAt : localToUtc(addDays(day, 7 * i), minutes);
+    const res = await createAppointment(
+      tx,
+      a,
+      i === 0 ? { ...one, startsAt } : { ...one, startsAt, overrideBlock: false, overrideRoom: false },
+    );
+    if (res.ok) placed.push({ startsAt, id: res.id });
+    else if (!["overlap", "blocked", "room_busy"].includes(res.error)) return res;
+    else failed.push({ startsAt, error: res.error, reason: res.reason });
+  }
+  // Nothing could be placed: that is a plain failure, not a series.
+  if (placed.length === 0) return { ok: false, error: failed[0].error, reason: failed[0].reason };
+  return { ok: true, placed, failed };
+}
+
+export type WalkInResult =
+  { ok: true; id: string; practitionerId: string } | { ok: false; error: BookError | "no_free_practitioner" };
+
+/**
+ * A visitor without an appointment: an appointment starting now, already arrived, with the first practitioner who
+ * is free for the service's length (or the one chosen). Doctors (own scope) can only register themselves.
+ */
+export async function createWalkIn(
+  tx: Tx,
+  a: Actor,
+  input: { patientId: string; serviceId: string; practitionerId?: string; roomId?: string | null },
+  now = new Date(),
+): Promise<WalkInResult> {
+  const scope = requireView(a);
+  const [service] = await tx
+    .select()
+    .from(services)
+    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  if (!service) return { ok: false, error: "service_not_found" };
+  const { practitioners } = await getBookingOptions(tx, a);
+  let ids = practitioners.map((p) => p.memberId);
+  if (input.practitionerId) ids = ids.filter((id) => id === input.practitionerId);
+  if (scope === "own") ids = ids.filter((id) => id === a.memberId);
+  const start = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+  const end = new Date(start.getTime() + service.durationMin * 60_000);
+  const blocks = await blockedIntervalsUnchecked(tx, start, end);
+  for (const id of ids) {
+    if (blockedReason(blocks, id, start, end) !== null) continue;
+    if (await hasOverlap(tx, id, start, end)) continue;
+    const res = await createAppointment(
+      tx,
+      a,
+      {
+        patientId: input.patientId,
+        serviceId: input.serviceId,
+        practitionerId: id,
+        startsAt: start,
+        roomId: input.roomId,
+        reminderOptIn: false,
+      },
+      { source: "walk_in", status: "arrived", arrivedAt: now },
+    );
+    if (res.ok) return { ok: true, id: res.id, practitionerId: id };
+    if (res.error !== "overlap" && res.error !== "blocked") return res;
+  }
+  return { ok: false, error: "no_free_practitioner" };
 }

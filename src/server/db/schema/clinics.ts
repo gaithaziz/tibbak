@@ -119,6 +119,8 @@ export const members = pgTable(
       .default(sql`'{}'::uuid[]`),
     /** Overrides the role's default discount limit (docs/DOMAIN.md › Roles and permissions). */
     discountLimitPct: integer("discount_limit_pct"),
+    /** This practitioner's own working hours (same shape as the branch's). Null = the branch's hours apply. */
+    workingHours: jsonb("working_hours").$type<Record<string, [string, string][]> | null>(),
     status: text("status").$type<MemberStatus>().notNull().default("invited"),
     ...timestamps,
   },

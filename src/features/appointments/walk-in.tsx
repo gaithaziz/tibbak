@@ -1,0 +1,219 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatMoney, formatNumber, formatPhone } from "@/lib/format";
+import { getBookingOptionsAction, searchPatientsAction, walkInAction, type BookingOptions } from "./actions";
+import type { PatientHit } from "./service";
+
+const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
+
+/** «زائر بدون موعد»: an existing patient arrives now; they get the first free practitioner and show as arrived. */
+export function WalkIn({ className }: { className: string }) {
+  const t = useTranslations("Appointments.walkIn");
+  const tc = useTranslations("Appointments");
+  const tn = useTranslations("Appointments.new");
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [options, setOptions] = useState<BookingOptions | null>(null);
+  const [patient, setPatient] = useState<PatientHit | null>(null);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PatientHit[]>([]);
+  const [searched, setSearched] = useState(false);
+  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [doctor, setDoctor] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function open() {
+    setPatient(null);
+    setQuery("");
+    setHits([]);
+    setSearched(false);
+    setServiceId(null);
+    setDoctor("");
+    setError(null);
+    dialog.current?.showModal();
+    getBookingOptionsAction().then((res) => {
+      if (res.ok && "services" in res)
+        setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
+    });
+  }
+
+  useEffect(() => {
+    if (patient || query.trim().length < 2) return;
+    const handle = setTimeout(async () => {
+      const res = await searchPatientsAction(query);
+      if (res.ok && "hits" in res) setHits(res.hits);
+      setSearched(true);
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [query, patient]);
+
+  function submit() {
+    if (!patient || !serviceId) return;
+    setError(null);
+    start(async () => {
+      const res = await walkInAction({
+        patientId: patient.id,
+        serviceId,
+        practitionerId: doctor || undefined,
+      });
+      if (res.ok) {
+        dialog.current?.close();
+        router.refresh();
+        return;
+      }
+      const key = `errors.${res.error}`;
+      setError(tn.has(key) ? tn(key as "errors.unknown") : tn("errors.unknown"));
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={open} className={className}>
+        {t("button")}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="walk-in-title"
+        className="m-auto w-full max-w-md max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none rounded-dialog border border-line bg-surface p-0 shadow-[0_24px_60px_rgba(0,0,0,.18)] backdrop:bg-black/30"
+      >
+        <form
+          className="flex max-h-[90vh] flex-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <div className="flex items-center justify-between border-b border-line px-6 py-4">
+            <div>
+              <h2 id="walk-in-title" className="text-[18px] font-semibold">
+                {t("title")}
+              </h2>
+              <p className="text-[14px] text-muted">{t("hint")}</p>
+            </div>
+            <button
+              type="button"
+              aria-label={tc("close")}
+              onClick={() => dialog.current?.close()}
+              className="rounded-control px-2 py-1 text-muted hover:bg-surface-2"
+            >
+              ×
+            </button>
+          </div>
+          <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">
+            <section className="flex flex-col gap-2" aria-label={t("patient")}>
+              <span className="text-[14px] font-medium">{t("patient")}</span>
+              {patient ? (
+                <div className="flex items-center gap-3 rounded-card border border-line px-3 py-2.5">
+                  <span className="flex-1 text-[16px] font-medium">{patient.nameAr}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPatient(null)}
+                    className="text-[14px] text-muted hover:text-ink"
+                  >
+                    {t("change")}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setSearched(false);
+                      setHits([]);
+                    }}
+                    placeholder={t("search")}
+                    aria-label={t("patient")}
+                    autoComplete="off"
+                    className={field}
+                  />
+                  {hits.length > 0 && (
+                    <ul className="divide-y divide-line-soft rounded-card border border-line">
+                      {hits.map((h) => (
+                        <li key={h.id}>
+                          <button
+                            type="button"
+                            onClick={() => setPatient(h)}
+                            className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3"
+                          >
+                            <span className="flex-1 text-[16px] font-medium">{h.nameAr}</span>
+                            <span dir="ltr" className="num text-[14px] text-muted">
+                              {formatPhone(h.phone)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {searched && hits.length === 0 && <p className="text-[14px] text-muted">{t("noMatch")}</p>}
+                </>
+              )}
+            </section>
+            <section className="flex flex-col gap-2" aria-label={t("service")}>
+              <span className="text-[14px] font-medium">{t("service")}</span>
+              <div className="flex flex-wrap gap-2">
+                {options?.services.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={s.id === serviceId}
+                    onClick={() => setServiceId(s.id)}
+                    className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                  >
+                    <span className="block text-[15px] font-medium">
+                      {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                    </span>
+                    <span className="num block text-[13px] text-muted">
+                      {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                      {formatMoney(s.priceFils, locale)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            {options && options.practitioners.length > 1 && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[14px] font-medium">{t("doctor")}</span>
+                <select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={field}>
+                  <option value="">{t("anyDoctor")}</option>
+                  {options.practitioners.map((p) => (
+                    <option key={p.memberId} value={p.memberId}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {error && (
+              <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-3 border-t border-line bg-surface-3 px-6 py-3.5">
+            <button
+              type="button"
+              onClick={() => dialog.current?.close()}
+              className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+            >
+              {tc("cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={!patient || !serviceId || pending}
+              className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+            >
+              {pending ? t("registering") : t("register")}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}

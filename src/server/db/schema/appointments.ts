@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, date, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
 import { branches, clinics, members, patients } from "./clinics";
 import { services } from "./services";
@@ -30,6 +30,8 @@ export const appointments = pgTable(
       .notNull()
       .references(() => services.id),
     room: text("room"),
+    /** The room it takes place in (optional). Two appointments in one room at once only warn. */
+    roomId: uuid("room_id").references((): AnyPgColumn => rooms.id),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: text("status").$type<AppointmentStatus>().notNull().default("booked"),
@@ -50,6 +52,66 @@ export const appointments = pgTable(
     index("appointments_practitioner_start_idx").on(t.clinicId, t.practitionerId, t.startsAt),
     index("appointments_patient_idx").on(t.clinicId, t.patientId),
     check("appointments_time_order", sql`${t.endsAt} > ${t.startsAt}`),
+    tenantIsolation(),
+  ],
+);
+
+/** A treatment room of a branch. Never deleted: switch it off. */
+export const rooms = pgTable(
+  "rooms",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [index("rooms_clinic_idx").on(t.clinicId), tenantIsolation()],
+);
+
+/**
+ * Time nobody can be booked: a holiday, a course, a doctor's day off. Whole clinic (practitioner_id null) or one
+ * practitioner; once (starts_at..ends_at) or every week (weekday, from_min..to_min, optionally between two dates).
+ * Removed with `deleted_at`.
+ */
+export type BlockKind = "once" | "weekly";
+export const calendarBlocks = pgTable(
+  "calendar_blocks",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    practitionerId: uuid("practitioner_id").references(() => members.id),
+    kind: text("kind").$type<BlockKind>().notNull(),
+    reason: text("reason").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    /** Weekly: `sat`…`fri`, minutes from local midnight. */
+    weekday: text("weekday"),
+    fromMin: integer("from_min"),
+    toMin: integer("to_min"),
+    activeFrom: date("active_from"),
+    activeUntil: date("active_until"),
+    createdBy: uuid("created_by").notNull(),
+    ...timestamps,
+    deletedAt: deletedAt(),
+  },
+  (t) => [
+    index("calendar_blocks_clinic_idx").on(t.clinicId),
+    check(
+      "calendar_blocks_shape",
+      sql`(${t.kind} = 'once' and ${t.startsAt} is not null and ${t.endsAt} is not null and ${t.endsAt} > ${t.startsAt})
+        or (${t.kind} = 'weekly' and ${t.weekday} is not null and ${t.fromMin} is not null and ${t.toMin} is not null and ${t.fromMin} >= 0 and ${t.toMin} <= 1440 and ${t.toMin} > ${t.fromMin})`,
+    ),
     tenantIsolation(),
   ],
 );

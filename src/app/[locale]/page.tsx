@@ -115,6 +115,7 @@ async function Home() {
               unpaid={billing.unpaid}
               collected={billing.collected}
               canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
+              canWalkIn={can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })}
               locale={locale}
             />
           </>

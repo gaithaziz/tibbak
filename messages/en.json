@@ -362,6 +362,57 @@
     "clinicCard": {
       "title": "Clinic identity",
       "hint": "Name, colour, branch address and online booking"
+    },
+    "calendar": {
+      "title": "Calendar and rooms",
+      "hint": "Rooms, holidays, days off and doctors' hours",
+      "back": "Settings",
+      "rooms": "Rooms",
+      "roomsHint": "A room shows on the appointment, and staff are warned when it's busy.",
+      "noRooms": "No rooms yet.",
+      "roomName": "Room name",
+      "addRoom": "Add room",
+      "stop": "Stop",
+      "resume": "Resume",
+      "blocks": "Holidays and blocked time",
+      "blocksHint": "Nobody can be booked into blocked time unless staff confirm, and the free-slot finder never offers it.",
+      "noBlocks": "Nothing blocked.",
+      "wholeClinic": "Whole clinic",
+      "once": "One time",
+      "weekly": "Every week",
+      "remove": "Remove",
+      "reason": "Reason",
+      "reasonExample": "e.g. Eid holiday",
+      "who": "For",
+      "kind": "Type",
+      "allDay": "All day",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "timeFrom": "From",
+      "timeTo": "To",
+      "weekday": "Day",
+      "activeFrom": "Starts on (optional)",
+      "activeUntil": "Ends on (optional)",
+      "addBlock": "Add",
+      "hours": "Doctors' hours",
+      "hoursHint": "A doctor's own hours narrow the clinic's. Without them the doctor follows the clinic hours.",
+      "ownHours": "Own hours",
+      "followsClinic": "Follows clinic hours",
+      "edit": "Edit",
+      "close": "Close",
+      "useClinicHours": "Follow clinic hours",
+      "days": {
+        "sat": "Saturday",
+        "sun": "Sunday",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday"
+      },
+      "errors": {
+        "invalid": "Check the fields and try again."
+      }
     }
   },
   "Appointments": {
@@ -435,8 +486,25 @@
         "name": "Enter the patient's name.",
         "phone": "The phone number isn't valid.",
         "consent": "The patient's consent is required.",
-        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-      }
+        "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+        "blocked": "This time is blocked.",
+        "room_busy": "The room is busy at this time.",
+        "room_not_found": "The room isn't available.",
+        "no_free_practitioner": "No practitioner is free right now."
+      },
+      "room": "Room",
+      "noRoom": "No room",
+      "repeat": "Repeat",
+      "repeatNone": "Once",
+      "repeatWeeks": "Every week × {n}",
+      "blockedWarning": "This time is blocked: {reason}.",
+      "roomBusyWarning": "The room is busy at this time.",
+      "bookAnyway": "Book anyway",
+      "seriesDone": "{n} appointments booked.",
+      "seriesFailed": "These couldn't be booked:",
+      "done": "Done",
+      "bookSeries": "Book {n} visits",
+      "moveAnyway": "Move anyway"
     },
     "errors": {
       "overlap": "This time is taken for the doctor.",
@@ -448,7 +516,11 @@
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Check the details and try again.",
       "unknown": "Couldn't complete that. Try again.",
-      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "blocked": "This time is blocked.",
+      "room_busy": "The room is busy at this time.",
+      "room_not_found": "The room isn't available.",
+      "no_free_practitioner": "No practitioner is free right now."
     },
     "dayEmpty": "No appointments.",
     "unconfirmed": "Unconfirmed",
@@ -462,7 +534,22 @@
       "waiting": "waiting {n} min",
       "noneThisDay": "No appointments this day."
     },
-    "fileNo": "File"
+    "fileNo": "File",
+    "walkIn": {
+      "button": "Walk-in",
+      "title": "Walk-in visitor",
+      "hint": "Arrives now, with the first free practitioner.",
+      "patient": "Patient",
+      "search": "Search by name or phone",
+      "service": "Service",
+      "register": "Register arrival",
+      "registering": "Registering…",
+      "change": "Change",
+      "noMatch": "No match. Create the patient from “New appointment”, then come back.",
+      "doctor": "Practitioner",
+      "anyDoctor": "First free practitioner",
+      "ok": "Arrival registered with {name}."
+    }
   },
   "Calendar": {
     "title": "Calendar",
@@ -475,7 +562,9 @@
     "week": "Week",
     "dayEmpty": "No appointments.",
     "month": "Month",
-    "monthGrid": "Days of the month"
+    "monthGrid": "Days of the month",
+    "allRooms": "All rooms",
+    "rooms": "Rooms"
   },
   "Billing": {
     "title": "Collect payment",

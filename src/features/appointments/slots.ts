@@ -20,6 +20,11 @@ export type FindSlotsInput = {
   /** Granularity of start times inside a working range. */
   stepMin?: number;
   horizonDays?: number;
+  /**
+   * A practitioner's own hours, narrowing the branch's: they are only offered inside both. Missing or null = the
+   * branch hours alone.
+   */
+  practitionerHours?: Record<string, Hours | null | undefined>;
   /** One slot per start time (the first practitioner who is free) so the choices differ in time. */
   distinctStarts?: boolean;
   timeZone?: string;
@@ -44,6 +49,7 @@ export function findFreeSlots(input: FindSlotsInput): Slot[] {
     stepMin = 15,
     horizonDays = 30,
     distinctStarts = true,
+    practitionerHours = {},
     timeZone = TIME_ZONE,
   } = input;
 
@@ -58,6 +64,17 @@ export function findFreeSlots(input: FindSlotsInput): Slot[] {
       (b) => b.practitionerId === id && b.start.getTime() < end + buffer && b.end.getTime() > start - buffer,
     );
 
+  /** Inside this practitioner's own hours on `day` (always true when they have none set). */
+  const inOwnHours = (id: string, day: string, start: number, end: number) => {
+    const own = practitionerHours[id];
+    if (!own) return true;
+    return (own[weekdayOf(day)] ?? []).some(
+      ([o, c]) =>
+        localToUtc(day, parseHm(o), timeZone).getTime() <= start &&
+        localToUtc(day, parseHm(c), timeZone).getTime() >= end,
+    );
+  };
+
   for (let i = 0; i <= horizonDays && out.length < count; i++) {
     const day = addDays(startDay, i);
     const ranges = hours[weekdayOf(day)] ?? [];
@@ -67,7 +84,7 @@ export function findFreeSlots(input: FindSlotsInput): Slot[] {
       for (let s = rangeStart; s + duration <= rangeEnd && out.length < count; s += step) {
         if (s < from.getTime()) continue;
         for (const id of practitionerIds) {
-          if (!isFree(id, s, s + duration)) continue;
+          if (!inOwnHours(id, day, s, s + duration) || !isFree(id, s, s + duration)) continue;
           out.push({ practitionerId: id, start: new Date(s), end: new Date(s + duration) });
           if (distinctStarts || out.length >= count) break;
         }

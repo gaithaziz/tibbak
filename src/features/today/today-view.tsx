@@ -10,6 +10,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { dayBounds, parseHm } from "@/lib/tz";
+import { WalkIn } from "@/features/appointments/walk-in";
 import { AutoRefresh } from "./auto-refresh";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import { ConfirmButton } from "./confirm-button";
@@ -31,6 +32,8 @@ type Props = {
   /** Collected today; null for roles that may not see money. */
   collected: number | null;
   canCollect: boolean;
+  /** May register a visitor without an appointment (booking permission). */
+  canWalkIn?: boolean;
   /** «تذكيرات للإرسال», a card under the schedule. */
   reminders?: ReactNode;
   locale: Locale;
@@ -51,6 +54,7 @@ export async function TodayView({
   unpaid,
   collected,
   canCollect,
+  canWalkIn,
   reminders,
   locale,
 }: Props) {
@@ -68,7 +72,15 @@ export async function TodayView({
   return (
     <Page>
       <AutoRefresh />
-      <PageHeader title={t("title")} meta={formatDate(now, locale, { weekday: true })} />
+      <PageHeader
+        title={t("title")}
+        meta={formatDate(now, locale, { weekday: true })}
+        actions={
+          canWalkIn ? (
+            <WalkIn className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2" />
+          ) : undefined
+        }
+      />
 
       {/* Numbers first: the day at a glance (docs/DESIGN.md: dashboards open with visuals, not sentences). */}
       <div className="grid gap-4 lg:grid-cols-12">

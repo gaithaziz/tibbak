@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { z } from "zod";
+import { blockedIntervals, listRooms } from "@/features/calendar/service";
 import { CalendarDay } from "@/features/appointments/calendar-day";
 import { CalendarMonth } from "@/features/appointments/calendar-month";
 import { CalendarWeek } from "@/features/appointments/calendar-week";
@@ -45,6 +46,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
             .object({
               d: z.string().refine(isDateKey).optional().catch(undefined),
               view: z.enum(["day", "week", "month"]).catch("day"),
+              room: z.uuid().optional().catch(undefined),
             })
             .parse(await searchParams);
           const todayKey = dateKeyOf(new Date());
@@ -67,14 +69,28 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
             memberId: ctx.member.id,
             role: ctx.member.role,
           };
-          const { options, hours, appointments } = await withTenant(ctx.clinic.id, async (tx) => ({
-            options: await getBookingOptions(tx, actor),
-            hours: await getWorkingHours(tx, actor),
-            appointments: await listAppointments(tx, actor, {
-              from: dayBounds(rangeStart).start,
-              to: dayBounds(rangeEnd).start,
+          const { options, hours, rooms, blocks, ...loaded } = await withTenant(
+            ctx.clinic.id,
+            async (tx) => ({
+              options: await getBookingOptions(tx, actor),
+              hours: await getWorkingHours(tx, actor),
+              rooms: await listRooms(tx, actor),
+              blocks: await blockedIntervals(
+                tx,
+                actor,
+                dayBounds(rangeStart).start,
+                dayBounds(rangeEnd).start,
+              ),
+              appointments: await listAppointments(tx, actor, {
+                from: dayBounds(rangeStart).start,
+                to: dayBounds(rangeEnd).start,
+              }),
             }),
-          }));
+          );
+          const roomFilter = rooms.some((r) => r.id === params.room) ? params.room : undefined;
+          const appointments = roomFilter
+            ? loaded.appointments.filter((a) => a.roomId === roomFilter)
+            : loaded.appointments;
 
           const canBook: Record<string, boolean> = {};
           const canManage: Record<string, boolean> = {};
@@ -90,7 +106,8 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
             });
           }
 
-          const link = (d: string, v = view) => `/calendar?d=${d}${v === "day" ? "" : `&view=${v}`}`;
+          const link = (d: string, v = view) =>
+            `/calendar?d=${d}${v === "day" ? "" : `&view=${v}`}${roomFilter ? `&room=${roomFilter}` : ""}`;
           // Previous / next: a day, a week or a month depending on the view.
           const shifted = (dir: 1 | -1) =>
             view === "month" ? addMonths(dateKey, dir) : addDays(dateKey, dir * (view === "week" ? 7 : 1));
@@ -152,6 +169,20 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   </>
                 }
               />
+              {view === "day" && rooms.length > 0 && (
+                <nav aria-label={t("rooms")} className="mb-3 flex flex-wrap gap-2 text-[14px]">
+                  {[{ id: undefined, name: t("allRooms") }, ...rooms].map((r) => (
+                    <Link
+                      key={r.id ?? "all"}
+                      href={`/calendar?d=${dateKey}${r.id ? `&room=${r.id}` : ""}`}
+                      aria-current={r.id === roomFilter ? "page" : undefined}
+                      className={`rounded-chip border px-3 py-1 ${r.id === roomFilter ? "border-brand bg-surface-2 font-medium" : "border-line text-muted hover:bg-surface-2"}`}
+                    >
+                      {r.name}
+                    </Link>
+                  ))}
+                </nav>
+              )}
               {view === "day" ? (
                 <CalendarDay
                   key={dateKey}
@@ -162,6 +193,13 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   appointments={appointments}
                   canBook={canBook}
                   canManage={canManage}
+                  rooms={rooms}
+                  blocks={blocks.map((b) => ({
+                    practitionerId: b.practitionerId,
+                    startsAt: b.start.toISOString(),
+                    endsAt: b.end.toISOString(),
+                    reason: b.reason,
+                  }))}
                 />
               ) : view === "month" ? (
                 <CalendarMonth

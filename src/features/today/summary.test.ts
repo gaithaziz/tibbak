@@ -14,6 +14,7 @@ const appt = (
   startsAt: new Date(now.getTime() + startMin * 60_000),
   endsAt: new Date(now.getTime() + (startMin + 30) * 60_000),
   practitionerId: "d1",
+  roomId: null,
   patient: { id: "p" + id, nameAr: id, nameEn: null, fileNo: 1, allergies: [] },
   service: { id: "s", nameAr: "خدمة", nameEn: null },
   note: null,

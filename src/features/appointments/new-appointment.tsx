@@ -9,6 +9,7 @@ import { formatDate, formatMoney, formatNumber, formatPhone, formatTime, normali
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
 import {
   createAppointmentAction,
+  createSeriesAction,
   findSlotsAction,
   getBookingOptionsAction,
   searchPatientsAction,
@@ -51,6 +52,14 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [manualDoc, setManualDoc] = useState("");
   const [note, setNote] = useState("");
   const [reminder, setReminder] = useState(true);
+  const [roomId, setRoomId] = useState("");
+  const [weeks, setWeeks] = useState(1);
+  /** Blocked time or a busy room: staff may book anyway after seeing this. */
+  const [warning, setWarning] = useState<{ error: "blocked" | "room_busy"; reason?: string } | null>(null);
+  const [series, setSeries] = useState<{
+    placed: number;
+    failed: { startsAt: string; error: string; reason?: string }[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const preset = useRef<OpenDetail>(undefined);
@@ -69,6 +78,10 @@ export function NewAppointment({ className, children }: { className: string; chi
     setManual(false);
     setNote("");
     setReminder(true);
+    setRoomId("");
+    setWeeks(1);
+    setWarning(null);
+    setSeries(null);
     setError(null);
   }, []);
 
@@ -91,7 +104,7 @@ export function NewAppointment({ className, children }: { className: string; chi
       dialog.current?.showModal();
       getBookingOptionsAction().then((res) => {
         if (res.ok && "services" in res) {
-          setOptions({ services: res.services, practitioners: res.practitioners });
+          setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
           setLoadError(false);
           setManualDoc((d) => d || res.practitioners[0]?.memberId || "");
         } else setLoadError(true);
@@ -206,21 +219,37 @@ export function NewAppointment({ className, children }: { className: string; chi
     } else setError(t("errors.unknown"));
   }
 
-  function submit() {
+  function submit(override = false) {
     if (!ready || !patient || !service || !pick) return;
     setError(null);
+    setWarning(null);
     startTransition(async () => {
-      const res = await createAppointmentAction({
+      const common = {
         patientId: patient.id,
         serviceId: service.id,
         practitionerId: pick.practitionerId,
         startsAt: pick.start,
         note,
         reminderOptIn: reminder,
-      });
+        roomId: roomId || null,
+        overrideBlock: override,
+        overrideRoom: override,
+      };
+      const res =
+        weeks > 1 ? await createSeriesAction({ ...common, weeks }) : await createAppointmentAction(common);
       if (res.ok) {
+        if ("failed" in res && res.failed.length > 0) {
+          // Some weeks couldn't be placed: show which, then let staff close.
+          setSeries({ placed: res.placed, failed: res.failed });
+          router.refresh();
+          return;
+        }
         dialog.current?.close();
         router.refresh();
+        return;
+      }
+      if (res.error === "blocked" || res.error === "room_busy") {
+        setWarning({ error: res.error, reason: "reason" in res ? res.reason : undefined });
         return;
       }
       setError(t(`errors.${res.error}`));
@@ -245,7 +274,7 @@ export function NewAppointment({ className, children }: { className: string; chi
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            submit(false);
           }}
           className="flex max-h-[90vh] flex-col"
         >
@@ -476,6 +505,30 @@ export function NewAppointment({ className, children }: { className: string; chi
               )}
             </section>
 
+            {options && options.rooms.length > 0 && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[14px] font-medium">{t("room")}</span>
+                <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className={field}>
+                  <option value="">{t("noRoom")}</option>
+                  {options.rooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[14px] font-medium">{t("repeat")}</span>
+              <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className={field}>
+                <option value={1}>{t("repeatNone")}</option>
+                {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                  <option key={n} value={n}>
+                    {t("repeatWeeks", { n: formatNumber(n, locale) })}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-[14px] font-medium">{t("note")}</span>
               <textarea
@@ -496,6 +549,45 @@ export function NewAppointment({ className, children }: { className: string; chi
               <span>{t("reminder")}</span>
             </label>
 
+            {warning && (
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-control bg-amber-bg px-3 py-2 text-[14px] text-amber-text"
+              >
+                <p>
+                  {warning.error === "blocked"
+                    ? t("blockedWarning", { reason: warning.reason ?? "" })
+                    : t("roomBusyWarning")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => submit(true)}
+                  disabled={pending}
+                  className="self-start rounded-button border border-amber-fill px-3 py-1.5 font-medium hover:bg-surface"
+                >
+                  {t("bookAnyway")}
+                </button>
+              </div>
+            )}
+            {series && (
+              <div
+                role="status"
+                className="flex flex-col gap-2 rounded-control bg-surface-2 px-3 py-2 text-[14px]"
+              >
+                <p className="font-medium">{t("seriesDone", { n: formatNumber(series.placed, locale) })}</p>
+                <p>{t("seriesFailed")}</p>
+                <ul className="list-disc ps-5">
+                  {series.failed.map((f) => (
+                    <li key={f.startsAt} className="num">
+                      {formatDate(new Date(f.startsAt), locale, { weekday: true })} ·{" "}
+                      {f.error === "blocked"
+                        ? t("blockedWarning", { reason: f.reason ?? "" })
+                        : t(`errors.${f.error}`)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {error && (
               <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
                 {error}
@@ -515,11 +607,18 @@ export function NewAppointment({ className, children }: { className: string; chi
               {tc("cancel")}
             </button>
             <button
-              type="submit"
-              disabled={!ready || pending}
+              type={series ? "button" : "submit"}
+              onClick={series ? () => dialog.current?.close() : undefined}
+              disabled={series ? false : !ready || pending}
               className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
             >
-              {pending ? t("booking") : t("book")}
+              {series
+                ? t("done")
+                : pending
+                  ? t("booking")
+                  : weeks > 1
+                    ? t("bookSeries", { n: formatNumber(weeks, locale) })
+                    : t("book")}
             </button>
           </div>
         </form>
