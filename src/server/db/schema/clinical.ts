@@ -384,6 +384,11 @@ export const orders = pgTable(
     status: text("status").$type<OrderStatus>().notNull().default("requested"),
     dueAt: timestamp("due_at", { withTimezone: true }),
     resultFileId: uuid("result_file_id").references(() => files.id),
+    /** Dental lab work (a crown, a denture…): which lab, which tooth, and when it left and came back (Amman days). */
+    labName: text("lab_name"),
+    tooth: integer("tooth"),
+    sentOn: date("sent_on"),
+    receivedOn: date("received_on"),
     requestedBy: uuid("requested_by").references(() => members.id),
     reviewedBy: uuid("reviewed_by").references(() => members.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

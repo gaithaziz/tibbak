@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { PERMANENT_LOWER, PERMANENT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER } from "@/features/dental/fdi";
+import { OPEN_EVENT, type OpenDetail } from "@/features/appointments/new-appointment";
+import type { PatientHit } from "@/features/appointments/service";
 import { useRouter } from "@/i18n/navigation";
 import { addItemAction, createPlanAction, setItemStatusAction } from "./actions";
 
@@ -162,7 +164,16 @@ export function AddItem({ planId, dental }: { planId: string; dental: boolean })
   );
 }
 
-export function ItemActions({ itemId, status }: { itemId: string; status: string }) {
+export function ItemActions({
+  itemId,
+  status,
+  patient,
+}: {
+  itemId: string;
+  status: string;
+  /** Lets «حجز موعد» open the booking dialog with this patient chosen. */
+  patient?: PatientHit;
+}) {
   const t = useTranslations("Plans");
   const { run, pending, error } = useRun();
   const go = (next: "planned" | "done" | "cancelled") =>
@@ -170,6 +181,19 @@ export function ItemActions({ itemId, status }: { itemId: string; status: string
   const link = "text-[14px] text-brand hover:underline disabled:opacity-50";
   return (
     <span className="flex flex-wrap items-center gap-x-4 print:hidden">
+      {status === "planned" && patient && (
+        <button
+          type="button"
+          className={link}
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent<OpenDetail>(OPEN_EVENT, { detail: { patient, planItemId: itemId } }),
+            )
+          }
+        >
+          {t("bookVisit")}
+        </button>
+      )}
       {(status === "planned" || status === "booked") && (
         <>
           <button type="button" disabled={pending} className={link} onClick={() => go("done")}>

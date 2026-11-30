@@ -1,7 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { PrintButton } from "@/features/billing/print-button";
 import type { Locale } from "@/i18n/routing";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import type { PatientHit } from "@/features/appointments/service";
+import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { AddItem, ItemActions, NewPlan } from "./plan-controls";
 import type { PlanView } from "./service";
 
@@ -18,12 +19,14 @@ export async function PlansTab({
   plans,
   canWrite,
   dental,
+  patient,
   locale,
 }: {
   patientId: string;
   plans: PlanView[];
   canWrite: boolean;
   dental: boolean;
+  patient?: PatientHit;
   locale: Locale;
 }) {
   const t = await getTranslations("Plans");
@@ -69,7 +72,13 @@ export async function PlansTab({
                         <span className={`rounded-chip px-2 text-[13px] ${TONE[i.status]}`}>
                           {t(`status.${i.status}`)}
                         </span>
-                        {canWrite && <ItemActions itemId={i.id} status={i.status} />}
+                        {i.appointmentStartsAt && (
+                          <span className="num text-[13px] text-amber-text">
+                            {formatDate(i.appointmentStartsAt, locale)} ·{" "}
+                            {formatTime(i.appointmentStartsAt, locale)}
+                          </span>
+                        )}
+                        {canWrite && <ItemActions itemId={i.id} status={i.status} patient={patient} />}
                       </li>
                     ))}
                 </ul>

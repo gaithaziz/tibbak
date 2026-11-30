@@ -9,7 +9,9 @@ import {
   type ExpenseCategory,
   appointments,
   cashBoxes,
+  clinics,
   expenses,
+  files,
   invoiceItems,
   invoices,
   members,
@@ -18,7 +20,10 @@ import {
   recurringExpenses,
   users,
 } from "@/server/db/schema";
+import { exceedsQuota } from "@/features/clinical/quota";
 import { grantOf } from "@/server/permissions/can";
+import { ALLOWED_MIME, receiptKey } from "@/server/storage";
+import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 
@@ -191,6 +196,8 @@ export type FinanceMonth = {
   byDoctor: DoctorRevenue[];
   recentExpenses: {
     id: string;
+    /** A receipt file is attached and uploaded. */
+    receiptFileId: string | null;
     category: ExpenseCategory;
     amountFils: number;
     date: string;
@@ -239,8 +246,9 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
   for (const r of spentByDay) bucket(r.day).expensesFils += Number(r.fils);
 
   const recent = await tx
-    .select()
+    .select({ e: expenses, receiptUploaded: files.uploadedAt })
     .from(expenses)
+    .leftJoin(files, eq(files.id, expenses.receiptFileId))
     .where(and(gte(expenses.date, monthStart(month)), lt(expenses.date, nextMonthStart(month))))
     .orderBy(desc(expenses.date), desc(expenses.createdAt))
     .limit(8);
@@ -257,8 +265,9 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     debts: await debts(tx, now),
     weeks,
     byDoctor: await billedByPractitioner(tx, month),
-    recentExpenses: recent.map((e) => ({
+    recentExpenses: recent.map(({ e, receiptUploaded }) => ({
       id: e.id,
+      receiptFileId: receiptUploaded ? e.receiptFileId : null,
       category: e.category,
       amountFils: e.amountFils,
       date: e.date,
@@ -622,4 +631,102 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
   lines.sort((x, y) => (x[0] === "date" ? -1 : y[0] === "date" ? 1 : x[0].localeCompare(y[0])));
   await audit(tx, { ...base(a), action: "finance.export", entity: "finance", reason: month });
   return `﻿${lines.map((l) => l.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
+// ───────────────────────── receipts ─────────────────────────
+
+export type ReceiptRequest =
+  | { ok: true; fileId: string; storageKey: string }
+  | {
+      ok: false;
+      error: "not_found" | "voided" | "has_receipt" | "unsupported_type" | "too_large" | "quota_exceeded";
+    };
+
+const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+
+/** Step 1 of attaching a receipt to an expense: the file record (pending) and its storage key. One receipt per expense. */
+export async function requestReceipt(
+  tx: Tx,
+  a: Actor,
+  expenseId: string,
+  input: { mime: string; sizeBytes: number; originalName?: string | null },
+): Promise<ReceiptRequest> {
+  assertFull(a);
+  if (!ALLOWED_MIME.includes(input.mime)) return { ok: false, error: "unsupported_type" };
+  if (!Number.isInteger(input.sizeBytes) || input.sizeBytes <= 0 || input.sizeBytes > MAX_RECEIPT_BYTES)
+    return { ok: false, error: "too_large" };
+  const [row] = await tx
+    .select({ e: expenses, uploaded: files.uploadedAt })
+    .from(expenses)
+    .leftJoin(files, eq(files.id, expenses.receiptFileId))
+    .where(eq(expenses.id, expenseId));
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.e.voidedAt) return { ok: false, error: "voided" };
+  if (row.e.receiptFileId && row.uploaded) return { ok: false, error: "has_receipt" };
+  const [clinic] = await tx.select({ plan: clinics.plan }).from(clinics).where(eq(clinics.id, a.clinicId));
+  const [{ used }] = await tx
+    .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
+    .from(files)
+    .where(isNull(files.deletedAt));
+  if (clinic && exceedsQuota(clinic.plan, Number(used), input.sizeBytes))
+    return { ok: false, error: "quota_exceeded" };
+  const fileId = uuidv7();
+  const storageKey = receiptKey(a.clinicId, fileId, input.mime);
+  await tx.insert(files).values({
+    id: fileId,
+    clinicId: a.clinicId,
+    patientId: null,
+    kind: "other",
+    storageKey,
+    mime: input.mime,
+    sizeBytes: input.sizeBytes,
+    originalName: input.originalName?.slice(0, 120) ?? null,
+    uploadedBy: a.memberId,
+  });
+  await tx.update(expenses).set({ receiptFileId: fileId }).where(eq(expenses.id, expenseId));
+  return { ok: true, fileId, storageKey };
+}
+
+/** Step 2: the browser finished the upload; the stored size must match what was declared. */
+export async function confirmReceipt(
+  tx: Tx,
+  a: Actor,
+  fileId: string,
+  actualSize: number | null,
+  now = new Date(),
+): Promise<{ ok: true } | { ok: false; error: "not_found" | "size_mismatch" }> {
+  assertFull(a);
+  const [file] = await tx
+    .select()
+    .from(files)
+    .where(
+      and(
+        eq(files.id, fileId),
+        eq(files.uploadedBy, a.memberId),
+        isNull(files.uploadedAt),
+        isNull(files.patientId),
+      ),
+    );
+  if (!file) return { ok: false, error: "not_found" };
+  if (actualSize === null || actualSize !== file.sizeBytes) return { ok: false, error: "size_mismatch" };
+  await tx.update(files).set({ uploadedAt: now }).where(eq(files.id, fileId));
+  await audit(tx, { ...base(a), action: "expense.receipt_upload", entity: "file", entityId: fileId });
+  return { ok: true };
+}
+
+/** Permission and audit row before a receipt is opened; the caller then signs the URL. */
+export async function authorizeReceipt(
+  tx: Tx,
+  a: Actor,
+  fileId: string,
+): Promise<{ ok: true; storageKey: string; mime: string } | { ok: false; error: "not_found" }> {
+  assertFull(a);
+  const [row] = await tx
+    .select({ f: files })
+    .from(expenses)
+    .innerJoin(files, eq(files.id, expenses.receiptFileId))
+    .where(and(eq(files.id, fileId), isNull(files.deletedAt)));
+  if (!row || !row.f.uploadedAt) return { ok: false, error: "not_found" };
+  await audit(tx, { ...base(a), action: "expense.receipt_view", entity: "file", entityId: fileId });
+  return { ok: true, storageKey: row.f.storageKey, mime: row.f.mime };
 }

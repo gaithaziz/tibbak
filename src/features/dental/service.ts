@@ -1,7 +1,15 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
-import { dentalChartEntries, patients, type ToothCondition, type ToothStatus } from "@/server/db/schema";
+import {
+  dentalChartEntries,
+  files,
+  orders,
+  patients,
+  type ToothCondition,
+  type ToothStatus,
+} from "@/server/db/schema";
+import { isDateKey } from "@/lib/tz";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -86,4 +94,150 @@ export async function listChartEntries(tx: Tx, a: Actor, patientId: string): Pro
     status: r.status,
     createdAt: r.createdAt,
   }));
+}
+
+const base = (a: Actor) => ({ clinicId: a.clinicId, actorUserId: a.userId, actorRole: a.role });
+
+// ───────────────────────── X-rays and photos per tooth ─────────────────────────
+
+export type ToothFile = { id: string; tooth: number; kind: string; name: string | null; createdAt: Date };
+
+/** Files attached to a tooth (X-rays mostly), newest first. Opening one is audited like any file. */
+export async function listToothFiles(tx: Tx, a: Actor, patientId: string): Promise<ToothFile[]> {
+  if (!can(asMember(a), "chart.view_edit", { mode: "read" })) throw new ForbiddenError();
+  const rows = await tx
+    .select()
+    .from(files)
+    .where(
+      and(
+        eq(files.patientId, patientId),
+        isNotNull(files.tooth),
+        isNotNull(files.uploadedAt),
+        isNull(files.deletedAt),
+      ),
+    )
+    .orderBy(desc(files.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    tooth: r.tooth!,
+    kind: r.kind,
+    name: r.originalName,
+    createdAt: r.createdAt,
+  }));
+}
+
+// ───────────────────────── lab orders ─────────────────────────
+
+export type LabOrder = {
+  id: string;
+  name: string;
+  labName: string | null;
+  tooth: number | null;
+  dueAt: Date | null;
+  sentOn: string | null;
+  receivedOn: string | null;
+  createdAt: Date;
+};
+export type LabResult =
+  { ok: true; id: string } | { ok: false; error: "not_found" | "invalid" | "invalid_state" };
+
+/** Lab work for a patient (a crown, a denture, a retainer), newest first. */
+export async function listLabOrders(tx: Tx, a: Actor, patientId: string): Promise<LabOrder[]> {
+  if (!can(asMember(a), "chart.view_edit", { mode: "read" })) throw new ForbiddenError();
+  const rows = await tx
+    .select()
+    .from(orders)
+    .where(and(eq(orders.patientId, patientId), eq(orders.type, "lab")))
+    .orderBy(desc(orders.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    labName: r.labName,
+    tooth: r.tooth,
+    dueAt: r.dueAt,
+    sentOn: r.sentOn,
+    receivedOn: r.receivedOn,
+    createdAt: r.createdAt,
+  }));
+}
+
+/** Sends something to the lab: what, which lab, which tooth, when it is due back. */
+export async function createLabOrder(
+  tx: Tx,
+  a: Actor,
+  input: {
+    patientId: string;
+    name: string;
+    labName: string | null;
+    tooth: number | null;
+    dueOn: string | null;
+  },
+): Promise<LabResult> {
+  if (!can(asMember(a), "chart.view_edit", { mode: "write" })) throw new ForbiddenError();
+  const name = input.name.trim().slice(0, 120);
+  if (
+    !name ||
+    (input.tooth !== null && !isValidTooth(input.tooth)) ||
+    (input.dueOn !== null && !isDateKey(input.dueOn))
+  )
+    return { ok: false, error: "invalid" };
+  const [patient] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(and(eq(patients.id, input.patientId), isNull(patients.deletedAt)));
+  if (!patient) return { ok: false, error: "not_found" };
+  const [row] = await tx
+    .insert(orders)
+    .values({
+      clinicId: a.clinicId,
+      patientId: input.patientId,
+      type: "lab",
+      name,
+      labName: input.labName?.trim().slice(0, 80) || null,
+      tooth: input.tooth,
+      dueAt: input.dueOn ? new Date(`${input.dueOn}T09:00:00Z`) : null,
+      requestedBy: a.memberId,
+    })
+    .returning({ id: orders.id });
+  await audit(tx, {
+    ...base(a),
+    action: "order.create",
+    entity: "order",
+    entityId: row.id,
+    patientId: input.patientId,
+  });
+  return { ok: true, id: row.id };
+}
+
+/** Stamps the day the work left for the lab, or came back. Sent first; each only once; received not before sent. */
+export async function setLabDate(
+  tx: Tx,
+  a: Actor,
+  orderId: string,
+  which: "sent" | "received",
+  dateKey: string,
+): Promise<LabResult> {
+  if (!can(asMember(a), "chart.view_edit", { mode: "write" })) throw new ForbiddenError();
+  if (!isDateKey(dateKey)) return { ok: false, error: "invalid" };
+  const [order] = await tx
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.type, "lab")));
+  if (!order) return { ok: false, error: "not_found" };
+  if (which === "sent") {
+    if (order.sentOn) return { ok: false, error: "invalid_state" };
+    await tx.update(orders).set({ sentOn: dateKey, status: "scheduled" }).where(eq(orders.id, orderId));
+  } else {
+    if (!order.sentOn || order.receivedOn || dateKey < order.sentOn)
+      return { ok: false, error: "invalid_state" };
+    await tx.update(orders).set({ receivedOn: dateKey, status: "reviewed" }).where(eq(orders.id, orderId));
+  }
+  await audit(tx, {
+    ...base(a),
+    action: `order.lab_${which}`,
+    entity: "order",
+    entityId: orderId,
+    patientId: order.patientId,
+  });
+  return { ok: true, id: orderId };
 }

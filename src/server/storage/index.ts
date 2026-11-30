@@ -21,6 +21,11 @@ export function patientFileKey(clinicId: string, patientId: string, fileId: stri
   return `clinics/${clinicId}/patients/${patientId}/${fileId}.${extensionFor(mime)}`;
 }
 
+/** `clinics/{clinicId}/receipts/{fileId}.{ext}`: an expense's receipt. */
+export function receiptKey(clinicId: string, fileId: string, mime: string): string {
+  return `clinics/${clinicId}/receipts/${fileId}.${extensionFor(mime)}`;
+}
+
 const EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",

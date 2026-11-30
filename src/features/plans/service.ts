@@ -146,6 +146,7 @@ export type PlanView = {
     priceFils: number;
     status: PlanItemStatus;
     appointmentId: string | null;
+    appointmentStartsAt: Date | null;
   }[];
   /** Totals in fils: everything still wanted (not cancelled), what is done, and what is left to do. */
   totalFils: number;
@@ -160,11 +161,13 @@ export async function listPlans(tx: Tx, a: Actor, patientId: string): Promise<Pl
     .from(treatmentPlans)
     .where(eq(treatmentPlans.patientId, patientId))
     .orderBy(desc(treatmentPlans.createdAt));
-  const items = await tx
-    .select()
+  const itemRows = await tx
+    .select({ item: planItems, startsAt: appointments.startsAt })
     .from(planItems)
+    .leftJoin(appointments, eq(appointments.id, planItems.appointmentId))
     .where(and(eq(planItems.patientId, patientId)))
     .orderBy(asc(planItems.phase), asc(planItems.createdAt));
+  const items = itemRows.map((r) => ({ ...r.item, startsAt: r.startsAt }));
   return plans.map((p) => {
     const mine = items.filter((i) => i.planId === p.id);
     const live = mine.filter((i) => i.status !== "cancelled");
@@ -182,6 +185,7 @@ export async function listPlans(tx: Tx, a: Actor, patientId: string): Promise<Pl
         priceFils: i.priceFils,
         status: i.status,
         appointmentId: i.appointmentId,
+        appointmentStartsAt: i.status === "booked" ? i.startsAt : null,
       })),
       totalFils: sum(live),
       doneFils: done,
@@ -200,4 +204,61 @@ export async function nextPlannedItem(tx: Tx, a: Actor, patientId: string) {
     .orderBy(asc(planItems.phase), asc(planItems.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * "Add to plan" from a tooth card: puts an item on the patient's latest plan (phase 1), opening a plan called
+ * «خطة العلاج» first when there is none.
+ */
+export async function addItemToLatestPlan(
+  tx: Tx,
+  a: Actor,
+  patientId: string,
+  input: ItemInput,
+): Promise<PlanResult> {
+  assertChart(a, "write");
+  if (!validItem(input)) return { ok: false, error: "invalid" };
+  const [latest] = await tx
+    .select({ id: treatmentPlans.id })
+    .from(treatmentPlans)
+    .where(eq(treatmentPlans.patientId, patientId))
+    .orderBy(desc(treatmentPlans.createdAt))
+    .limit(1);
+  let planId = latest?.id;
+  if (!planId) {
+    const made = await createPlan(tx, a, patientId, "خطة العلاج");
+    if (!made.ok) return made;
+    planId = made.id;
+  }
+  return addItem(tx, a, planId, input);
+}
+
+/**
+ * Keeps plan items in step with their appointment, with no permission check because it is the system reacting to a
+ * visit: finishing the visit marks its booked item done; cancelling it puts the item back to planned.
+ */
+export async function syncItemsWithAppointment(
+  tx: Tx,
+  a: Actor,
+  appointmentId: string,
+  to: "done" | "planned",
+  now = new Date(),
+): Promise<void> {
+  const rows = await tx
+    .select()
+    .from(planItems)
+    .where(and(eq(planItems.appointmentId, appointmentId), eq(planItems.status, "booked")));
+  for (const item of rows) {
+    await tx
+      .update(planItems)
+      .set(to === "done" ? { status: "done", doneAt: now } : { status: "planned", appointmentId: null })
+      .where(eq(planItems.id, item.id));
+    await audit(tx, {
+      ...base(a),
+      action: `plan.item.${to}`,
+      entity: "plan_item",
+      entityId: item.id,
+      patientId: item.patientId,
+    });
+  }
 }

@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPatientAction } from "@/features/patients/actions";
+import { linkPlanItemAction } from "@/features/plans/actions";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatPhone, formatTime, normalizePhone } from "@/lib/format";
@@ -20,7 +21,16 @@ import {
 import type { PatientHit } from "./service";
 
 export const OPEN_EVENT = "open-new-appointment";
-export type OpenDetail = { practitionerId?: string; startsAt?: string } | undefined;
+export type OpenDetail =
+  | {
+      practitionerId?: string;
+      startsAt?: string;
+      /** Booking from the patient's record or a plan item: the patient is already chosen. */
+      patient?: PatientHit;
+      /** The treatment-plan item this visit is for; it becomes «booked» when the visit is created. */
+      planItemId?: string;
+    }
+  | undefined;
 
 const field = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
 const looksLikePhone = (q: string) => /^[\d٠-٩\s+]{6,}$/.test(q.trim());
@@ -92,6 +102,7 @@ export function NewAppointment({ className, children }: { className: string; chi
     (detail?: OpenDetail) => {
       reset();
       preset.current = detail;
+      if (detail?.patient) setPatient(detail.patient);
       if (detail?.startsAt) {
         const at = new Date(detail.startsAt);
         setManual(true);
@@ -253,6 +264,9 @@ export function NewAppointment({ className, children }: { className: string; chi
       const res =
         weeks > 1 ? await createSeriesAction({ ...common, weeks }) : await createAppointmentAction(common);
       if (res.ok) {
+        // Booked for a plan item: link them (the item turns «booked»).
+        if (preset.current?.planItemId && "id" in res)
+          await linkPlanItemAction({ itemId: preset.current.planItemId, appointmentId: res.id });
         if ("failed" in res && res.failed.length > 0) {
           // Some weeks couldn't be placed: show which, then let staff close.
           setSeries({ placed: res.placed, failed: res.failed });

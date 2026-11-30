@@ -12,6 +12,7 @@ import { PrescriptionsTab } from "@/features/prescriptions/rx-tab";
 import type { PrescriptionView } from "@/features/prescriptions/service";
 import { ExercisesTab } from "@/features/exercises/exercises-tab";
 import type { AssignmentView } from "@/features/exercises/service";
+import { LabOrders, type LabOrderDto } from "@/features/dental/lab-orders";
 import { ToothChart } from "@/features/dental/tooth-chart";
 import type { ChartEntry } from "@/features/dental/state";
 import { getPack } from "@/features/packs";
@@ -47,6 +48,7 @@ export async function RecordView({
   exercises,
   clinicName,
   chart,
+  dentalExtra,
   plans,
   canChart,
   pack,
@@ -78,6 +80,12 @@ export async function RecordView({
   exercises: { assignments: AssignmentView[]; library: { id: string; name: string }[] } | null;
   clinicName: string;
   chart: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[] | null;
+  /** X-rays per tooth and lab orders for the Teeth tab. */
+  dentalExtra: {
+    files: { id: string; tooth: number; name: string | null; createdAt: string }[];
+    labs: LabOrderDto[];
+    today: string;
+  } | null;
   plans: PlanView[] | null;
   canChart: boolean;
   pack: string;
@@ -224,7 +232,22 @@ export async function RecordView({
           )}
 
           {tab === "dental" && chart && (
-            <ToothChart patientId={patient.id} entries={chart} canWrite={canChart} />
+            <div className="flex flex-col gap-6">
+              <ToothChart
+                patientId={patient.id}
+                entries={chart}
+                canWrite={canChart}
+                files={dentalExtra?.files}
+              />
+              {dentalExtra && (
+                <LabOrders
+                  patientId={patient.id}
+                  orders={dentalExtra.labs}
+                  canWrite={canChart}
+                  today={dentalExtra.today}
+                />
+              )}
+            </div>
           )}
 
           {tab === "plan" && plans && (
@@ -233,6 +256,14 @@ export async function RecordView({
               plans={plans}
               canWrite={canChart}
               dental={pack === "dental"}
+              patient={{
+                id: patient.id,
+                nameAr: patient.nameAr,
+                nameEn: patient.nameEn,
+                phone: patient.phone,
+                fileNo: patient.fileNo,
+                allergies: alerts.allergies,
+              }}
               locale={locale}
             />
           )}

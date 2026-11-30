@@ -5,7 +5,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatMonth, formatNumber } from "@/lib/format";
 import { addMonths } from "@/lib/tz";
-import { ExpenseForm, VoidExpenseButton } from "./expense-form";
+import { ExpenseForm, ReceiptControl, VoidExpenseButton } from "./expense-form";
 import { AddRecurringForm, RecurringActions } from "./recurring";
 import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from "./service";
 
@@ -356,6 +356,7 @@ export async function FinanceView({
                   </span>
                   <span className="w-28 font-medium">{te(`categories.${e.category}`)}</span>
                   <span className="min-w-0 flex-1 truncate text-muted">{e.note}</span>
+                  {!e.voided && <ReceiptControl expenseId={e.id} receiptFileId={e.receiptFileId} />}
                   {e.voided ? (
                     <span className="text-[13px] text-faint">{te("voided")}</span>
                   ) : (

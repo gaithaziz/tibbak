@@ -5,7 +5,19 @@ import { parseMoneyToFils } from "@/lib/format";
 import { runStaff } from "@/server/action";
 import { withTenant } from "@/server/db";
 import { EXPENSE_CATEGORIES } from "@/server/db/schema";
-import { addExpense, addRecurring, recordRecurring, setRecurringActive, voidExpense } from "./service";
+import { isStorageConfigured, objectSize, signedDownloadUrl, signedUploadUrl } from "@/server/storage";
+import { eq } from "drizzle-orm";
+import { files } from "@/server/db/schema";
+import {
+  authorizeReceipt,
+  confirmReceipt,
+  requestReceipt,
+  addExpense,
+  addRecurring,
+  recordRecurring,
+  setRecurringActive,
+  voidExpense,
+} from "./service";
 
 const expense = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
@@ -77,5 +89,60 @@ export async function recordRecurringAction(raw: unknown) {
   if (!p.success) return { ok: false as const, error: "invalid" as const };
   return runStaff("recurring", (a) =>
     withTenant(a.clinicId, (tx) => recordRecurring(tx, a, p.data.id, p.data.month)),
+  );
+}
+
+const receiptInput = z.object({
+  expenseId: z.uuid(),
+  mime: z.string().max(100),
+  sizeBytes: z.number().int().positive(),
+  originalName: z.string().max(200).nullish(),
+});
+
+/** Step 1: permission and limits, then a short-lived signed PUT URL. */
+export async function requestReceiptAction(raw: unknown) {
+  const p = receiptInput.safeParse(raw);
+  if (!p.success) return { ok: false as const, error: "invalid" as const };
+  if (!isStorageConfigured()) return { ok: false as const, error: "unavailable" as const };
+  return runStaff("receipts", (a) =>
+    withTenant(a.clinicId, async (tx) => {
+      const res = await requestReceipt(tx, a, p.data.expenseId, p.data);
+      if (!res.ok) return res;
+      return {
+        ok: true as const,
+        fileId: res.fileId,
+        uploadUrl: await signedUploadUrl(res.storageKey, p.data.mime, p.data.sizeBytes),
+      };
+    }),
+  );
+}
+
+/** Step 2: the browser finished the PUT; verify the object is really there with the declared size. */
+export async function confirmReceiptAction(fileId: unknown) {
+  const p = z.uuid().safeParse(fileId);
+  if (!p.success) return { ok: false as const, error: "invalid" as const };
+  return runStaff("receipts", async (a) => {
+    const key = await withTenant(a.clinicId, async (tx) => {
+      const [row] = await tx.select({ key: files.storageKey }).from(files).where(eq(files.id, p.data));
+      return row?.key ?? null;
+    });
+    const size = key ? await objectSize(key) : null;
+    return withTenant(a.clinicId, (tx) => confirmReceipt(tx, a, p.data, size));
+  });
+}
+
+/** A signed GET URL (5 minutes) after the permission check and its audit row. */
+export async function receiptUrlAction(fileId: unknown) {
+  const p = z.uuid().safeParse(fileId);
+  if (!p.success) return { ok: false as const, error: "invalid" as const };
+  if (!isStorageConfigured()) return { ok: false as const, error: "unavailable" as const };
+  return runStaff(
+    "receipts",
+    async (a) => {
+      const auth = await withTenant(a.clinicId, (tx) => authorizeReceipt(tx, a, p.data));
+      if (!auth.ok) return auth;
+      return { ok: true as const, url: await signedDownloadUrl(auth.storageKey, auth.mime) };
+    },
+    { write: false },
   );
 }

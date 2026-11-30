@@ -7,7 +7,8 @@ import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/servi
 import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
 import { listPlans } from "@/features/plans/service";
-import { listChartEntries } from "@/features/dental/service";
+import { dateKeyOf } from "@/lib/tz";
+import { listChartEntries, listLabOrders, listToothFiles } from "@/features/dental/service";
 import { listAssignments, listLibrary } from "@/features/exercises/service";
 import { listPrescriptions } from "@/features/prescriptions/service";
 import { listFindings } from "@/features/body/service";
@@ -86,6 +87,8 @@ async function Record({
                   }
                 : null,
             chart: tab === "dental" ? await listChartEntries(tx, actor, patientId.data) : null,
+            toothFiles: tab === "dental" ? await listToothFiles(tx, actor, patientId.data) : null,
+            labOrders: tab === "dental" ? await listLabOrders(tx, actor, patientId.data) : null,
             plans: tab === "plan" ? await listPlans(tx, actor, patientId.data) : null,
             series: tab === "progress" ? await listSeries(tx, actor, patientId.data) : null,
             forms:
@@ -120,6 +123,23 @@ async function Record({
             exercises={data.exercises}
             clinicName={locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr}
             chart={data.chart?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}
+            dentalExtra={
+              data.toothFiles && data.labOrders
+                ? {
+                    files: data.toothFiles.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() })),
+                    labs: data.labOrders.map((o) => ({
+                      id: o.id,
+                      name: o.name,
+                      labName: o.labName,
+                      tooth: o.tooth,
+                      dueAt: o.dueAt?.toISOString() ?? null,
+                      sentOn: o.sentOn,
+                      receivedOn: o.receivedOn,
+                    })),
+                    today: dateKeyOf(new Date()),
+                  }
+                : null
+            }
             plans={data.plans}
             pack={ctx.clinic.specialtyPack}
             canChart={can(ctx.member, "chart.view_edit", { mode: "write" })}

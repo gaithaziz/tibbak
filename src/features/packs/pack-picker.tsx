@@ -5,7 +5,16 @@ import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { applyPackAction } from "./actions";
 
-export function PackPicker({ current, keys }: { current: string; keys: string[] }) {
+export function PackPicker({
+  current,
+  keys,
+  drafts = [],
+}: {
+  current: string;
+  keys: string[];
+  /** Packs whose services, prices and forms no clinician has reviewed yet. */
+  drafts?: string[];
+}) {
   const t = useTranslations("Packs");
   const router = useRouter();
   const [value, setValue] = useState(keys.includes(current) ? current : "general");
@@ -38,6 +47,11 @@ export function PackPicker({ current, keys }: { current: string; keys: string[] 
               {t(`names.${k}`)}
             </span>
             <span className="text-[13px] text-muted">{t(`descriptions.${k}`)}</span>
+            {drafts.includes(k) && (
+              <span className="self-start rounded-chip bg-amber-bg px-2 py-0.5 text-[12px] font-medium text-amber-text">
+                {t("draft")}
+              </span>
+            )}
           </label>
         ))}
       </div>

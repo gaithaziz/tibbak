@@ -528,16 +528,14 @@ describe.skipIf(!appUrl || !ownerUrl)(
 
     it("says which session of the package a new booking would be", async () => {
       const fresh = uuidv7();
-      await owner
-        .insert(patients)
-        .values({
-          id: fresh,
-          clinicId: clinicA,
-          fileNo: 99,
-          nameAr: "مريض باقة",
-          phone: "+962793000099",
-          phoneKey: "793000099",
-        });
+      await owner.insert(patients).values({
+        id: fresh,
+        clinicId: clinicA,
+        fileNo: 99,
+        nameAr: "مريض باقة",
+        phone: "+962793000099",
+        phoneKey: "793000099",
+      });
       const [{ id: pkg }] = await owner
         .insert(packages)
         .values({

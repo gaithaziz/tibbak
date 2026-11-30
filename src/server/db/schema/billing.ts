@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
 import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { files } from "./clinical";
 import { branches, clinics, members, patients } from "./clinics";
 import { services } from "./services";
 
@@ -239,6 +240,8 @@ export const expenses = pgTable(
     note: text("note"),
     /** Set when it was recorded from a recurring bill; at most one live entry per bill per month. */
     recurringId: uuid("recurring_id").references((): AnyPgColumn => recurringExpenses.id),
+    /** A photo or PDF of the receipt (a `files` row without a patient). */
+    receiptFileId: uuid("receipt_file_id").references(() => files.id),
     createdBy: uuid("created_by").notNull(),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),

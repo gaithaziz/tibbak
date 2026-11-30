@@ -31,6 +31,7 @@ export function UploadButton({
   orderId,
   kind,
   region,
+  tooth,
   label,
   className,
 }: {
@@ -39,6 +40,8 @@ export function UploadButton({
   kind: Kind;
   /** Body region for a progress photo. */
   region?: string | null;
+  /** FDI tooth number for an X-ray of one tooth. */
+  tooth?: number | null;
   label: string;
   className: string;
 }) {
@@ -63,6 +66,7 @@ export function UploadButton({
         sizeBytes: file.size,
         originalName: picked.name,
         region: region ?? null,
+        tooth: tooth ?? null,
       });
       if (!req.ok || !("uploadUrl" in req)) return setError(t(`errors.${req.ok ? "unknown" : req.error}`));
       const put = await fetch(req.uploadUrl, {

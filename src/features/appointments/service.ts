@@ -23,6 +23,7 @@ import { patientSearchCondition } from "@/features/patients/service";
 import { addDays, dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
 import { addVisitToInvoice } from "@/features/billing/service";
 import { consumePackageSession } from "@/features/packages/service";
+import { syncItemsWithAppointment } from "@/features/plans/service";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
 import { ACTIVE_STATUSES, canMove, nextStatus } from "./state";
 
@@ -489,6 +490,8 @@ async function transition(
   if (!next) return { ok: false, error: "invalid_state" };
   if (action === "no_show" && now < appt.startsAt) return { ok: false, error: "too_early" };
   await tx.update(appointments).set({ status: next }).where(eq(appointments.id, id));
+  // A cancelled visit frees its treatment-plan item to be booked again.
+  if (action === "cancel") await syncItemsWithAppointment(tx, a, id, "planned", now);
   await audit(tx, {
     ...base(a),
     action: `appointment.${action}`,
@@ -623,6 +626,8 @@ export async function flowAppointment(
     // creates or extends the patient's open invoice.
     const visit = { appointmentId: id, patientId: appt.patientId, serviceId: appt.serviceId };
     if (!(await consumePackageSession(tx, a, visit, now))) await addVisitToInvoice(tx, a, visit);
+    // A treatment-plan item booked for this visit is now done.
+    await syncItemsWithAppointment(tx, a, id, "done", now);
   }
   return { ok: true };
 }

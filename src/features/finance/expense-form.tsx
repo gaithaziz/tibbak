@@ -1,10 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { EXPENSE_CATEGORIES } from "@/server/db/schema/billing";
-import { addExpenseAction, voidExpenseAction } from "./actions";
+import {
+  addExpenseAction,
+  confirmReceiptAction,
+  receiptUrlAction,
+  requestReceiptAction,
+  voidExpenseAction,
+} from "./actions";
 
 const field = "rounded-button border border-line-strong px-3 py-2.5 focus:border-brand";
 
@@ -160,5 +166,93 @@ export function VoidExpenseButton({ id }: { id: string }) {
         </span>
       )}
     </form>
+  );
+}
+
+/** Attach a photo or PDF of the receipt, or open the one already attached. */
+export function ReceiptControl({
+  expenseId,
+  receiptFileId,
+}: {
+  expenseId: string;
+  receiptFileId: string | null;
+}) {
+  const t = useTranslations("Finance.expenses");
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fail = (code: string) =>
+    setError(t.has(`errors.${code}`) ? t(`errors.${code}` as "errors.unknown") : t("errors.unknown"));
+
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const req = await requestReceiptAction({
+        expenseId,
+        mime: file.type,
+        sizeBytes: file.size,
+        originalName: file.name,
+      });
+      if (!req.ok || !("uploadUrl" in req)) return fail(req.ok ? "unknown" : req.error);
+      const put = await fetch(req.uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!put.ok) return fail("unknown");
+      const done = await confirmReceiptAction(req.fileId);
+      if (!done.ok) return fail(done.error);
+      router.refresh();
+    } catch {
+      fail("unknown");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {receiptFileId ? (
+        <button
+          type="button"
+          className="text-[13px] text-brand hover:underline"
+          onClick={async () => {
+            setError(null);
+            const res = await receiptUrlAction(receiptFileId);
+            if (res.ok && "url" in res) window.open(res.url, "_blank", "noopener,noreferrer");
+            else fail(res.ok ? "unknown" : res.error);
+          }}
+        >
+          {t("viewReceipt")}
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+            className="text-[13px] text-brand hover:underline disabled:opacity-50"
+          >
+            {busy ? t("uploading") : t("attachReceipt")}
+          </button>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={(e) => onPick(e.target.files?.[0])}
+          />
+        </>
+      )}
+      {error && (
+        <span role="alert" className="text-[13px] text-red-text-2">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }

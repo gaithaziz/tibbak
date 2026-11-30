@@ -5,6 +5,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
+import { OpenFileButton } from "@/features/clinical/open-file-button";
+import { UploadButton } from "@/features/clinical/upload-button";
+import { addToPlanAction } from "@/features/plans/actions";
 import { addChartEntryAction } from "./actions";
 import { PERMANENT_LOWER, PERMANENT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER, SURFACES } from "./fdi";
 import { currentChart, headline, type ChartEntry } from "./state";
@@ -33,10 +36,13 @@ export function ToothChart({
   patientId,
   entries,
   canWrite,
+  files = [],
 }: {
   patientId: string;
   entries: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[];
   canWrite: boolean;
+  /** X-rays and photos attached to a tooth. */
+  files?: { id: string; tooth: number; name: string | null; createdAt: string }[];
 }) {
   const t = useTranslations("Dental");
   const locale = useLocale();
@@ -49,6 +55,8 @@ export function ToothChart({
   const [f, setF] = useState({ condition: "decay", surface: "", status: "existing" });
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [plan, setPlan] = useState<{ description: string; price: string } | null>(null);
+  const [planMsg, setPlanMsg] = useState<string | null>(null);
 
   const row = (teeth: readonly number[]) => (
     <div className="flex gap-1">
@@ -218,6 +226,117 @@ export function ToothChart({
                 </button>
               </form>
             )}
+            {canWrite && (
+              <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+                {plan === null ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlanMsg(null);
+                      setPlan({
+                        description: view?.whole ? t(`conditions.${view.whole.condition}`) : "",
+                        price: "",
+                      });
+                    }}
+                    className="self-start text-[14px] font-medium text-brand hover:underline"
+                  >
+                    {t("addToPlan")}
+                  </button>
+                ) : (
+                  <form
+                    className="flex flex-col gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      start(async () => {
+                        const res = await addToPlanAction({
+                          patientId,
+                          description: plan.description,
+                          tooth,
+                          price: plan.price,
+                        });
+                        if (res.ok) {
+                          setPlan(null);
+                          setPlanMsg(t("addedToPlan"));
+                          router.refresh();
+                        } else setPlanMsg(t("errors.invalid"));
+                      });
+                    }}
+                  >
+                    <input
+                      required
+                      maxLength={200}
+                      aria-label={t("planDescription")}
+                      placeholder={t("planDescription")}
+                      value={plan.description}
+                      onChange={(e) => setPlan({ ...plan, description: e.target.value })}
+                      className={select}
+                    />
+                    <input
+                      required
+                      inputMode="decimal"
+                      dir="ltr"
+                      aria-label={t("planPrice")}
+                      placeholder={t("planPrice")}
+                      value={plan.price}
+                      onChange={(e) => setPlan({ ...plan, price: e.target.value })}
+                      className={`${select} text-start`}
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={pending}
+                        className="rounded-button bg-brand px-4 py-2 font-medium text-white disabled:opacity-50"
+                      >
+                        {t("addToPlanConfirm")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlan(null)}
+                        className="px-3 py-2 text-muted hover:underline"
+                      >
+                        {t("cancel")}
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {planMsg && (
+                  <p role="status" className="text-[14px] text-good-text">
+                    {planMsg}
+                  </p>
+                )}
+              </div>
+            )}
+            <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+              <h4 className="text-[13px] font-semibold text-muted">{t("xrays")}</h4>
+              {files.filter((f) => f.tooth === tooth).length === 0 && (
+                <p className="text-[14px] text-muted">{t("noXrays")}</p>
+              )}
+              <ul className="flex flex-col gap-1 text-[14px]">
+                {files
+                  .filter((f) => f.tooth === tooth)
+                  .map((f) => (
+                    <li key={f.id} className="flex flex-wrap items-center gap-x-3">
+                      <span className="num text-muted">
+                        {formatDate(new Date(f.createdAt), locale as Locale)}
+                      </span>
+                      <OpenFileButton
+                        fileId={f.id}
+                        label={t("openXray")}
+                        className="text-brand hover:underline"
+                      />
+                    </li>
+                  ))}
+              </ul>
+              {canWrite && (
+                <UploadButton
+                  patientId={patientId}
+                  kind="xray"
+                  tooth={tooth}
+                  label={t("uploadXray")}
+                  className="self-start text-[14px] font-medium text-brand hover:underline"
+                />
+              )}
+            </div>
             {history.length > 0 && (
               <div className="border-t border-line-soft pt-3">
                 <h4 className="text-[13px] font-semibold text-muted">{t("history")}</h4>

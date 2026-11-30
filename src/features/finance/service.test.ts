@@ -24,11 +24,14 @@ import {
   addExpense,
   addRecurring,
   allDebts,
+  authorizeReceipt,
+  confirmReceipt,
   exportMonthCsv,
   financeMonth,
   monthKeyOf,
   ownIncome,
   recordRecurring,
+  requestReceipt,
   recurringFor,
   reports,
   setRecurringActive,
@@ -417,5 +420,90 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     expect(d.list).toHaveLength(1);
     expect(d.list[0].name).toBe("مريض سري");
     await expect(as(clinicA, (tx) => allDebts(tx, actor("rec"), NOW))).rejects.toBeInstanceOf(ForbiddenError);
+  });
+  it("attaches a receipt to an expense: owner and accountant only, one per expense, checked and audited", async () => {
+    const add = await as(clinicA, (tx) =>
+      addExpense(
+        tx,
+        actor("own"),
+        { category: "materials", amountFils: 12_000, date: "2030-02-04", note: "قفازات" },
+        NOW,
+      ),
+    );
+    if (!add.ok) throw new Error("setup");
+    const png = { mime: "image/png", sizeBytes: 5000, originalName: "r.png" };
+    await expect(as(clinicA, (tx) => requestReceipt(tx, actor("rec"), add.id, png))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(as(clinicA, (tx) => requestReceipt(tx, actor("d1"), add.id, png))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(
+      await as(clinicA, (tx) => requestReceipt(tx, actor("acc"), add.id, { ...png, mime: "text/html" })),
+    ).toEqual({ ok: false, error: "unsupported_type" });
+    expect(
+      await as(clinicA, (tx) =>
+        requestReceipt(tx, actor("acc"), add.id, { ...png, sizeBytes: 11 * 1024 * 1024 }),
+      ),
+    ).toEqual({ ok: false, error: "too_large" });
+    expect(await as(clinicA, (tx) => requestReceipt(tx, actor("acc"), uuidv7(), png))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    const first = await as(clinicA, (tx) => requestReceipt(tx, actor("acc"), add.id, png));
+    if (!first.ok) throw new Error("setup");
+    expect(first.storageKey).toContain(`clinics/${clinicA}/receipts/`);
+    expect(first.storageKey).not.toContain("r.png");
+    // Not viewable until the upload is confirmed; a wrong size or someone else can't confirm it.
+    expect(await as(clinicA, (tx) => authorizeReceipt(tx, actor("own"), first.fileId))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await as(clinicA, (tx) => confirmReceipt(tx, actor("acc"), first.fileId, 4999))).toEqual({
+      ok: false,
+      error: "size_mismatch",
+    });
+    expect(await as(clinicA, (tx) => confirmReceipt(tx, actor("own"), first.fileId, 5000))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    // An abandoned upload can be retried.
+    const retry = await as(clinicA, (tx) => requestReceipt(tx, actor("acc"), add.id, png));
+    if (!retry.ok) throw new Error("retry");
+    expect(await as(clinicA, (tx) => confirmReceipt(tx, actor("acc"), retry.fileId, 5000))).toEqual({
+      ok: true,
+    });
+    expect(await as(clinicA, (tx) => requestReceipt(tx, actor("acc"), add.id, png))).toEqual({
+      ok: false,
+      error: "has_receipt",
+    });
+    const listed = await as(clinicA, (tx) => financeMonth(tx, actor("own"), "2030-02", NOW));
+    expect(listed.recentExpenses.find((e) => e.id === add.id)?.receiptFileId).toBe(retry.fileId);
+    const url = await as(clinicA, (tx) => authorizeReceipt(tx, actor("own"), retry.fileId));
+    expect(url).toMatchObject({ ok: true, mime: "image/png" });
+    await expect(
+      as(clinicA, (tx) => authorizeReceipt(tx, actor("rec"), retry.fileId)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await as(clinicB, (tx) => authorizeReceipt(tx, actor("own", clinicB), retry.fileId))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    const audits = await owner.select().from(auditLog).where(eq(auditLog.entityId, retry.fileId));
+    expect(audits.map((a) => a.action).sort()).toEqual(["expense.receipt_upload", "expense.receipt_view"]);
+    // A voided expense takes no new receipt.
+    const voided = await as(clinicA, (tx) =>
+      addExpense(
+        tx,
+        actor("own"),
+        { category: "other", amountFils: 1000, date: "2030-02-04", note: null },
+        NOW,
+      ),
+    );
+    if (!voided.ok) throw new Error("setup");
+    await as(clinicA, (tx) => voidExpense(tx, actor("own"), voided.id, "خطأ"));
+    expect(await as(clinicA, (tx) => requestReceipt(tx, actor("own"), voided.id, png))).toEqual({
+      ok: false,
+      error: "voided",
+    });
   });
 });

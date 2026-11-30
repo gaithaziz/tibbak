@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
-import { dateKeyOf } from "@/lib/tz";
+import { addDays, dateKeyOf, localToUtc } from "@/lib/tz";
 import { blocksOnDay, type BlockedInterval } from "@/features/calendar/blocks";
 import type { AppointmentView } from "./service";
 
@@ -53,7 +53,9 @@ export async function CalendarWeek({
                       className="num rounded-chip border border-amber-fill/60 bg-amber-bg px-2.5 py-0.5 text-[13px] text-amber-text"
                     >
                       {b.reason} · {b.practitionerId ? doctor(b.practitionerId) : tc("wholeClinic")} ·{" "}
-                      {formatTime(b.start, locale)}–{formatTime(b.end, locale)}
+                      {b.start <= localToUtc(key, 0) && b.end >= localToUtc(addDays(key, 1), 0)
+                        ? tc("allDay")
+                        : `${formatTime(b.start, locale)}–${formatTime(b.end, locale)}`}
                     </li>
                   ))}
                 </ul>

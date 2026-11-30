@@ -567,7 +567,8 @@
     "monthGrid": "Days of the month",
     "allRooms": "All rooms",
     "rooms": "Rooms",
-    "wholeClinic": "Whole clinic"
+    "wholeClinic": "Whole clinic",
+    "allDay": "All day"
   },
   "Billing": {
     "title": "Collect payment",
@@ -1027,7 +1028,9 @@
       "urology": "Suggested services and basic setup (draft)",
       "nutrition": "Suggested services and basic setup (draft)",
       "speech_ot": "Suggested services and basic setup (draft)"
-    }
+    },
+    "draft": "Draft: services, prices and forms not yet reviewed by a clinician. Review before relying on it.",
+    "draftShort": "draft"
   },
   "Forms": {
     "empty": "No forms yet. Start one from the list.",
@@ -1127,7 +1130,8 @@
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again."
-    }
+    },
+    "bookVisit": "Book a visit"
   },
   "Dental": {
     "tooth": "Tooth",
@@ -1168,7 +1172,39 @@
     "errors": {
       "invalid": "Couldn't save. Check the selection."
     },
-    "summary": "Teeth"
+    "summary": "Teeth",
+    "addToPlan": "Add to plan",
+    "addToPlanConfirm": "Add",
+    "addedToPlan": "Added to the treatment plan.",
+    "planDescription": "Item description",
+    "planPrice": "Price (JD)",
+    "cancel": "Cancel",
+    "xrays": "X-rays",
+    "noXrays": "No X-rays for this tooth.",
+    "openXray": "View",
+    "uploadXray": "Upload X-ray for this tooth",
+    "lab": {
+      "title": "Lab orders",
+      "add": "New order",
+      "what": "What",
+      "whatExample": "e.g. Ceramic crown",
+      "labName": "Lab",
+      "tooth": "Tooth",
+      "due": "Due back",
+      "save": "Save",
+      "cancel": "Cancel",
+      "none": "No lab orders.",
+      "noLab": "No lab named",
+      "dueOn": "Due {date}",
+      "sentOn": "Sent {date}",
+      "receivedOn": "Received {date}",
+      "markSent": "Sent today",
+      "markReceived": "Received today",
+      "errors": {
+        "invalid": "Check the fields and try again.",
+        "invalid_state": "This can't be changed now."
+      }
+    }
   },
   "Exercises": {
     "assign": "Assign an exercise",
@@ -1362,8 +1398,18 @@
         "reason_required": "Write a reason.",
         "already_void": "This expense is already voided.",
         "inactive": "This item is stopped.",
-        "already_recorded": "This item is already recorded for this month."
-      }
+        "already_recorded": "This item is already recorded for this month.",
+        "has_receipt": "This expense already has a receipt.",
+        "voided": "This expense is voided.",
+        "unsupported_type": "Unsupported file type (image or PDF).",
+        "too_large": "The file is over 10 MB.",
+        "quota_exceeded": "Your plan's storage is full.",
+        "unavailable": "Storage isn't available right now.",
+        "size_mismatch": "The upload failed. Try again."
+      },
+      "attachReceipt": "Attach receipt",
+      "viewReceipt": "View receipt",
+      "uploading": "Uploading…"
     },
     "reports": {
       "title": "Month reports",

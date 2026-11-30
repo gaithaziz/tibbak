@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
-import { PACK_KEYS } from "@/features/packs";
+import { PACK_KEYS, getPack } from "@/features/packs";
 import { useRouter } from "@/i18n/navigation";
 import {
   createClinicAction,
@@ -187,6 +187,7 @@ export function NewClinicForm() {
             {PACK_KEYS.map((p) => (
               <option key={p} value={p}>
                 {tp(`names.${p}`)}
+                {getPack(p).status === "draft" ? ` · ${tp("draftShort")}` : ""}
               </option>
             ))}
           </select>

@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
-import { PACK_KEYS } from "@/features/packs";
+import { PACK_KEYS, getPack } from "@/features/packs";
 import { PackPicker } from "@/features/packs/pack-picker";
 import { ClinicForm } from "@/features/settings/clinic-form";
 import { getIdentity } from "@/features/settings/clinic";
@@ -45,7 +45,11 @@ export default function ClinicSettingsPage() {
                   <ClinicForm initial={initial} />
                 </Card>
                 <Card title={tp("title")}>
-                  <PackPicker current={ctx.clinic.specialtyPack} keys={PACK_KEYS} />
+                  <PackPicker
+                    current={ctx.clinic.specialtyPack}
+                    keys={PACK_KEYS}
+                    drafts={PACK_KEYS.filter((k) => getPack(k).status === "draft")}
+                  />
                 </Card>
               </div>
             </Page>

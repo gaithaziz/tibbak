@@ -85,8 +85,11 @@ export function dayBounds(dateKey: string, tz: string = TIME_ZONE): { start: Dat
   return { start: localToUtc(dateKey, 0, tz), end: localToUtc(addDays(dateKey, 1), 0, tz) };
 }
 
+/** A real calendar day `YYYY-MM-DD` (2031-02-31 is not one, though Date.parse is lenient about it). */
 export const isDateKey = (s: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+  /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) &&
+  new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
 /** The first day of the month containing `dateKey`, shifted by `n` months. */
 export function addMonths(dateKey: string, n: number): string {
