@@ -218,6 +218,20 @@
       "when": 1795992849086,
       "tag": "0030_body_findings_photo_region",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796023275812,
+      "tag": "0031_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796023276240,
+      "tag": "0032_expenses_no_delete",
+      "breakpoints": true
     }
   ]
 }

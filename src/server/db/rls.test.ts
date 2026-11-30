@@ -10,6 +10,7 @@ import {
   cashBoxes,
   clinicalNotes,
   clinics,
+  expenses,
   files,
   invoiceItems,
   invoices,
@@ -359,5 +360,32 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       tx.update(clinics).set({ nameAr: "تغيير" }).where(eq(clinics.id, clinicB)).returning(),
     );
     expect(changed).toEqual([]);
+  });
+  it("keeps expenses inside their clinic", async () => {
+    const [branch] = await owner.insert(branches).values({ clinicId: clinicA, name: "ف" }).returning();
+    await owner.insert(expenses).values({
+      clinicId: clinicA,
+      branchId: branch.id,
+      category: "rent",
+      amountFils: 1000,
+      date: "2030-01-06",
+      createdBy: uuidv7(),
+    });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(expenses))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(expenses))).toHaveLength(1);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(expenses))).rejects.toThrow();
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(expenses).values({
+          clinicId: clinicA,
+          branchId: branch.id,
+          category: "rent",
+          amountFils: 1,
+          date: "2030-01-06",
+          createdBy: uuidv7(),
+        }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from expenses where clinic_id = ${clinicA}`);
   });
 });

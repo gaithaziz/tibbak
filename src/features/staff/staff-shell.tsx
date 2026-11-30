@@ -18,7 +18,7 @@ import { supportGrants } from "@/server/db/schema";
 
 type Ok = Extract<StaffContext, { kind: "ok" }>;
 
-const BUILT = new Set<NavKey>(["today", "calendar", "patients", "cashbox", "settings"]);
+const BUILT = new Set<NavKey>(["today", "calendar", "patients", "cashbox", "finance", "settings"]);
 
 const NAV_HREF: Record<NavKey, string> = {
   today: "/",
@@ -49,7 +49,7 @@ export async function StaffShell({
   const tNav = await getTranslations("Nav");
   const tRoles = await getTranslations("Roles");
   const tNew = await getTranslations("Appointments.new");
-  // The finance screen isn't built yet: no menu entry that leads to a 404.
+  // Only screens that exist get a menu entry.
   const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
   // Support access is never silent: the viewer sees a read-only notice, everyone else sees who's looking.
   const supportUntil = ctx.support

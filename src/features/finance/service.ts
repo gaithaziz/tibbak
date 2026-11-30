@@ -1,0 +1,445 @@
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { getCashBox } from "@/features/billing/service";
+import { addMonths, dateKeyOf, dayBounds, daysInMonth, isDateKey } from "@/lib/tz";
+import { audit } from "@/server/audit";
+import { mainBranch } from "@/server/branch";
+import type { Tx } from "@/server/db";
+import {
+  EXPENSE_CATEGORIES,
+  type ExpenseCategory,
+  appointments,
+  cashBoxes,
+  expenses,
+  invoiceItems,
+  invoices,
+  members,
+  patients,
+  payments,
+  users,
+} from "@/server/db/schema";
+import { grantOf } from "@/server/permissions/can";
+import { ForbiddenError } from "@/server/permissions/errors";
+import type { RoleKey } from "@/server/permissions/matrix";
+
+export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
+
+const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
+const base = (a: Actor) => ({ clinicId: a.clinicId, actorUserId: a.userId, actorRole: a.role });
+const OPEN = ["issued", "partially_paid"] as const;
+/** A constant, not a bind parameter: Postgres must see the same expression in SELECT and GROUP BY. */
+const TZ = sql.raw("'Asia/Amman'");
+/** A Date as a typed literal for raw SQL fragments. */
+const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
+
+/** Owner and accountant: the whole book. */
+function assertFull(a: Actor) {
+  if (grantOf(asMember(a), "finance.view")?.level !== "full") throw new ForbiddenError();
+}
+
+/** The month key `YYYY-MM` for a free-form input, or this month's. */
+export function monthKeyOf(input: string | undefined, now: Date): string {
+  const current = dateKeyOf(now).slice(0, 7);
+  if (!input || !/^\d{4}-\d{2}$/.test(input) || !isDateKey(`${input}-01`)) return current;
+  return input > current ? current : input;
+}
+
+const monthStart = (month: string) => `${month}-01`;
+const nextMonthStart = (month: string) => addMonths(monthStart(month), 1);
+const instants = (month: string) => ({
+  from: dayBounds(monthStart(month)).start,
+  to: dayBounds(nextMonthStart(month)).start,
+});
+
+// ───────────────────────── expenses ─────────────────────────
+
+export type ExpenseInput = {
+  category: ExpenseCategory;
+  amountFils: number;
+  date: string;
+  note: string | null;
+};
+export type ExpenseResult =
+  { ok: true; id: string } | { ok: false; error: "invalid" | "no_branch" | "future_date" };
+
+/** Records money spent. Owner and accountant only. Dates are Amman calendar days and can't be in the future. */
+export async function addExpense(
+  tx: Tx,
+  a: Actor,
+  input: ExpenseInput,
+  now = new Date(),
+): Promise<ExpenseResult> {
+  assertFull(a);
+  if (!EXPENSE_CATEGORIES.includes(input.category)) return { ok: false, error: "invalid" };
+  if (!Number.isInteger(input.amountFils) || input.amountFils < 1 || input.amountFils > 10_000_000_000)
+    return { ok: false, error: "invalid" };
+  if (!isDateKey(input.date) || new Date(`${input.date}T00:00:00Z`).toISOString().slice(0, 10) !== input.date)
+    return { ok: false, error: "invalid" };
+  if (input.date > dateKeyOf(now)) return { ok: false, error: "future_date" };
+  const note = input.note?.trim().slice(0, 300) || null;
+  const branch = await mainBranch(tx);
+  if (!branch) return { ok: false, error: "no_branch" };
+  const [row] = await tx
+    .insert(expenses)
+    .values({
+      clinicId: a.clinicId,
+      branchId: branch.id,
+      category: input.category,
+      amountFils: input.amountFils,
+      date: input.date,
+      note,
+      createdBy: a.memberId,
+    })
+    .returning({ id: expenses.id });
+  await audit(tx, { ...base(a), action: "expense.create", entity: "expense", entityId: row.id });
+  return { ok: true, id: row.id };
+}
+
+export type VoidExpenseResult =
+  { ok: true } | { ok: false; error: "not_found" | "reason_required" | "already_void" };
+
+/** A mistaken entry is voided with a reason, never deleted. It drops out of the totals. */
+export async function voidExpense(tx: Tx, a: Actor, id: string, reason: string): Promise<VoidExpenseResult> {
+  assertFull(a);
+  const why = reason.trim().slice(0, 200);
+  if (!why) return { ok: false, error: "reason_required" };
+  const [row] = await tx.select().from(expenses).where(eq(expenses.id, id));
+  if (!row) return { ok: false, error: "not_found" };
+  if (row.voidedAt) return { ok: false, error: "already_void" };
+  await tx.update(expenses).set({ voidedAt: new Date(), voidReason: why }).where(eq(expenses.id, id));
+  await audit(tx, {
+    ...base(a),
+    action: "expense.void",
+    entity: "expense",
+    entityId: id,
+    reason: `${row.amountFils} fils: ${why}`,
+  });
+  return { ok: true };
+}
+
+// ───────────────────────── billed revenue by practitioner ─────────────────────────
+
+export type DoctorRevenue = { memberId: string | null; name: string | null; visits: number; fils: number };
+
+/**
+ * What the clinic billed for visits that started in the range, by the practitioner who saw the patient. Voided
+ * invoices don't count; discounts are not spread over the lines, so this is the list-price value of the visits.
+ * Lines without a visit (selling a package) belong to nobody and show as one "other" row (memberId null).
+ */
+async function billedByPractitioner(tx: Tx, month: string, only?: string): Promise<DoctorRevenue[]> {
+  const { from, to } = instants(month);
+  const amount = sql<number>`sum(${invoiceItems.qty} * ${invoiceItems.unitPriceFils})`;
+  const rows = await tx
+    .select({
+      memberId: appointments.practitionerId,
+      name: users.name,
+      visits: sql<number>`count(distinct ${appointments.id})`,
+      fils: amount,
+    })
+    .from(invoiceItems)
+    .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+    .leftJoin(appointments, eq(appointments.id, invoiceItems.appointmentId))
+    .leftJoin(members, eq(members.id, appointments.practitionerId))
+    .leftJoin(users, eq(users.id, members.userId))
+    .where(
+      and(
+        isNull(invoices.deletedAt),
+        sql`${invoices.status} <> 'void'`,
+        // A visit counts in the month it happened; a loose line (package) in the month it was invoiced.
+        sql`coalesce(${appointments.startsAt}, ${invoices.issuedAt}) >= ${ts(from)} and coalesce(${appointments.startsAt}, ${invoices.issuedAt}) < ${ts(to)}`,
+        only ? eq(appointments.practitionerId, only) : undefined,
+      ),
+    )
+    .groupBy(appointments.practitionerId, users.name);
+  return rows
+    .map((r) => ({ memberId: r.memberId, name: r.name, visits: Number(r.visits), fils: Number(r.fils) }))
+    .sort((x, y) => y.fils - x.fils);
+}
+
+export type OwnIncome = { month: string; visits: number; fils: number };
+
+/** A doctor's own revenue from their own visits only. `finance.view` own (the owner and accountant may also ask). */
+export async function ownIncome(tx: Tx, a: Actor, month: string): Promise<OwnIncome> {
+  const level = grantOf(asMember(a), "finance.view")?.level;
+  if (level !== "own" && level !== "full") throw new ForbiddenError();
+  const [mine] = await billedByPractitioner(tx, month, a.memberId);
+  return { month, visits: mine?.visits ?? 0, fils: mine?.fils ?? 0 };
+}
+
+// ───────────────────────── the month ─────────────────────────
+
+export type MonthPoint = { month: string; incomeFils: number; expensesFils: number };
+export type DebtRow = { patientId: string; name: string; fileNo: number; fils: number; since: Date };
+
+export type FinanceMonth = {
+  month: string;
+  incomeFils: number;
+  expensesFils: number;
+  prevIncomeFils: number;
+  prevExpensesFils: number;
+  /** The 12 months ending with `month`, oldest first. */
+  series: MonthPoint[];
+  debts: { totalFils: number; overdueFils: number; recentFils: number; list: DebtRow[] };
+  weeks: { from: number; to: number; incomeFils: number; expensesFils: number }[];
+  byDoctor: DoctorRevenue[];
+  recentExpenses: {
+    id: string;
+    category: ExpenseCategory;
+    amountFils: number;
+    date: string;
+    note: string | null;
+    voided: boolean;
+  }[];
+  cashToday: { expectedFils: number; closed: boolean };
+};
+
+const sumFils = (rows: { fils: unknown }[]) => rows.reduce((s, r) => s + Number(r.fils), 0);
+
+/** Takings and spending of one month, with the 12-month trend, debts, doctors and today's cash. Owner and accountant. */
+export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Date()): Promise<FinanceMonth> {
+  assertFull(a);
+  const series = await monthSeries(tx, month);
+  const cur = series[series.length - 1];
+  const prev = series[series.length - 2];
+  const { from, to } = instants(month);
+  const days = daysInMonth(monthStart(month));
+
+  const dayCol = sql<string>`to_char(${payments.receivedAt} at time zone ${TZ}, 'YYYY-MM-DD')`;
+  const paidByDay = await tx
+    .select({ day: dayCol, fils: sql<number>`sum(${payments.amountFils})` })
+    .from(payments)
+    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to)))
+    .groupBy(dayCol);
+  const spentByDay = await tx
+    .select({ day: expenses.date, fils: sql<number>`sum(${expenses.amountFils})` })
+    .from(expenses)
+    .where(
+      and(
+        isNull(expenses.voidedAt),
+        gte(expenses.date, monthStart(month)),
+        lt(expenses.date, nextMonthStart(month)),
+      ),
+    )
+    .groupBy(expenses.date);
+  const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => ({
+    from: i * 7 + 1,
+    to: Math.min(days, i * 7 + 7),
+    incomeFils: 0,
+    expensesFils: 0,
+  }));
+  const bucket = (day: string) => weeks[Math.floor((Number(day.slice(8, 10)) - 1) / 7)];
+  for (const r of paidByDay) bucket(r.day).incomeFils += Number(r.fils);
+  for (const r of spentByDay) bucket(r.day).expensesFils += Number(r.fils);
+
+  const recent = await tx
+    .select()
+    .from(expenses)
+    .where(and(gte(expenses.date, monthStart(month)), lt(expenses.date, nextMonthStart(month))))
+    .orderBy(desc(expenses.date), desc(expenses.createdAt))
+    .limit(8);
+
+  const box = await getCashBox(tx, { ...a, discountLimitPct: null }, dateKeyOf(now));
+
+  return {
+    month,
+    incomeFils: cur.incomeFils,
+    expensesFils: cur.expensesFils,
+    prevIncomeFils: prev.incomeFils,
+    prevExpensesFils: prev.expensesFils,
+    series,
+    debts: await debts(tx, now),
+    weeks,
+    byDoctor: await billedByPractitioner(tx, month),
+    recentExpenses: recent.map((e) => ({
+      id: e.id,
+      category: e.category,
+      amountFils: e.amountFils,
+      date: e.date,
+      note: e.note,
+      voided: Boolean(e.voidedAt),
+    })),
+    cashToday: { expectedFils: box.expectedCashFils, closed: box.closed },
+  };
+}
+
+async function monthSeries(tx: Tx, month: string): Promise<MonthPoint[]> {
+  const first = addMonths(monthStart(month), -11);
+  const keys = Array.from({ length: 12 }, (_, i) => addMonths(first, i).slice(0, 7));
+  const monthCol = sql<string>`to_char(${payments.receivedAt} at time zone ${TZ}, 'YYYY-MM')`;
+  const paid = await tx
+    .select({ m: monthCol, fils: sql<number>`sum(${payments.amountFils})` })
+    .from(payments)
+    .where(and(gte(payments.receivedAt, dayBounds(first).start), lt(payments.receivedAt, instants(month).to)))
+    .groupBy(monthCol);
+  const spentCol = sql<string>`to_char(${expenses.date}, 'YYYY-MM')`;
+  const spent = await tx
+    .select({ m: spentCol, fils: sql<number>`sum(${expenses.amountFils})` })
+    .from(expenses)
+    .where(
+      and(isNull(expenses.voidedAt), gte(expenses.date, first), lt(expenses.date, nextMonthStart(month))),
+    )
+    .groupBy(spentCol);
+  return keys.map((k) => ({
+    month: k,
+    incomeFils: sumFils(paid.filter((r) => r.m === k)),
+    expensesFils: sumFils(spent.filter((r) => r.m === k)),
+  }));
+}
+
+/** Money patients still owe on open invoices, split by whether the invoice is older than 30 days. */
+async function debts(tx: Tx, now: Date) {
+  const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const rows = await tx
+    .select({
+      patientId: invoices.patientId,
+      name: patients.nameAr,
+      fileNo: patients.fileNo,
+      fils: sql<number>`sum(${invoices.totalFils} - ${invoices.paidFils})`,
+      overdue: sql<number>`sum(case when ${invoices.issuedAt} < ${ts(cutoff)} then ${invoices.totalFils} - ${invoices.paidFils} else 0 end)`,
+      since: sql<Date>`min(${invoices.issuedAt})`,
+    })
+    .from(invoices)
+    .innerJoin(patients, eq(patients.id, invoices.patientId))
+    .where(and(inArray(invoices.status, [...OPEN]), isNull(invoices.deletedAt)))
+    .groupBy(invoices.patientId, patients.nameAr, patients.fileNo)
+    .orderBy(asc(sql`min(${invoices.issuedAt})`));
+  const total = rows.reduce((s, r) => s + Number(r.fils), 0);
+  const overdue = rows.reduce((s, r) => s + Number(r.overdue), 0);
+  return {
+    totalFils: total,
+    overdueFils: overdue,
+    recentFils: total - overdue,
+    list: rows.slice(0, 8).map((r) => ({
+      patientId: r.patientId,
+      name: r.name,
+      fileNo: r.fileNo,
+      fils: Number(r.fils),
+      since: new Date(r.since),
+    })),
+  };
+}
+
+// ───────────────────────── reports ─────────────────────────
+
+export type Reports = {
+  month: string;
+  cashCloses: { date: string; expectedFils: number; countedFils: number; differenceFils: number }[];
+  byService: { name: string; qty: number; fils: number }[];
+  completed: number;
+  noShows: number;
+  newPatients: number;
+};
+
+/** The owner's monthly numbers (PLAN §4.6): cash closes, revenue by service, no-shows, new patients. */
+export async function reports(tx: Tx, a: Actor, month: string): Promise<Reports> {
+  assertFull(a);
+  const { from, to } = instants(month);
+  const closes = await tx
+    .select()
+    .from(cashBoxes)
+    .where(
+      and(
+        sql`${cashBoxes.closedAt} is not null`,
+        gte(cashBoxes.date, monthStart(month)),
+        lt(cashBoxes.date, nextMonthStart(month)),
+      ),
+    )
+    .orderBy(desc(cashBoxes.date));
+  const when = sql`coalesce(${appointments.startsAt}, ${invoices.issuedAt})`;
+  const byService = await tx
+    .select({
+      name: invoiceItems.description,
+      qty: sql<number>`sum(${invoiceItems.qty})`,
+      fils: sql<number>`sum(${invoiceItems.qty} * ${invoiceItems.unitPriceFils})`,
+    })
+    .from(invoiceItems)
+    .innerJoin(invoices, eq(invoices.id, invoiceItems.invoiceId))
+    .leftJoin(appointments, eq(appointments.id, invoiceItems.appointmentId))
+    .where(
+      and(
+        isNull(invoices.deletedAt),
+        sql`${invoices.status} <> 'void'`,
+        sql`${when} >= ${ts(from)} and ${when} < ${ts(to)}`,
+      ),
+    )
+    .groupBy(invoiceItems.description)
+    .orderBy(desc(sql`sum(${invoiceItems.qty} * ${invoiceItems.unitPriceFils})`))
+    .limit(15);
+  const visits = await tx
+    .select({ status: appointments.status, n: sql<number>`count(*)` })
+    .from(appointments)
+    .where(
+      and(
+        gte(appointments.startsAt, from),
+        lt(appointments.startsAt, to),
+        inArray(appointments.status, ["completed", "no_show"]),
+      ),
+    )
+    .groupBy(appointments.status);
+  const [fresh] = await tx
+    .select({ n: sql<number>`count(*)` })
+    .from(patients)
+    .where(and(isNull(patients.deletedAt), gte(patients.createdAt, from), lt(patients.createdAt, to)));
+  const count = (s: string) => Number(visits.find((v) => v.status === s)?.n ?? 0);
+  return {
+    month,
+    cashCloses: closes.map((c) => ({
+      date: c.date,
+      expectedFils: c.expectedCashFils ?? 0,
+      countedFils: c.countedCashFils ?? 0,
+      differenceFils: (c.countedCashFils ?? 0) - (c.expectedCashFils ?? 0),
+    })),
+    byService: byService.map((r) => ({ name: r.name, qty: Number(r.qty), fils: Number(r.fils) })),
+    completed: count("completed"),
+    noShows: count("no_show"),
+    newPatients: Number(fresh.n),
+  };
+}
+
+// ───────────────────────── CSV export ─────────────────────────
+
+/** A cell safe for Excel: quoted, and never read as a formula. */
+function cell(v: string | number): string {
+  const s = String(v);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+const jd = (fils: number) => (fils / 1000).toFixed(3);
+
+/**
+ * The month's takings and spending as CSV (UTF-8 with BOM so Excel shows Arabic). No patient names: payments are
+ * listed by invoice number. Audited, because it leaves the app.
+ */
+export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<string> {
+  assertFull(a);
+  const { from, to } = instants(month);
+  const incomeRows = await tx
+    .select({
+      at: payments.receivedAt,
+      method: payments.method,
+      fils: payments.amountFils,
+      invoice: invoices.number,
+    })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to)))
+    .orderBy(asc(payments.receivedAt));
+  const spent = await tx
+    .select()
+    .from(expenses)
+    .where(
+      and(
+        isNull(expenses.voidedAt),
+        gte(expenses.date, monthStart(month)),
+        lt(expenses.date, nextMonthStart(month)),
+      ),
+    )
+    .orderBy(asc(expenses.date));
+  const lines = [["date", "type", "category_or_method", "amount_jd", "reference", "note"]];
+  for (const r of incomeRows)
+    lines.push([dateKeyOf(r.at), "income", r.method, jd(r.fils), `INV-${r.invoice}`, ""]);
+  for (const e of spent) lines.push([e.date, "expense", e.category, jd(e.amountFils), "", e.note ?? ""]);
+  lines.sort((x, y) => (x[0] === "date" ? -1 : y[0] === "date" ? 1 : x[0].localeCompare(y[0])));
+  await audit(tx, { ...base(a), action: "finance.export", entity: "finance", reason: month });
+  return `﻿${lines.map((l) => l.map(cell).join(",")).join("\r\n")}\r\n`;
+}

@@ -58,8 +58,8 @@ describe("doctor", () => {
     expect(can(d, "payments.collect")).toBe(false);
   });
 
-  it("has no cash box or finance in the menu", () => {
-    expect(navFor(d)).toEqual(["today", "calendar", "patients"]);
+  it("has finance (own income) but no cash box in the menu", () => {
+    expect(navFor(d)).toEqual(["today", "calendar", "patients", "finance"]);
   });
 });
 

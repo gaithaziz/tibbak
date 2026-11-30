@@ -187,3 +187,37 @@ export const packageUses = pgTable(
   },
   (t) => [unique("package_uses_appointment_uq").on(t.appointmentId), tenantIsolation()],
 );
+
+export const EXPENSE_CATEGORIES = ["rent", "salaries", "materials", "lab", "utilities", "other"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+/**
+ * Money the clinic spent (docs/DOMAIN.md › Entities). Financial record: never hard-deleted. A mistaken
+ * entry is voided with a reason and drops out of the totals, but stays in the book.
+ */
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    category: text("category").$type<ExpenseCategory>().notNull(),
+    amountFils: bigint("amount_fils", { mode: "number" }).notNull(),
+    /** Local (Asia/Amman) calendar day the money was spent. */
+    date: date("date").notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by").notNull(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    index("expenses_clinic_date_idx").on(t.clinicId, t.date),
+    check("expenses_positive", sql`${t.amountFils} > 0`),
+    tenantIsolation(),
+  ],
+);

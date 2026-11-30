@@ -1210,5 +1210,76 @@
       "after": "After",
       "compare": "Compare"
     }
+  },
+  "Finance": {
+    "title": "Finance",
+    "ownTitle": "My income",
+    "ownIncome": "Value of my visits this month",
+    "ownVisits": "{n} visits",
+    "export": "Export CSV",
+    "income": "Income",
+    "expensesTotal": "Expenses",
+    "net": "Net",
+    "trend": "Net over the last 12 months",
+    "debts": "Patient debts",
+    "debtsOver": "{amount} of it older than 30 days",
+    "weekly": "Income and expenses by week",
+    "cashToday": "Today's cash box",
+    "closed": "Closed",
+    "open": "Open",
+    "openCashbox": "Open cash box",
+    "closeCashbox": "Close cash box",
+    "byDoctor": "Income by doctor",
+    "byDoctorNote": "Value of billed visits before discounts, voided invoices left out.",
+    "otherLines": "Lines without a visit (packages)",
+    "none": "No data this month.",
+    "debtsList": "Oldest debts",
+    "noDebts": "No patient owes anything.",
+    "since": "since {date}",
+    "expenses": {
+      "title": "Expenses",
+      "add": "Add expense",
+      "empty": "No expenses this month.",
+      "category": "Category",
+      "amount": "Amount (JD)",
+      "date": "Date",
+      "note": "Note",
+      "save": "Save",
+      "cancel": "Cancel",
+      "void": "Void",
+      "voidReason": "Reason for voiding",
+      "voidConfirm": "Confirm",
+      "voided": "Voided",
+      "categories": {
+        "rent": "Rent",
+        "salaries": "Salaries",
+        "materials": "Materials",
+        "lab": "Lab",
+        "utilities": "Utilities",
+        "other": "Other"
+      },
+      "errors": {
+        "invalid": "Check the fields and try again.",
+        "future_date": "An expense can't be dated in the future.",
+        "no_branch": "There is no branch.",
+        "forbidden": "You don't have permission for this.",
+        "read_only": "The clinic is read-only.",
+        "signed_out": "Your session ended. Sign in again.",
+        "unknown": "Couldn't save. Try again.",
+        "not_found": "Expense not found.",
+        "reason_required": "Write a reason.",
+        "already_void": "This expense is already voided."
+      }
+    },
+    "reports": {
+      "title": "Month reports",
+      "visits": "Visits",
+      "completed": "Completed",
+      "noShowRate": "No-shows",
+      "newPatients": "New patients",
+      "byService": "Income by service",
+      "closes": "Cash box closes",
+      "balanced": "Balanced"
+    }
   }
 }

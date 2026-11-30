@@ -59,7 +59,8 @@ export function navFor(member: MemberForPermissions): NavKey[] {
   if (can(member, "patients.manage")) nav.push("patients");
   // Reception: ... المرضى · الصندوق. Owner and accountant add المالية (the cash box stays reachable for them too).
   if (can(member, "cashbox.manage")) nav.push("cashbox");
-  if (grantOf(member, "finance.view")?.level === "full") nav.push("finance");
+  // Owner and accountant see the whole book; a doctor sees their own income on the same screen.
+  if (grantOf(member, "finance.view")) nav.push("finance");
   if (can(member, "settings.manage")) nav.push("settings");
   return nav;
 }
