@@ -436,4 +436,22 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     await expect(runAsTenant(app, clinicA, (tx) => tx.delete(dataExports))).rejects.toThrow();
     await owner.execute(sql`delete from data_exports where clinic_id = ${clinicA}`);
   });
+  it("lets a clinic change its own identity but not its plan, status, limits or address", async () => {
+    await runAsTenant(app, clinicA, (tx) =>
+      tx.update(clinics).set({ nameEn: "Renamed by the clinic" }).where(eq(clinics.id, clinicA)),
+    );
+    for (const forbidden of [
+      { status: "active" as const },
+      { plan: "pro" as const },
+      { paidUntil: new Date("2099-01-01") },
+      { trialEndsAt: new Date("2099-01-01") },
+      { storageLimitGb: 9999 },
+      { extraPractitioners: 99 },
+      { slug: `taken-${clinicA.slice(-6)}` },
+    ]) {
+      await expect(
+        runAsTenant(app, clinicA, (tx) => tx.update(clinics).set(forbidden).where(eq(clinics.id, clinicA))),
+      ).rejects.toThrow();
+    }
+  });
 });

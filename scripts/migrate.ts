@@ -1,6 +1,6 @@
 /**
- * Applies the SQL migrations in ./drizzle as the table-owner role (DATABASE_URL_MIGRATOR). Bundled into the production
- * image (see Dockerfile) so Render can run it as a pre-deploy step before the new version starts. Prints no data.
+ * Applies the SQL migrations in ./drizzle as the table-owner role (DATABASE_URL_MIGRATOR). Run by the CI deploy job
+ * (.github/workflows/ci.yml) before the deploy hook, never inside the web service. Prints no data.
  */
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";

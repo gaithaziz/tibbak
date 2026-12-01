@@ -33,7 +33,11 @@ import type { RoleKey } from "../src/server/permissions/matrix";
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 
-const DEMO_PASSWORD = "smile-demo-2026";
+// On staging, set DEMO_PASSWORD (10+ characters) so the demo logins aren't the one published here.
+const DEMO_PASSWORD =
+  process.env.DEMO_PASSWORD && process.env.DEMO_PASSWORD.length >= 10
+    ? process.env.DEMO_PASSWORD
+    : "smile-demo-2026";
 
 const STAFF: { email: string; name: string; role?: RoleKey; practitioner?: boolean }[] = [
   { email: "heba@smile.test", name: "د. هبة الخطيب", role: "owner", practitioner: true },
@@ -46,6 +50,12 @@ const STAFF: { email: string; name: string; role?: RoleKey; practitioner?: boole
 async function main() {
   const url = process.env.DATABASE_URL_MIGRATOR;
   if (!url) throw new Error("DATABASE_URL_MIGRATOR is not set");
+  // The demo accounts (including a platform admin) have a password published in this repository: never seed a real database.
+  const host = new URL(url).hostname;
+  if (!["localhost", "127.0.0.1", "::1"].includes(host) && !process.env.RESET_DEMO_STAGING)
+    throw new Error(
+      "refusing: not a local database (set RESET_DEMO_STAGING=1 only for staging with fake data)",
+    );
   const db = createDb(url, { max: 1 });
 
   // Clinic

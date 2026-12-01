@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Db } from "@/server/db";
+import { clientIpFrom } from "@/lib/client-ip";
 import { getEnv } from "@/server/env";
 
 /** Anything with `execute`, so tests can pass their own connection. */
@@ -31,17 +32,21 @@ export async function allow(
     returning count`)) as unknown as { count: number }[];
   if (Math.random() < 0.02)
     await db.execute(
-      sql`delete from rate_limits where key like 'book:%' and last_request < ${now.getTime() - 2 * 86_400_000}`,
+      sql`delete from rate_limits where (key like 'book:%' or key like 'auth:%') and last_request < ${now.getTime() - 2 * 86_400_000}`,
     );
   return Number(rows[0]?.count ?? 1) <= limit;
 }
 
-/** Who is asking, for rate limits: Cloudflare's header first, then the proxy chain's first hop. */
+/** Who is asking, for rate limits: the address our own proxy saw (see `clientIpFrom` for why nothing else is trusted). */
 export function clientIp(headers: Headers): string {
-  return (
-    headers.get("cf-connecting-ip") ??
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    headers.get("x-real-ip") ??
-    "unknown"
-  );
+  return clientIpFrom(headers, getEnv().CLIENT_IP_HOPS);
+}
+
+/** How many hits `key` has in its current window, without counting one. For limits that count only failures. */
+export async function hits(db: Executor, key: string, windowSec: number, now = new Date()): Promise<number> {
+  const rowKey = `${key}:${Math.floor(now.getTime() / (windowSec * 1000))}`;
+  const rows = (await db.execute(sql`select count from rate_limits where key = ${rowKey}`)) as unknown as {
+    count: number;
+  }[];
+  return Number(rows[0]?.count ?? 0);
 }

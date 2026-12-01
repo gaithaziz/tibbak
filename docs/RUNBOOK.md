@@ -24,14 +24,16 @@ Three database roles, created once in the Neon console (the migrations don't cre
 4. **Cloudflare Turnstile**: one widget for `*.tebbak.online` and one for staging; put the keys in Render.
 5. **Sentry**: one project; `SENTRY_DSN` in Render.
 6. **GitHub**: repository secrets `RENDER_STAGING_DEPLOY_HOOK` and `RENDER_PRODUCTION_DEPLOY_HOOK` (Render → service → Settings → Deploy Hook); an environment named `production` with a required reviewer.
-7. Create the platform admin account (the first super-admin) with the seed-free path in the admin docs, then set up two-step login at first sign-in.
+7. Create the platform admin (the first super-admin) from your own machine: `ADMIN_EMAIL=… ADMIN_NAME="…" DATABASE_URL_MIGRATOR=<that environment's owner url> pnpm db:create-admin`. It asks for the password at a hidden prompt (12+ characters), refuses an email that already has a login, and prints no secret. Then sign in at `admin.<domain>` and set up two-step login. Never use `pnpm db:seed` on a real database (it refuses).
+8. **Client address:** `CLIENT_IP_HOPS` is 1 when Render receives visitors directly (the DNS-only setup above). Set it to 2 only if you later put Cloudflare's proxy in front of Render. Wrong value = all visitors share one rate-limit bucket (sign-in becomes unusable: 5 a minute for everyone) or limits can be dodged; after deploying staging, check it (see Security checks below).
+9. **GitHub secrets for migrations:** `STAGING_DATABASE_URL_MIGRATOR` (repository secret) and `PRODUCTION_DATABASE_URL_MIGRATOR` (in the `production` environment). These are the owner-role URLs; they must **not** be added to Render.
 
 ## Deploying
 
-- **Staging:** every push to `main` runs CI (lint, typecheck, tests with Postgres, build, end-to-end). When CI is green the `deploy-staging` job calls the staging deploy hook. Render builds the Docker image and runs `node migrate.cjs` as the pre-deploy command, **as the migrator role**, before the new version receives traffic. A failed migration stops the deploy; the old version keeps serving.
-- **Production:** GitHub → Actions → CI → Run workflow (branch `main`) → approve the `production` environment. Same image, same pre-deploy migration.
+- **Staging:** every push to `main` runs CI (lint, typecheck, tests with Postgres, build, end-to-end). When CI is green the `deploy-staging` job calls the staging deploy hook. The job first applies migrations (`pnpm exec tsx scripts/migrate.ts`, as the migrator role, using the GitHub secret), then calls the deploy hook; Render builds the Docker image. A failed migration stops the deploy before anything changes; a failed deploy keeps the old version serving. Migrations must be backward-compatible with the previous version for the minutes between the two steps (add columns and tables first, remove them in a later release).
+- **Production:** GitHub → Actions → CI → Run workflow (branch `main`) → approve the `production` environment. Same steps: migrate, then deploy.
 - **Rolling back code:** Render → service → Deploys → redeploy the previous image. Migrations are forward-only; a bad migration is fixed with a new migration, or by restoring (below) if data was damaged.
-- **Migrations by hand** (rarely): `DATABASE_URL_MIGRATOR=… node migrate.cjs` from the built image, or `pnpm db:migrate` locally.
+- **Migrations by hand** (rarely): `DATABASE_URL_MIGRATOR=… pnpm exec tsx scripts/migrate.ts` from your machine, or `pnpm db:migrate` locally.
 
 ## Backups and restore
 
@@ -69,3 +71,14 @@ Settings → «تصدير البيانات» (owner only): CSV per table plus a 
 ## Alerts to watch
 
 Sentry (errors, no patient data), Render service health, Neon storage and compute, R2 storage. A rise in `429` responses on `/api/book` means someone is probing the public booking page; Turnstile and the rate limits already cap it.
+
+## Security checks after the first staging deploy
+
+Do these once on staging, with fake data, before any real clinic (they are the "needs checking online" items of `docs/SECURITY-AUDIT-2026-12-01.md`):
+
+1. **Rate-limit address.** Sign in with a wrong password six times in a minute from your laptop: the sixth must be refused (429). Then from a phone on mobile data, sign in once with a wrong password: it must **not** be refused. If both are refused, `CLIENT_IP_HOPS` is too high or the proxy doesn't send the header you expected; if you are never refused, it is too low.
+2. **HSTS.** `curl -sI https://<clinic>.staging.tebbak.online/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line.
+3. **Direct address.** Open `https://<service>.onrender.com/login` (Render's own address) and confirm what it does; if it serves the app, forged `X-Forwarded-For` values reach it only through Render's proxy, which appends the real address on the right (that is the entry we use).
+4. **R2 buckets** are private (no public URL) and CORS allows only the app origins.
+5. **Neon roles:** `select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('app_user','tebbak_migrator','platform_admin');` shows `false` for `app_user` and `platform_admin` on both columns, and `rolsuper` false for the migrator.
+6. **GitHub:** the `production` environment has a required reviewer; Settings → Actions → General → Workflow permissions is "Read repository contents".

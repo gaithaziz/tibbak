@@ -1,10 +1,11 @@
 import { toNextJsHandler } from "better-auth/next-js";
+import { guardAuth } from "@/features/auth/guard";
 import { getAuth } from "@/server/auth";
 
 export function GET(request: Request) {
-  return toNextJsHandler(getAuth()).GET(request);
+  return guardAuth(request, toNextJsHandler(getAuth()).GET);
 }
 
 export function POST(request: Request) {
-  return toNextJsHandler(getAuth()).POST(request);
+  return guardAuth(request, toNextJsHandler(getAuth()).POST);
 }

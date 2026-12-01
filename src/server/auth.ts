@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { db } from "@/server/db";
 import { accounts, rateLimits, sessions, twoFactors, users, verifications } from "@/server/db/schema";
+import { CLIENT_IP_HEADER } from "@/lib/client-ip";
 import { getEnv } from "@/server/env";
 
 export const AUTH_COOKIE_PREFIX = "tebbak";
@@ -48,9 +49,9 @@ function createAuth() {
       cookiePrefix: AUTH_COOKIE_PREFIX,
       // Cookies stay on the clinic's own subdomain (no cross-subdomain sessions).
       crossSubDomainCookies: { enabled: false },
-      // Behind Cloudflare and Render the socket address is the proxy's: read the visitor's address from the forwarded
-      // headers, so sign-in rate limits count real clients (docs/ARCHITECTURE.md › Auth).
-      ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
+      // The visitor's address is decided by our own code and handed over in one internal header after the client's copy
+      // is removed (src/features/auth/guard.ts, src/lib/client-ip.ts); the library reads nothing else.
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
     telemetry: { enabled: false },
     plugins: [
