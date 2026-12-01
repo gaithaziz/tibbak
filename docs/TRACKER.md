@@ -17,6 +17,7 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [x] 1.9 2026-12-01 "Visit 3 of 8" on recurring appointments
 - [ ] 1.10 Invoice tax line (blocked until item 3.2)
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
+  - 2026-12-01: terms, privacy, DPA and cookies pages are drafted in `landing/` (unreviewed): see `docs/LEGAL.md` for the assumptions and what is still open. The booking consent wording is not done.
 
 ## 2. Accounts and setup (You)
 

@@ -1,0 +1,41 @@
+/* Right-to-left overrides for the design kit (assets/), which is written for left-to-right pages.
+   Grid and flex rows mirror by themselves under dir="rtl"; this file turns the kit's physical
+   left/right rules (arrows, underlines, margins, offsets) around, and drops the negative letter
+   spacing, which breaks the joins between Arabic letters. Load it after the kit's stylesheets. */
+
+/* Arabic letters join: no tracking anywhere */
+html[dir="rtl"] :where(*) { letter-spacing: 0 !important; }
+
+/* arrows point the reading way (left) and move left on hover */
+html[dir="rtl"] .m-arrow { transform: scaleX(-1); margin-right: 0; margin-left: -2px; }
+html[dir="rtl"][data-buttons="arrow"] :is(.btn--primary, .btn--secondary)::after,
+html[dir="rtl"][data-buttons="pill"] .btn--primary::after { margin-right: 0; margin-left: -2px; transform: scaleX(-1); }
+@media (hover: hover) and (pointer: fine) {
+  html[dir="rtl"]:is([data-buttons="pill"], [data-buttons="arrow"]) .btn:hover::after { transform: scaleX(-1) translateX(3px); }
+  html[dir="rtl"] .link:hover::after { transform: translateX(-3px); }
+}
+html[dir="rtl"] .link::after { content: "\2190"; }
+
+/* nav: the underline draws from the right and leaves to the left */
+html[dir="rtl"] .nav__link::before { transform-origin: left; }
+html[dir="rtl"] :is(.nav__link:hover, .nav__link:focus-visible, .nav__item:hover > .nav__link, .nav__item:focus-within > .nav__link)::before { transform-origin: right; }
+@media (max-width: 1023px) {
+  html[dir="rtl"] .nav__toggle { margin-left: 0; margin-right: auto; }
+  html[dir="rtl"] .nav:not(.is-open) .nav__actions { margin-left: 0; margin-right: auto; }
+  html[dir="rtl"] .nav:not(.is-open) .nav__actions + .nav__toggle { margin-right: 0; }
+  html[dir="rtl"] .nav.is-open .nav__link[aria-current="page"]::after { left: auto; right: 0; }
+}
+@media (max-width: 639px) {
+  html[dir="rtl"]:has(> body > nav.actionbar) .nav:not(.is-open) .nav__toggle { margin-left: 0; margin-right: auto; }
+}
+@media (scripting: none) and (max-width: 1023px) {
+  html[dir="rtl"] .nav__links { margin-right: 0; padding-right: 0; border-right: 0; margin-left: var(--s-3); padding-left: var(--s-2); border-left: 1px solid var(--line); }
+}
+
+/* small offsets */
+html[dir="rtl"] .skip-link { left: auto; right: max(var(--gut), (100% - var(--container)) / 2); }
+html[dir="rtl"] .field__error::before { margin-right: 0; margin-left: var(--s-2); }
+html[dir="rtl"] .card--plan h3 .badge { margin-left: 0; margin-right: var(--s-2); }
+html[dir="rtl"] .ly-float { left: auto; right: var(--s-5); }
+html[dir="rtl"] .rows__value { text-align: left; }
+html[dir="rtl"] .footer__mark .mark, html[dir="rtl"] .footer .nav__logo .mark { margin-right: 0; margin-left: 0.18em; }

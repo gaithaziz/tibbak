@@ -1,0 +1,92 @@
+/* The five looks the owner asked for on 2026-12-01 (README › Looks). Each one is on when its class is on the
+   <html> tag (look-navy, look-brand, look-live, look-switch, look-trust). To drop a look, take its class off
+   <html> in index.html; once the owner has chosen, delete its block here and its markup or script. */
+
+/* ---------- 1. navy scene and close ---------- */
+.look-mark { display: none; }
+html.look-navy #day { margin-bottom: 0 !important; }
+html.look-navy #day:not(.is-live) { padding-bottom: var(--sec); }
+html.look-navy footer.closing { position: relative; overflow: hidden; margin-top: var(--sec); padding-top: var(--sec); }
+html.look-navy .look-mark { display: block; position: absolute; inset-inline-end: -14%; inset-block-start: 2%; width: min(600px, 52vw); filter: invert(1) grayscale(1); mix-blend-mode: screen; opacity: .09; pointer-events: none; z-index: 0; }
+html.look-navy footer.closing .nav__logo img { filter: invert(1) grayscale(1) brightness(1.2); mix-blend-mode: screen; }
+/* the drawn product screens keep their own light colours on the navy ground */
+html.look-navy .ground-inverse .mock { --ink: var(--p-ink); --muted: var(--p-muted); --bg: #fff; --surface: var(--p-surface); --accent: var(--p-accent); --accent-ink: var(--p-accent-ink); --action: var(--p-action); --action-ink: var(--p-action-ink); --line: color-mix(in oklab, var(--p-ink) 11%, transparent); color: var(--p-ink); }
+html.look-navy .scene.ground-inverse .scene__step h3 { color: var(--ink); }
+/* no lighter square behind the screens: they sit straight on the navy section */
+html.look-navy .scene.ground-inverse :is(.scene__frame, .scene__visual) { background: transparent; }
+
+/* ---------- 2. brand colour carries more ---------- */
+html.look-brand { --p-surface: #e9eff2; }
+html.look-brand .card--plan.is-featured { background: var(--p-accent); border-color: var(--p-accent); box-shadow: none; --ink: #fff; --muted: #a9bac2; --action: #fff; --action-ink: var(--p-accent); color: #fff; }
+html.look-brand .card--plan.is-featured .plan-note { color: #a9bac2; }
+html.look-brand .card--plan.is-featured .t-stat { color: #fff; }
+
+/* ---------- 3. the hero screen is alive ---------- */
+.look-bubble { position: absolute; z-index: 3; inset-inline-end: 6%; inset-block-end: 12%; width: max-content; max-width: 270px; padding: 10px 14px; border-radius: 10px; border-inline-start: 3px solid var(--p-accent); background: #fff; color: #161616; font-size: 14px; line-height: 1.5; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); opacity: 0; transform: translateY(12px); transition: opacity 320ms cubic-bezier(.23, 1, .32, 1), transform 420ms cubic-bezier(.23, 1, .32, 1); pointer-events: none; }
+.look-bubble.is-in { opacity: 1; transform: none; }
+.look-bubble b { display: block; font-size: 13px; font-weight: 600; color: var(--p-accent); }
+.look-bubble small { display: block; font-size: 13px; color: var(--p-muted); }
+.look-bubble.is-wa { background: #d9fdd3; border-inline-start-color: #14532d; }
+.look-bubble.is-wa b { color: #14532d; }
+@keyframes look-new { from { background-color: color-mix(in oklab, var(--p-accent) 16%, #fff); } to { background-color: transparent; } }
+html.look-live .hero-app li.is-new { animation: look-new 2.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { html.look-live .hero-app li.is-new { animation: none; } }
+html:not(.look-live) .look-bubble { display: none; }
+html.look-live .hero-app { transition: opacity 240ms ease; }
+html.look-live .hero-app :is(.chip, li, .day__track span) { transition: background-color 320ms ease, color 320ms ease, box-shadow 320ms ease, flex-grow 480ms cubic-bezier(.23, 1, .32, 1); }
+/* phone: the captions get their own strip under the screen, so they never cover the row that changes */
+@media (max-width: 639px) {
+  html.look-live .hero .hero__media.hero__media--ui { height: 520px; padding-bottom: 0; }
+  html.look-live .hero .hero__media--ui::after { content: none; }
+  html.look-live .hero .hero-app { max-height: 404px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+  .hero .hero-app .day__legend { gap: 2px 10px; }
+  .hero .hero-app .day__rows li { min-height: 52px; }
+  .look-bubble { inset-inline: 16px; inset-block-end: 16px; width: auto; max-width: none; }
+}
+
+/* ---------- 4. specialties: one large screen, four tabs ---------- */
+.look-spec { display: none; }
+html.look-switch .look-spec { display: block; }
+html.look-switch #specialties .group > .grid, html.look-switch #specialties .wrap > .grid { display: none; }
+.look-spec__tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border-radius: 8px; flex-wrap: wrap; }
+.look-spec__tabs button { font: 500 15px/1 var(--font-text); padding: 12px 18px; border: 0; border-radius: 6px; background: none; color: var(--ink); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.look-spec__tabs button[aria-selected="true"] { background: var(--p-accent); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .look-spec__tabs button[aria-selected="false"]:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
+.look-spec__stage { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); margin-top: var(--s-7); align-items: center; }
+.look-spec__text { grid-column: 1 / span 4; display: grid; gap: var(--s-3); align-content: start; }
+.look-spec__text h3 { font: 600 var(--t-h3)/1.3 var(--font-display); }
+.look-spec__text p { font-size: var(--t-lead); line-height: 1.6; max-width: 36ch; }
+.look-spec__panel { grid-column: 6 / span 7; background: var(--surface); border-radius: var(--r-lg); padding: var(--s-8) var(--s-7); display: grid; place-items: center; min-height: 480px; }
+.look-spec__panel .sp-mock { position: static; padding: 0; width: 100%; display: grid; place-items: center; }
+.look-spec__panel .sp-mock > .mock { width: min(100%, 560px); font-size: 16px; }
+.look-spec__panel .sp-mock.is-in { animation: look-in 360ms cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes look-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (max-width: 1023px) {
+  .look-spec__text { grid-column: 1 / -1; }
+  .look-spec__panel { grid-column: 1 / -1; min-height: 0; padding: var(--s-6) var(--s-4); }
+}
+@media (max-width: 639px) {
+  .look-spec__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .look-spec__tabs button { font-size: 13px; padding: 12px 4px; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .look-spec__panel .sp-mock.is-in { animation: none; } }
+
+/* ---------- 5. a row of true facts under the hero ---------- */
+section.trust-band { display: none; }
+html.look-trust body main > section.trust-band { display: block; height: auto; min-height: 0; padding: var(--s-8) 0 var(--s-8); }
+.trust-list { list-style: none; margin: 0; padding: var(--s-6) 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); border-top: 1px solid var(--line); }
+.trust-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--s-3); align-items: start; font-size: 15px; line-height: 1.6; }
+.trust-list svg { width: 24px; height: 24px; fill: none; stroke: var(--p-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+.trust-list b { display: block; font-weight: 500; }
+.trust-list span { color: var(--muted); font-size: 14px; }
+/* tablets and phones: four tiles in two columns, each with its icon in a circle */
+@media (max-width: 1023px) {
+  .trust-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); padding-top: 0; border-top: 0; }
+  .trust-list li { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); align-content: start; padding: var(--s-4); background: var(--surface); border-radius: var(--r-lg); }
+  .trust-list svg { width: 44px; height: 44px; padding: 11px; margin: 0; background: #fff; border-radius: 50%; stroke: var(--p-accent); }
+  .trust-list b { font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .trust-list span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; }
+}
+@media (max-width: 639px) {
+  html.look-trust body main > section.trust-band { padding: 0 0 var(--s-8); }
+}
