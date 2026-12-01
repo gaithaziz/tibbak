@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -134,6 +134,8 @@ export type AppointmentView = {
   practitionerId: string;
   roomId: string | null;
   seriesId: string | null;
+  /** Where this visit sits in its weekly series ("3 of 8"), counting every visit of the series that wasn't deleted. */
+  seriesPosition: { n: number; total: number } | null;
   patient: { id: string; nameAr: string; nameEn: string | null; fileNo: number; allergies: string[] };
   service: { id: string; nameAr: string; nameEn: string | null };
   note: string | null;
@@ -180,6 +182,19 @@ export async function listAppointments(
       ),
     )
     .orderBy(asc(appointments.startsAt));
+  const seriesIds = [...new Set(rows.flatMap((r) => (r.seriesId ? [r.seriesId] : [])))];
+  const position = new Map<string, { n: number; total: number }>();
+  if (seriesIds.length > 0) {
+    const ranked = await tx
+      .select({
+        id: appointments.id,
+        n: sql<number>`row_number() over (partition by ${appointments.seriesId} order by ${appointments.startsAt})`,
+        total: sql<number>`count(*) over (partition by ${appointments.seriesId})`,
+      })
+      .from(appointments)
+      .where(and(inArray(appointments.seriesId, seriesIds), isNull(appointments.deletedAt)));
+    for (const r of ranked) position.set(r.id, { n: Number(r.n), total: Number(r.total) });
+  }
   return rows.map((r) => ({
     id: r.id,
     status: r.status,
@@ -188,6 +203,7 @@ export async function listAppointments(
     practitionerId: r.practitionerId,
     roomId: r.roomId,
     seriesId: r.seriesId,
+    seriesPosition: position.get(r.id) ?? null,
     note: r.note,
     arrivedAt: r.arrivedAt,
     patient: {

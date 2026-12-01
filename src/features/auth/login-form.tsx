@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
-import { getPathname } from "@/i18n/navigation";
+import { Link, getPathname } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { savedLocaleAction } from "./locale-actions";
 
@@ -22,7 +22,10 @@ function errorFor(status: number | undefined, wrong: ErrorKey): ErrorKey {
  * 1. email + password (POST /api/auth/sign-in/email, rate-limited)
  * 2. 6-digit authenticator code, or a one-time emergency code, with "remember this computer".
  */
-export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: boolean } = {}) {
+export function LoginForm({
+  allowTrustDevice = true,
+  emailReset = false,
+}: { allowTrustDevice?: boolean; emailReset?: boolean } = {}) {
   const t = useTranslations("Login");
   const locale = useLocale();
   const [step, setStep] = useState<Step>("password");
@@ -156,7 +159,14 @@ export function LoginForm({ allowTrustDevice = true }: { allowTrustDevice?: bool
         {pending ? t("signingIn") : t("submit")}
       </button>
       {/* Clinic staff ask their owner; platform admins have no one above them to ask. */}
-      {allowTrustDevice && <p className="text-[14px] text-muted">{t("forgot")}</p>}
+      {allowTrustDevice &&
+        (emailReset ? (
+          <Link href="/forgot-password" className="text-[14px] font-medium text-brand">
+            {t("forgotLink")}
+          </Link>
+        ) : (
+          <p className="text-[14px] text-muted">{t("forgot")}</p>
+        ))}
     </form>
   );
 }

@@ -27,12 +27,19 @@ export async function guardAuth(request: Request, handler: Handler): Promise<Res
   if (ip !== "unknown") headers.set(CLIENT_IP_HEADER, ip);
 
   const isSignIn = request.method === "POST" && SIGN_IN.test(new URL(request.url).pathname);
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  // Read the body once as text and rebuild the request from plain parts. Passing the incoming request object to
+  // `new Request(request, …)` or cloning it throws "Cannot read private member #state" when Next hands us its own
+  // request subclass on newer Node versions (CI runs Node 24), which broke every sign-in.
+  const text = hasBody ? await request.text() : undefined;
   let accountKey: string | null = null;
   if (isSignIn) {
-    const body = (await request
-      .clone()
-      .json()
-      .catch(() => null)) as { email?: unknown } | null;
+    let body: { email?: unknown } | null = null;
+    try {
+      body = text ? (JSON.parse(text) as { email?: unknown } | null) : null;
+    } catch {
+      body = null;
+    }
     if (typeof body?.email === "string" && body.email.length <= 320) {
       accountKey = rateKey("auth:acct", body.email.trim().toLowerCase());
       if ((await hits(db(), accountKey, ACCOUNT_WINDOW_S)) >= ACCOUNT_FAILURES) {
@@ -41,7 +48,7 @@ export async function guardAuth(request: Request, handler: Handler): Promise<Res
     }
   }
 
-  const response = await handler(new Request(request, { headers }));
+  const response = await handler(new Request(request.url, { method: request.method, headers, body: text }));
   if (accountKey && response.status >= 400 && response.status !== 429) {
     await allow(db(), accountKey, ACCOUNT_FAILURES, ACCOUNT_WINDOW_S);
   }

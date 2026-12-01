@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type CSSProperties } from "react";
 import { LoginForm } from "@/features/auth/login-form";
 import { UnknownClinic } from "@/features/auth/unknown-clinic";
+import { emailAvailable } from "@/server/email";
 import { getCurrentClinic, getHostTarget } from "@/server/tenant";
 
 export async function generateMetadata() {
@@ -44,7 +45,7 @@ async function ClinicLogin() {
           <p className="text-[14px] text-muted">{t("subtitle")}</p>
         </div>
       </div>
-      <LoginForm />
+      <LoginForm emailReset={emailAvailable()} />
     </div>
   );
 }

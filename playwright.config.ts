@@ -51,6 +51,8 @@ export default defineConfig({
     env: {
       APP_BASE_DOMAIN: `localhost:${PORT}`,
       // Cloudflare's published always-pass keys, so the public booking page can be driven end to end.
+      // Makes the password-reset pages available; the suite never asks for a real email to be sent.
+      RESEND_API_KEY: "e2e-never-used",
       TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
       TURNSTILE_SECRET: "1x0000000000000000000000000000000AA",
     },

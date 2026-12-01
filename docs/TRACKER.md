@@ -6,15 +6,15 @@ Last updated 2026-12-01. Tick a box (`[x]`) when it is done and write the date. 
 
 Suggested order: 1.1 → 1.2 → 1.3 → rest.
 
-- [ ] 1.1 Commit the security fixes on `fix/security-audit` (needs your "commit") and open a draft PR
-- [ ] 1.2 Merge that PR (needs your go-ahead)
-- [ ] 1.3 M1.4 email invites and password reset: log-only sender locally, Resend through `fetch` in production, tests. Live only after item 2.5
-- [ ] 1.4 Setup wizard screen (step by step, every step skippable)
-- [ ] 1.5 Sentry wiring (opt-in, only when `SENTRY_DSN` is set, no patient data). Needs a new dependency; state its cost in `PLAN.md` §10 first
-- [ ] 1.6 Pin the CI actions to commit hashes (rest of audit F8)
-- [ ] 1.7 Booking approval screen shows the booker's typed name beside the matched patient (audit F7)
-- [ ] 1.8 Separate table with row-level security for WhatsApp tokens, before Phase 2 (audit F9)
-- [ ] 1.9 "Session 3 of 8" hint on recurring appointments
+- [x] 1.1 2026-12-01 Commit the security fixes on `fix/security-audit` and open a PR (#2)
+- [x] 1.2 2026-12-01 Merge that PR (merged)
+- [x] 1.3 2026-12-01 M1.4 email invites and password reset: built and tested; goes live after item 2.5
+- [x] 1.4 2026-12-01 Setup wizard screen (`/settings/setup`)
+- [x] 1.5 2026-12-01 Sentry wiring (`@sentry/node`, opt-in, scrubbed); receives nothing until item 2.1 gives a DSN
+- [x] 1.6 2026-12-01 Pin the CI actions to commit hashes
+- [x] 1.7 2026-12-01 Booking approval screen shows the booker's typed name when it differs (audit F7)
+- [x] 1.8 2026-12-01 Separate table with row-level security and encryption for WhatsApp tokens (audit F9)
+- [x] 1.9 2026-12-01 "Visit 3 of 8" on recurring appointments
 - [ ] 1.10 Invoice tax line (blocked until item 3.2)
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
 
@@ -60,6 +60,8 @@ Follow `docs/RUNBOOK.md` › First-time setup.
 - [ ] 5.5 Pilot per `docs/LAUNCH-CHECKLIST.md` section D
 
 ## Done
+
+- [x] 2026-12-01 Audit fixes F1–F6 and F10 merged (PR #2)
 
 - [x] 2026-12-01 Staff UI design pass, language switch, month day window merged to `main` (PR #1)
 - [x] 2026-12-01 Security audit written (`docs/SECURITY-AUDIT-2026-12-01.md`)

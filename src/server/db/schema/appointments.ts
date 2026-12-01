@@ -44,6 +44,8 @@ export const appointments = pgTable(
     /** The room it takes place in (optional). Two appointments in one room at once only warn. */
     /** An online booking the clinic must approve first. The slot stays held meanwhile. */
     pendingApproval: boolean("pending_approval").notNull().default(false),
+    /** The name the person typed when booking online. Kept because the booking may attach to an existing patient matched by phone, and reception must see a mismatch. */
+    bookedName: text("booked_name"),
     /** SHA-256 of the secret in the patient's change/cancel link (the link itself is never stored). */
     manageTokenHash: text("manage_token_hash"),
     /** Visits booked together with "repeat weekly" share this id (no table: it only groups them). */

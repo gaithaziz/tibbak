@@ -59,7 +59,8 @@
     "useBackup": "Use an emergency code instead",
     "useApp": "Use the authenticator app",
     "trustDevice": "Remember this computer for 30 days",
-    "trustDeviceHint": "Don't tick this on the shared reception computer."
+    "trustDeviceHint": "Don't tick this on the shared reception computer.",
+    "forgotLink": "Forgot your password?"
   },
   "Access": {
     "signOut": "Sign out",
@@ -368,7 +369,8 @@
         "services": "Services and prices",
         "team": "Clinic team",
         "booking": "Online booking"
-      }
+      },
+      "start": "Guided setup"
     },
     "clinicCard": {
       "title": "Clinic identity",
@@ -437,6 +439,25 @@
       "clinic": "Clinic",
       "offer": "Services and booking",
       "people": "People and data"
+    },
+    "wizard": {
+      "title": "Guided setup",
+      "back": "Today",
+      "step": "Step {n} of {total}",
+      "done": "done",
+      "next": "Next",
+      "previous": "Back",
+      "skip": "Skip this step",
+      "finish": "Finish",
+      "noBranch": "No branch yet. Ask the Tebbak team to add one.",
+      "allServices": "Edit all services",
+      "desc": {
+        "identity": "The name, colour, address and phone your patients see.",
+        "hours": "The days and hours the clinic takes appointments.",
+        "services": "What you offer, how long it takes and the price. Add a few now, the rest later.",
+        "team": "Add the doctors and reception staff. Each person chooses their own password.",
+        "booking": "Let patients book from your own page. You can keep this off until you are ready."
+      }
     }
   },
   "Appointments": {
@@ -445,6 +466,7 @@
     "minutes": "{n} min",
     "allergy": "Allergy: {list}",
     "allergyShort": "Allergy",
+    "seriesPosition": "Visit {n} of {total} in this weekly series",
     "statusLabel": "Status",
     "noPractitioners": "There are no practitioners in the clinic yet.",
     "openPatient": "Open file",
@@ -1019,7 +1041,10 @@
       "not_managed": "The clinic didn't create this account; the person resets their own password.",
       "email_unavailable": "This email can't be added. Try another one or contact the Tebbak team.",
       "too_many": "Too many attempts. Try again later."
-    }
+    },
+    "invite": "Send invitation",
+    "invited": "Invitation sent to {email}. The link works for 72 hours and lets them choose their own password.",
+    "inviteNotSent": "The account for {email} was created, but the email could not be sent. Ask them to use “Forgot your password?” on the sign-in page."
   },
   "Packs": {
     "title": "Specialty",
@@ -1572,6 +1597,7 @@
       "approve": "Approve",
       "decline": "Decline",
       "newPatient": "New patient from online booking: check their details",
+      "bookedAs": "Booked under the name “{name}”, which differs from this patient's file. Check before approving.",
       "unverified": "This patient registered through online booking and their details haven't been checked yet.",
       "verify": "Mark verified",
       "error": "Couldn't do that."
@@ -1675,6 +1701,51 @@
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Invalid request.",
       "unknown": "Couldn't do that. Try again."
+    }
+  },
+  "Auth": {
+    "forgot": {
+      "title": "Reset your password",
+      "body": "Enter your work email. If it belongs to this clinic's team, we'll email you a link.",
+      "email": "Email",
+      "submit": "Send the link",
+      "sending": "Sending…",
+      "sentTitle": "Check your email",
+      "sent": "If that email belongs to this clinic's team, a link is on its way. It works for one hour and only once.",
+      "back": "Back to sign in",
+      "invalid": "Enter a valid email address."
+    },
+    "setPassword": {
+      "inviteTitle": "Welcome. Choose your password",
+      "resetTitle": "Choose a new password",
+      "inviteBody": "You were invited to join the team. Choose the password you'll use to sign in.",
+      "resetBody": "Choose a new password. Every other device will be signed out.",
+      "password": "New password",
+      "confirm": "Repeat the password",
+      "submit": "Save password",
+      "saving": "Saving…",
+      "savedTitle": "Password saved",
+      "saved": "You can sign in now.",
+      "signIn": "Go to sign in",
+      "hint": "At least 10 characters.",
+      "errors": {
+        "weak": "Use at least 10 characters.",
+        "mismatch": "The two passwords don't match.",
+        "invalid_token": "Couldn't save it. Try again.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "expiredTitle": "This link can't be used",
+      "expired": "It expired or was already used. On the sign-in page, choose “Forgot your password?” to get a new one."
+    }
+  },
+  "Email": {
+    "invite": {
+      "subject": "You're invited to {clinic} on Tebbak",
+      "body": "Hello {name},\n\nYou have been added to the team of {clinic} on Tebbak. Open this link to choose your password (it works once, for 72 hours):\n\n{link}\n\nIf you weren't expecting this, ignore this email."
+    },
+    "reset": {
+      "subject": "Reset your Tebbak password for {clinic}",
+      "body": "Hello {name},\n\nSomeone asked to reset your password for {clinic} on Tebbak. Open this link to choose a new one (it works once, for one hour):\n\n{link}\n\nIf this wasn't you, ignore this email: your password stays the same."
     }
   }
 }

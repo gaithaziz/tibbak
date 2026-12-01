@@ -42,3 +42,12 @@ describe("isValidClinicSlug", () => {
     expect(isValidClinicSlug("admin")).toBe(false);
   });
 });
+
+describe("clinicOrigin", () => {
+  it("uses http on localhost and https elsewhere", async () => {
+    const { clinicOrigin } = await import("./host");
+    expect(clinicOrigin("smile", "localhost:3000")).toBe("http://smile.localhost:3000");
+    expect(clinicOrigin("smile", "tebbak.online")).toBe("https://smile.tebbak.online");
+    expect(clinicOrigin("al-shifa", "Staging.Tebbak.Online")).toBe("https://al-shifa.staging.tebbak.online");
+  });
+});

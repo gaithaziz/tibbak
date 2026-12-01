@@ -1,3 +1,4 @@
+import { captureError } from "@/server/monitoring";
 import PgBoss from "pg-boss";
 import { buildExport } from "@/features/export/job";
 import { runClinicLifecycle } from "@/features/admin/lifecycle-job";
@@ -29,7 +30,10 @@ export function startJobs(): Promise<PgBoss> {
       migrate: false, // schema comes from drizzle/0012_pgboss.sql
       max: 2,
     });
-    boss.on("error", (error) => console.error("pg-boss error:", error.name));
+    boss.on("error", (error) => {
+      console.error("pg-boss error:", error.name);
+      captureError(error, "jobs.pgboss");
+    });
     await boss.start();
 
     await boss.createQueue(QUEUES.dailyReminders);

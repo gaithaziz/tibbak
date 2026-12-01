@@ -292,6 +292,26 @@ describe.skipIf(!appUrl || !ownerUrl)("online booking (real Postgres)", () => {
     expect(pt).toMatchObject({ nameAr: "اسم قديم", source: "staff" });
   });
 
+  it("shows reception the typed name when a phone match carries another name", async () => {
+    const d = sunday();
+    const known = uuidv7();
+    await owner.insert(patients).values({
+      id: known,
+      clinicId: clinicA,
+      fileNo: 9002,
+      nameAr: "نور الهدى",
+      phone: "+962790009002",
+      phoneKey: "790009002",
+      source: "staff",
+    });
+    const other = await book({ startsAt: at("11:00", d), phone: "07 9000 9002", name: "شخص آخر" });
+    const same = await book({ startsAt: at("11:30", d), phone: "07 9000 9002", name: " نور  الهدى " });
+    if (!other.ok || !same.ok) throw new Error("setup");
+    const rows = await as(clinicA, (tx) => pendingApprovals(tx, actor("rec")));
+    expect(rows.find((p) => p.id === other.appointmentId)?.bookedName).toBe("شخص آخر");
+    expect(rows.find((p) => p.id === same.appointmentId)?.bookedName).toBeNull();
+  });
+
   it("checks the form and the slot again on the server", async () => {
     const d = sunday();
     expect(await book({ name: "ا" })).toEqual({ ok: false, error: "invalid_name" });

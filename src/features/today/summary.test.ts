@@ -16,6 +16,7 @@ const appt = (
   practitionerId: "d1",
   roomId: null,
   seriesId: null,
+  seriesPosition: null,
   patient: { id: "p" + id, nameAr: id, nameEn: null, fileNo: 1, allergies: [] },
   service: { id: "s", nameAr: "خدمة", nameEn: null },
   note: null,

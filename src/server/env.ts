@@ -18,6 +18,14 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /** How many of our own proxies sit in front of the app (Render alone: 1; Cloudflare proxying in front of Render: 2). Rate limits read the visitor's address that many entries from the right of X-Forwarded-For. */
   CLIENT_IP_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+  /** 32 random bytes as base64 (`openssl rand -base64 32`): encrypts clinics' WhatsApp tokens (Phase 2). Needed only once WhatsApp is connected. */
+  WHATSAPP_TOKEN_KEY: z.string().min(1).optional(),
+  /** Resend API key for staff invitations and password resets. Without it, email is printed to the console outside production and unavailable in production. */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  /** The sender, e.g. `Tebbak <no-reply@tebbak.online>` (the domain must be verified in Resend). Defaults to no-reply@<APP_BASE_DOMAIN>. */
+  EMAIL_FROM: z.string().min(3).max(200).optional(),
+  /** Sentry project address for server-side error reports (no patient data is ever sent: src/server/monitoring.ts). Off when unset. */
+  SENTRY_DSN: z.url().optional(),
   /** Cloudflare Turnstile on the public booking page. Both set → required; neither → open only outside production. */
   TURNSTILE_SECRET: z.string().min(1).optional(),
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),
