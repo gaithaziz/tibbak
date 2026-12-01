@@ -1,7 +1,13 @@
 import { verifyPassword } from "better-auth/crypto";
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// The test must not depend on a developer's .env.local: CI has no app environment, only the test databases.
+vi.mock("@/server/env", () => ({
+  getEnv: () => ({ CLIENT_IP_HOPS: 1, BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-chars-long" }),
+}));
+
 import type { StaffActor } from "@/server/action";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import { purgeClinics } from "@/server/db/test-cleanup";
