@@ -6,6 +6,9 @@ const appUrl = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
 
 const state = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock("@/server/env", () => ({
+  getEnv: () => ({ CLIENT_IP_HOPS: 1, BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-chars-long" }),
+}));
 vi.mock("@/server/db", async (orig) => ({
   ...(await orig<typeof import("@/server/db")>()),
   db: () => state.db,
