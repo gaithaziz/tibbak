@@ -34,7 +34,7 @@ export async function CalendarWeek({
           <section
             key={key}
             aria-label={formatDate(date, locale, { weekday: true })}
-            className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[9rem_1fr]"
+            className="grid gap-x-6 gap-y-2 py-4 lg:grid-cols-[9rem_1fr]"
           >
             <h2 className="text-[16px] font-semibold">
               <Link
@@ -67,29 +67,29 @@ export async function CalendarWeek({
                   {rows.map((a) => (
                     <li
                       key={a.id}
-                      className="grid items-center gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[7rem_minmax(0,1fr)_9rem_9rem_5.5rem]"
+                      className="grid items-center gap-x-4 gap-y-0.5 py-2.5 grid-cols-[6.5rem_minmax(0,1fr)] xl:grid-cols-[7rem_minmax(0,1fr)_9rem_9rem_5.5rem]"
                     >
                       <span className="num text-[15px]">
                         {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
                       </span>
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-[16px] font-medium">
+                        <span className="break-words text-[16px] font-medium xl:truncate">
                           {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
                         </span>
                         {a.patient.allergies.length > 0 && (
-                          <span className="shrink-0 rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                          <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                             {t("allergyShort")}
                           </span>
                         )}
                       </span>
-                      <span className="truncate text-[14px] text-muted">
-                        {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
-                      </span>
-                      <span className="truncate text-[14px] text-muted">{doctor(a.practitionerId)}</span>
-                      <span
-                        className={`text-[14px] sm:text-end ${a.status === "no_show" ? "text-red-text-2" : "text-muted"}`}
-                      >
-                        {t(`status.${a.status}`)}
+                      <span className="col-span-2 flex flex-wrap items-baseline gap-x-3 text-[14px] text-muted xl:contents">
+                        <span className="xl:truncate">
+                          {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                        </span>
+                        <span className="xl:truncate">{doctor(a.practitionerId)}</span>
+                        <span className={`xl:text-end ${a.status === "no_show" ? "text-red-text-2" : ""}`}>
+                          {t(`status.${a.status}`)}
+                        </span>
                       </span>
                     </li>
                   ))}
