@@ -282,7 +282,14 @@ export function CalendarDay({
               >
                 <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[16px] font-medium">{label}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 truncate text-[16px] font-medium">{label}</span>
+                    {a.patient.allergies.length > 0 && (
+                      <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                        {t("allergyShort")}
+                      </span>
+                    )}
+                  </span>
                   <span className="block truncate text-[14px] text-muted">
                     {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
                     {!solo && <> · {doctorName(a.practitionerId)}</>} ·{" "}
@@ -293,9 +300,6 @@ export function CalendarDay({
                     >
                       {unconfirmed ? t("unconfirmed") : t(`status.${a.status}`)}
                     </span>
-                    {a.patient.allergies.length > 0 && (
-                      <span className="ms-2 text-red-text-2">● {t("allergyShort")}</span>
-                    )}
                   </span>
                 </span>
               </button>
