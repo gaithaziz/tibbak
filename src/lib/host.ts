@@ -28,3 +28,9 @@ export function parseHost(host: string | null | undefined, baseDomain: string): 
   if (sub.includes(".") || !isValidClinicSlug(sub)) return { kind: "unknown" };
   return { kind: "clinic", slug: sub };
 }
+
+/** The address of a clinic's own site, for links in email: http on localhost, https everywhere else. */
+export function clinicOrigin(slug: string, baseDomain: string): string {
+  const scheme = /^localhost(:\d+)?$/i.test(baseDomain.trim()) ? "http" : "https";
+  return `${scheme}://${slug}.${baseDomain.trim().toLowerCase()}`;
+}

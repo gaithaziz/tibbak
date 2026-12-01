@@ -23,6 +23,12 @@ export function SetupChecklist({ steps }: { steps: { key: string; done: boolean;
       <span className="num text-[14px] text-muted">
         {t("done", { done: formatNumber(done, locale), total: formatNumber(steps.length, locale) })}
       </span>
+      <Link
+        href="/settings/setup"
+        className="inline-flex min-h-9 items-center rounded-button bg-brand px-3 text-[14px] font-medium text-white hover:bg-brand-hover"
+      >
+        {t("start")}
+      </Link>
       <ul className="flex flex-wrap items-center gap-2">
         {pendingSteps.map((s) => (
           <li key={s.key}>

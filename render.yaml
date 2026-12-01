@@ -28,6 +28,8 @@ services:
       - { key: TURNSTILE_SITE_KEY, sync: false }
       - { key: TURNSTILE_SECRET, sync: false }
       - { key: SENTRY_DSN, sync: false }
+      - { key: RESEND_API_KEY, sync: false } # staff invitations and password reset by email
+      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@staging.tebbak.online>; the domain must be verified in Resend
   - type: web
     name: tebbak-production
     runtime: docker
@@ -52,3 +54,5 @@ services:
       - { key: TURNSTILE_SITE_KEY, sync: false }
       - { key: TURNSTILE_SECRET, sync: false }
       - { key: SENTRY_DSN, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@tebbak.online>

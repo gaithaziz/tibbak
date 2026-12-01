@@ -1,5 +1,6 @@
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
+import { captureError } from "@/server/monitoring";
 import { getStaffContext } from "@/server/session";
 
 /** Who is acting, for service functions. Built once per server action from the staff context. */
@@ -43,6 +44,7 @@ export async function runStaff<T>(
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
     console.error(`${name} action failed:`, error instanceof Error ? error.name : "unknown");
+    captureError(error, `action:${name}`);
     return { ok: false, error: "unknown" };
   }
 }

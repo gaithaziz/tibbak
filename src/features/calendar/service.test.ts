@@ -10,6 +10,7 @@ import {
   findSlots,
   moveAppointment,
 } from "@/features/appointments/service";
+import { listAppointments } from "@/features/appointments/service";
 import { localToUtc } from "@/lib/tz";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -473,6 +474,25 @@ describe.skipIf(!appUrl || !ownerUrl)(
         createWalkIn(tx, actor("rec"), { patientId: patient, serviceId: service }, now),
       );
       expect(r).toMatchObject({ ok: true, practitionerId: ids.d2 });
+    });
+    it("tells each visit of a series where it sits, even when the rest is outside the viewed range", async () => {
+      const d = sunday();
+      const res = await as(clinicA, (tx) =>
+        createSeries(tx, actor("rec"), {
+          patientId: patient2,
+          serviceId: service,
+          practitionerId: ids.d2,
+          startsAt: at("15:45", d),
+          weeks: 3,
+        }),
+      );
+      if (!res.ok) throw new Error("setup");
+      const placed = [...res.placed].sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime());
+      // View only the second week: the position still counts the whole series.
+      const from = new Date(placed[1].startsAt.getTime() - 60_000);
+      const to = new Date(placed[1].startsAt.getTime() + 60_000);
+      const seen = await as(clinicA, (tx) => listAppointments(tx, actor("rec"), { from, to }));
+      expect(seen.find((a) => a.id === placed[1].id)?.seriesPosition).toEqual({ n: 2, total: 3 });
     });
     it("links a series, and cancels this visit and the rest, leaving earlier and finished ones", async () => {
       const d = sunday();

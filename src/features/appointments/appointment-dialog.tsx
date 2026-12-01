@@ -142,6 +142,11 @@ export function AppointmentDetails({
               {t(`status.${appt.status}`)}
             </span>
           </p>
+          {appt.seriesPosition && (
+            <p className="text-[14px] text-muted">
+              {t("seriesPosition", { n: appt.seriesPosition.n, total: appt.seriesPosition.total })}
+            </p>
+          )}
           {appt.note && <p className="text-ink-2">{appt.note}</p>}
           {error && (
             <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
