@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb, type Db } from "@/server/db";
 
@@ -86,5 +87,23 @@ describe.skipIf(!appUrl || !ownerUrl)("sign-in guard", () => {
     for (let i = 0; i < ACCOUNT_FAILURES + 5; i++) {
       expect((await guardAuth(signIn(email), ok)).status).toBe(200);
     }
+  });
+
+  it("works on the request class Next.js passes to route handlers, and forwards the body", async () => {
+    const email = `f-${run}@test.test`;
+    let seenBody = "";
+    const res = await guardAuth(
+      new NextRequest("http://smile.localhost:3000/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password: "wrong-password-1" }),
+      }),
+      async (req) => {
+        seenBody = await req.text();
+        return new Response(null, { status: 200 });
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(JSON.parse(seenBody).email).toBe(email);
   });
 });
