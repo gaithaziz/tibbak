@@ -26,15 +26,24 @@ test("tomorrow's appointment shows in the reminder list and sending it by WhatsA
   await dialog
     .getByRole("textbox", { name: msg(locale, "Appointments.new.date"), exact: true })
     .fill(tomorrow());
-  await dialog
-    .getByRole("textbox", { name: msg(locale, "Appointments.new.clock"), exact: true })
-    .fill(
+  // A random slot can collide with an existing booking (the calendar is overlap-safe), so try a few.
+  const clock = dialog.getByRole("textbox", { name: msg(locale, "Appointments.new.clock"), exact: true });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await clock.fill(
       `${10 + Math.floor(Math.random() * 12)}:${String(Math.floor(Math.random() * 60)).padStart(2, "0")}`,
     );
-  await dialog.getByRole("button", { name: msg(locale, "Appointments.new.book") }).click();
+    await dialog.getByRole("button", { name: msg(locale, "Appointments.new.book") }).click();
+    if (
+      await dialog.waitFor({ state: "hidden", timeout: 4000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      break;
+  }
   await expect(dialog).toBeHidden();
 
-  await page.reload();
+  await page.goto(url(locale, "/?tab=reminders"));
   const reminders = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: msg(locale, "Reminders.title") }) });

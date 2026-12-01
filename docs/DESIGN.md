@@ -64,9 +64,10 @@ The owner picks one colour (suggested from the logo in the wizard). The server d
 
 ### Shape and space
 
-- Radius: 4–5 (bars, chips inside dense UI) · 8 (buttons, inputs, small cards) · 10 (primary buttons, inputs in dialogs) · 14 (cards, tiles) · 16 (dialogs, panels) · full for pills only.
+- Radius (set once in the `@theme` tokens, never per component): `rounded-chip` / `rounded-control` 4 (chips, bars, inputs) · `rounded-button` and `rounded-card` 6 (buttons, cards, tiles, lists) · `rounded-dialog` 8 (dialogs, panels) · fully round only for avatars and the person chip.
 - Spacing on a 4px grid. Page gutters 32px desktop / 16px phone. List rows 44–48px high.
-- Borders: 1px hairlines. Shadows only on dialogs and popovers (`0 24px 60px rgba(0,0,0,.18)` for dialogs).
+- Borders: 1px hairlines and tonal surfaces (`--surface-2` for selected rows and segmented controls) instead of shadows. Shadows only on dialogs, popovers and toasts (`0 24px 60px rgba(0,0,0,.18)` for dialogs). No card inside a card; a list of rows is one bordered block with `divide-y`, not one card per row.
+- Native checkboxes and radios take the clinic colour (`accent-color: var(--brand)`). The brand tint is almost grey (chroma ≤ 0.012) so a selected state never looks like a coloured fill.
 
 ## Formatting
 
@@ -86,8 +87,12 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 ## Layout
 
 - **One container.** Every staff screen uses `Page` (`src/components/ui/page.tsx`): max 1280px, 16px gutters on phones and 32px elsewhere, aligned with the top bar. Reading pages (settings, cash box, record) pass `narrow` and keep the column at the start edge; lists and tables use the full width with column headings.
-- **One page header.** `PageHeader`: 22px title and quiet context (date, branch) on the start side, the page's actions on the end side, 24px below.
-- **Calendar views.** Day (hour grid at 108px per hour with faint half-hour lines, one-line blocks for short visits, a single "my day" list on phones), week (list per day) and **month** (seven columns starting Saturday, count and first three appointments per day, dots on phones, closed days hatched; a tap opens the day). **Timelines never crowd:** Today's schedule uses a fixed width per hour (104px), scrolls sideways inside its card when needed, opens centred on the now-line and keeps the doctor column pinned.
+- **One page header.** `PageHeader`: an optional `back` link above (sub-pages always use it: `‹ Settings`), the 22px title and quiet context (date, branch) on the start side, the page's actions on the end side, a hairline under it and 24px below. One filled (brand) button per screen; every other action is outlined or plain text.
+- **Summary strip.** Numbers that belong together (Today, Finance, Cash box, the patient record) sit in one bordered block divided by hairlines, not in separate cards. Zero values are muted.
+- **Lists.** Repeated items are rows in one bordered block (settings index, specialty, services, patients). Settings pages share one width (`narrow="lg"`) and one order: back link, title, content, save bar.
+- **Language switch.** `LanguageSwitch` (`src/components/language-switch.tsx`) is a plain text link naming the other language in itself («English» / «العربية»), keeps the page and its query string. It sits in the staff and admin sidebar footers, the phone top bars, the login page corner and the public booking pages (`book/layout.tsx`). The language is in the URL (Arabic has no prefix, English is `/en`). A signed-in person's choice is also saved on their account (`users.locale`, via `saveLocaleAction`), and sign-in opens in the saved language whichever language the login page was in; with no saved choice it stays in the page's language.
+- **Chosen layouts (2026-11-30).** Today: summary strip and queue on top, then **Coming | Reminders as tabs** (`/?tab=reminders`). Patient record: alerts, then a **four-cell summary strip** (next, last, balance, phone/sex/age) above full-width scrollable tabs. Calendar day: solid brand block for the visit in session, grey for completed. Finance: three tabs (**Overview | Expenses and bills | Reports**, `/finance?month=…&tab=expenses|reports`) under the summary strip.
+- **Calendar views.** Day (hour grid at 108px per hour with faint half-hour lines, one-line blocks for short visits, a single "my day" list on phones), week (list per day) and **month** (seven columns starting Saturday, count and first three appointments per day, dots on phones, closed days hatched). **A click or tap on a day with appointments opens a small window** (`DayPeek`: the day's list, an "Open the day" button and Close; Escape or a click outside also closes; a bottom sheet on phones). On a mouse, pointing at the cell shows the same list as a hover card, which steps aside once the window is open. An empty day is a plain link to the day. **Timelines never crowd:** Today's schedule uses a fixed width per hour (104px), scrolls sideways inside its card when needed, opens centred on the now-line and keeps the doctor column pinned.
 - **Rhythm.** 4px grid; 40px between page sections, 24px under the page header, list rows 56px, form rows 44px.
 
 - **App shell** (every staff screen): on desktop a 256px **sidebar at the start edge**: clinic mark and name, the primary action «موعد جديد» (`N`), the role-based menu with line icons (one set, 18px, 1.5 stroke, `components/ui/icons.tsx`), and at the bottom the signed-in person with their role, security and sign out. On phones: a slim top bar (clinic, «+», person and role) and a **bottom tab bar** with the same menu. Page background is the warm `--surface-3`; content sits in white **cards** (`components/ui/card.tsx`: hairline, 14px radius, no shadow, header 56px, content padding 20px).
@@ -146,5 +151,7 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Public booking + confirmation | `#artboard-BookingPick`, `#artboard-BookingDone` | patients |
 | Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
 | Patient side panel | drawn in chat; spec in `PLAN.md` §7 | all staff (content by role) |
+| Settings (index grouped: Clinic, Services and booking, People and data) and its sub-pages | not on the canvas; follows Layout above | owner |
+| Online booking (numbered steps 1 service, 2 time, 3 details; only open times are listed) | `#artboard-BookingPick` | patients |
 
 Still to design: settings (clinic, hours, services, WhatsApp templates and timing), team invite, physio pack screens, the doctor's phone view "my day", printables (invoice, receipt, prescription, treatment plan).

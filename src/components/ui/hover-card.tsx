@@ -22,12 +22,15 @@ export function HoverCard({
   children,
   tap = false,
   disabled = false,
+  suppressed = false,
 }: {
   content: ReactNode;
   children: ReactNode;
   /** Open on tap for touch pointers. Leave off when a tap already does something (a link, a button). */
   tap?: boolean;
   disabled?: boolean;
+  /** Hide the card while something else (a window opened from the same trigger) is on screen. */
+  suppressed?: boolean;
 }) {
   const id = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -98,7 +101,9 @@ export function HoverCard({
         aria-describedby={open ? id : undefined}
         onPointerEnter={(e) => e.pointerType === "mouse" && openSoon(OPEN_DELAY_MS)}
         onPointerLeave={(e) => e.pointerType === "mouse" && closeSoon(CLOSE_DELAY_MS)}
-        onFocus={() => {
+        onFocus={(e) => {
+          // Keyboard focus only: a mouse click or tap also focuses, and must not pop the card up.
+          if (!(e.target as HTMLElement).matches(":focus-visible")) return;
           clear();
           setOpen(true);
         }}
@@ -111,6 +116,7 @@ export function HoverCard({
         {children}
       </div>
       {open &&
+        !suppressed &&
         createPortal(
           <div
             ref={card}

@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/components/language-switch";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { brandStyle } from "@/lib/brand";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -13,7 +14,8 @@ export async function generateMetadata() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10">
+      <LanguageSwitch className="absolute end-4 top-4 inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
       <Suspense fallback={<div className="h-[360px] w-full max-w-sm" />}>
         <ClinicLogin />
       </Suspense>

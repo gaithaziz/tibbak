@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/components/language-switch";
 import { brandStyle } from "@/lib/brand";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -130,6 +131,7 @@ export async function StaffShell({
               icon={<Icon name="logout" size={16} />}
               className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
+            <LanguageSwitch className="flex h-9 items-center rounded-control pe-3 ps-10 text-[14px] text-muted hover:bg-surface-3 hover:text-ink" />
             <Pwa />
           </div>
         </div>
@@ -152,6 +154,7 @@ export async function StaffShell({
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium text-ink">{ctx.user.name}</span> · {tRoles(ctx.member.role)}
             </span>
+            <LanguageSwitch className="inline-flex h-9 items-center px-2 text-ink-2 hover:text-ink" />
             <Link
               href="/account/security"
               aria-label={t("security")}

@@ -7,7 +7,6 @@ import { PackPicker } from "@/features/packs/pack-picker";
 import { ClinicForm } from "@/features/settings/clinic-form";
 import { getIdentity } from "@/features/settings/clinic";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 
@@ -32,14 +31,7 @@ export default function ClinicSettingsPage() {
           const initial = await withTenant(ctx.clinic.id, (tx) => getIdentity(tx, actor));
           return (
             <Page narrow="lg">
-              <PageHeader
-                title={t("title")}
-                actions={
-                  <Link href="/settings" className="text-muted hover:underline">
-                    {t("back")}
-                  </Link>
-                }
-              />
+              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
               <div className="flex flex-col gap-4">
                 <Card bodyClassName="p-5 sm:p-6">
                   <ClinicForm initial={initial} />

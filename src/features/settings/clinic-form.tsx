@@ -192,7 +192,7 @@ export function ClinicForm({ initial }: { initial: Initial }) {
               aria-label={t("color")}
               value={f.brandColor}
               onChange={(e) => set("brandColor", e.target.value)}
-              className="size-11 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
+              className="size-11 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
             />
           </div>
           <p className="text-[13px] text-muted">

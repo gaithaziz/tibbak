@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
+import { FINANCE_TABS, FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
 import { financeMonth, monthKeyOf, ownIncome, recurringFor, reports } from "@/features/finance/service";
 import { PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -19,7 +19,9 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
       <StaffGate active="finance" allowed={(ctx) => Boolean(grantOf(ctx.member, "finance.view"))}>
         {async (ctx, locale) => {
           const now = new Date();
-          const raw = (await searchParams).month;
+          const sp = await searchParams;
+          const raw = sp.month;
+          const tab = FINANCE_TABS.find((k) => k === sp.tab) ?? "overview";
           const month = monthKeyOf(typeof raw === "string" ? raw : undefined, now);
           const actor = {
             clinicId: ctx.clinic.id,
@@ -47,6 +49,7 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
               recurring={recurring}
               locale={locale}
               today={dateKeyOf(now)}
+              tab={tab}
             />
           );
         }}

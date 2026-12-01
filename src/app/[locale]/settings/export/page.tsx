@@ -4,7 +4,6 @@ import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { ExportPanel } from "@/features/export/export-panel";
 import { listExports } from "@/features/export/service";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 import { isStorageConfigured } from "@/server/storage";
@@ -29,10 +28,7 @@ export default function ExportPage() {
           const list = await withTenant(ctx.clinic.id, (tx) => listExports(tx, actor));
           return (
             <Page narrow="lg">
-              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
-                ‹ {t("back")}
-              </Link>
-              <PageHeader title={t("title")} />
+              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
               <ExportPanel
                 storageReady={isStorageConfigured()}
                 exports={list.map((e) => ({

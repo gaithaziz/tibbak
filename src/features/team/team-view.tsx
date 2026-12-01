@@ -81,7 +81,7 @@ export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   if (created)
     return (
-      <div className="flex flex-col gap-3 p-5">
+      <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <OneTime email={created.email} password={created.password} />
         <div>
           <button
@@ -100,7 +100,7 @@ export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
     );
   if (!open)
     return (
-      <div className="p-5">
+      <div className="flex justify-end">
         <button type="button" className={primary} onClick={() => setOpen(true)}>
           {t("add")}
         </button>
@@ -108,7 +108,7 @@ export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
     );
   return (
     <form
-      className="grid gap-4 p-5 sm:grid-cols-2"
+      className="grid gap-4 rounded-card border border-line bg-surface p-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         run(
@@ -200,7 +200,7 @@ export function MemberRow({ row, isSelf }: { row: Row; isSelf: boolean }) {
           {row.email}
         </span>
         {disabled && (
-          <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] text-muted">
+          <span className="rounded-chip bg-surface-2 px-2.5 py-0.5 text-[13px] text-muted">
             {t("disabled")}
           </span>
         )}

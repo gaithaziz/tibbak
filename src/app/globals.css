@@ -64,11 +64,12 @@
   --font-sans: var(--font-plex-arabic), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --font-num: var(--font-alexandria), var(--font-plex-arabic), ui-sans-serif, sans-serif;
 
-  --radius-chip: 5px;
-  --radius-control: 8px;
-  --radius-button: 10px;
-  --radius-card: 14px;
-  --radius-dialog: 16px;
+  /* Flat and square-ish: only chips, avatars and toggles are fully round (docs/DESIGN.md › Shape and space). */
+  --radius-chip: 4px;
+  --radius-control: 4px;
+  --radius-button: 6px;
+  --radius-card: 6px;
+  --radius-dialog: 8px;
 }
 
 /* All numbers (times, amounts, counts, dates) use Alexandria with tabular figures. */
@@ -87,6 +88,12 @@ body {
   /* Arabic looks smaller than Latin at the same size: body 15, captions never below 13 (the scale is one step up). */
   font-size: 15px;
   line-height: 1.6;
+}
+
+/* Native checkboxes and radios take the clinic colour instead of the browser's bright blue. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brand);
 }
 
 :focus-visible {

@@ -309,6 +309,13 @@
       "when": 1796031204575,
       "tag": "0043_data_exports_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796060950651,
+      "tag": "0044_user_locale",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,7 @@ const TONE: Record<ClinicStatus, string> = {
 export async function StatusBadge({ status }: { status: ClinicStatus }) {
   const t = await getTranslations("Admin.status");
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-medium ${TONE[status]}`}>
+    <span className={`inline-flex rounded-chip px-2.5 py-0.5 text-[13px] font-medium ${TONE[status]}`}>
       {t(status)}
     </span>
   );
@@ -51,9 +51,9 @@ export async function ClinicsView({ rows, locale }: { rows: ClinicRow[]; locale:
           </Link>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-card border border-line bg-surface max-lg:[&>*:nth-child(n+3)]:border-t max-lg:[&>*:nth-child(even)]:border-s max-lg:[&>*]:border-line lg:grid-cols-4 lg:[&>*+*]:border-s lg:[&>*+*]:border-line">
         {tiles.map((x) => (
-          <div key={x.label} className="rounded-card border border-line bg-surface px-5 py-4">
+          <div key={x.label} className="px-5 py-4">
             <p className="text-[14px] text-muted">{x.label}</p>
             <p className={`mt-1 text-[28px] font-semibold ${x.warn && x.value > 0 ? "text-amber-text" : ""}`}>
               <span className="num">{formatNumber(x.value, locale)}</span>

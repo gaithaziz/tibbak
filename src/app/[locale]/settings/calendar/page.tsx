@@ -5,7 +5,6 @@ import { getBookingOptions } from "@/features/appointments/service";
 import { CalendarSettings } from "@/features/calendar/calendar-settings";
 import { listRooms, loadBlockRules, memberHoursMap } from "@/features/calendar/service";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { Link } from "@/i18n/navigation";
 import { dateKeyOf } from "@/lib/tz";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
@@ -41,10 +40,7 @@ export default function CalendarSettingsPage() {
           });
           return (
             <Page narrow="lg">
-              <Link href="/settings" className="text-[14px] text-muted hover:text-ink">
-                ‹ {t("back")}
-              </Link>
-              <PageHeader title={t("title")} />
+              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
               <CalendarSettings
                 rooms={data.rooms}
                 practitioners={data.practitioners}

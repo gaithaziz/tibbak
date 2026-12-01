@@ -33,13 +33,9 @@ export default function DebtsPage() {
           return (
             <Page narrow="lg">
               <PageHeader
+                back={{ href: "/finance", label: t("title") }}
                 title={t("debtsList")}
                 meta={m(d.totalFils)}
-                actions={
-                  <Link href="/finance" className="text-[15px] font-medium text-brand hover:underline">
-                    {t("title")}
-                  </Link>
-                }
               />
               {d.list.length === 0 ? (
                 <p className="text-muted">{t("noDebts")}</p>

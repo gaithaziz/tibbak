@@ -36,20 +36,24 @@ export default function CashboxPage() {
             <Page narrow="md">
               <PageHeader title={t("title")} meta={formatDate(now, locale, { weekday: true })} />
 
-              <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
-                  <div key={k} className="rounded-card border border-line bg-surface px-4 py-3">
-                    <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
-                    <dd className="num mt-1 whitespace-nowrap text-[20px] font-semibold leading-tight">
-                      {m(box.totals[k])}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-4 flex items-baseline justify-between rounded-card bg-surface-2 px-4 py-3 text-[15px]">
-                {t("collected")}
-                <span className="num text-[20px] font-semibold">{m(box.collectedFils)}</span>
-              </p>
+              <section className="rounded-card border border-line bg-surface" aria-label={t("collected")}>
+                <p className="flex items-baseline justify-between border-b border-line px-4 py-3 text-[15px]">
+                  {t("collected")}
+                  <span className="num text-[24px] font-semibold">{m(box.collectedFils)}</span>
+                </p>
+                <dl className="grid grid-cols-2 sm:grid-cols-4 sm:[&>*+*]:border-s sm:[&>*+*]:border-line">
+                  {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
+                    <div key={k} className="px-4 py-3">
+                      <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
+                      <dd
+                        className={`num mt-1 whitespace-nowrap text-[18px] font-semibold leading-tight ${box.totals[k] === 0 ? "text-faint" : ""}`}
+                      >
+                        {m(box.totals[k])}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
               {box.closed ? (
                 <section

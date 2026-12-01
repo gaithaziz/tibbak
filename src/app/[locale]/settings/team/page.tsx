@@ -5,7 +5,6 @@ import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { listTeam } from "@/features/team/service";
 import { AddMemberForm, MemberRow } from "@/features/team/team-view";
-import { Link } from "@/i18n/navigation";
 import { formatNumber } from "@/lib/format";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
@@ -31,8 +30,9 @@ export default function TeamPage() {
           const { rows, seats } = await withTenant(ctx.clinic.id, (tx) => listTeam(tx, actor));
           const seatsFull = seats.limit !== null && seats.used >= seats.limit;
           return (
-            <Page narrow="xl">
+            <Page narrow="lg">
               <PageHeader
+                back={{ href: "/settings", label: t("back") }}
                 title={t("title")}
                 meta={
                   <span>
@@ -42,16 +42,9 @@ export default function TeamPage() {
                     })}
                   </span>
                 }
-                actions={
-                  <Link href="/settings" className="text-muted hover:underline">
-                    {t("back")}
-                  </Link>
-                }
               />
               <div className="flex flex-col gap-4">
-                <Card>
-                  <AddMemberForm seatsFull={seatsFull} />
-                </Card>
+                <AddMemberForm seatsFull={seatsFull} />
                 <Card title={t("members")} count={formatNumber(rows.length, locale)}>
                   <ul>
                     {rows.map((r) => (

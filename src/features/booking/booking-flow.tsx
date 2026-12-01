@@ -97,32 +97,45 @@ export function BookingFlow({
       }}
     >
       <section className={card} aria-label={t("service")}>
-        <h2 className="mb-3 text-[17px] font-semibold">{t("service")}</h2>
-        <div className="grid grid-cols-2 gap-2">
+        <h2 className="mb-3 flex items-center gap-2 text-[17px] font-semibold">
+          <span className="num grid size-6 place-items-center rounded-full bg-surface-2 text-[13px] font-medium text-muted">
+            {formatNumber(1, locale)}
+          </span>
+          {t("service")}
+        </h2>
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-control border border-line-strong">
           {services.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={s.id === serviceId}
-              onClick={() => {
-                setServiceId(s.id);
-                setStart(null);
-              }}
-              className={`min-h-16 rounded-card border px-3 py-2.5 text-start ${s.id === serviceId ? "border-brand bg-brand-tint" : "border-line-strong hover:bg-surface-2"}`}
-            >
-              <span className="block text-[16px] font-medium">{label(s)}</span>
-              <span className="num block text-[14px] text-muted">
-                {t("minutes", { n: formatNumber(s.durationMin, locale) })}
-              </span>
-              <span className="num block text-[14px] text-muted">{formatMoney(s.priceFils, locale)}</span>
-            </button>
+            <li key={s.id}>
+              <button
+                type="button"
+                aria-pressed={s.id === serviceId}
+                onClick={() => {
+                  setServiceId(s.id);
+                  setStart(null);
+                }}
+                className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
+              >
+                <span className="min-w-0 flex-1 text-[16px] font-medium">{label(s)}</span>
+                <span className="num shrink-0 text-[14px] text-muted">
+                  {t("minutes", { n: formatNumber(s.durationMin, locale) })}
+                </span>
+                <span className="num w-16 shrink-0 text-end text-[15px]">
+                  {formatMoney(s.priceFils, locale)}
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       {service && (
         <section className={card} aria-label={t("when")}>
-          <h2 className="mb-3 text-[17px] font-semibold">{t("when")}</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-[17px] font-semibold">
+            <span className="num grid size-6 place-items-center rounded-full bg-surface-2 text-[13px] font-medium text-muted">
+              {formatNumber(2, locale)}
+            </span>
+            {t("when")}
+          </h2>
           {doctors.length > 1 && (
             <label className="mb-4 flex flex-col gap-1.5">
               <span className="text-[14px] font-medium">{t("doctor")}</span>
@@ -155,7 +168,12 @@ export function BookingFlow({
 
       {service && start && (
         <section className={card} aria-label={t("you")}>
-          <h2 className="mb-3 text-[17px] font-semibold">{t("you")}</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-[17px] font-semibold">
+            <span className="num grid size-6 place-items-center rounded-full bg-surface-2 text-[13px] font-medium text-muted">
+              {formatNumber(3, locale)}
+            </span>
+            {t("you")}
+          </h2>
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-[14px] font-medium">{t("name")}</span>

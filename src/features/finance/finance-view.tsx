@@ -12,15 +12,19 @@ import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from 
 const section = "rounded-card border border-line bg-surface p-5";
 const h2 = "text-[17px] font-semibold";
 
-function MonthNav({ month, locale }: { month: string; locale: Locale }) {
+export const FINANCE_TABS = ["overview", "expenses", "reports"] as const;
+export type FinanceTab = (typeof FINANCE_TABS)[number];
+
+function MonthNav({ month, locale, tab }: { month: string; locale: Locale; tab?: FinanceTab }) {
   const at = (k: string) => new Date(`${k}-15T12:00:00Z`);
   const label = formatMonth(at(month), locale);
   const prev = addMonths(`${month}-01`, -1).slice(0, 7);
   const next = addMonths(`${month}-01`, 1).slice(0, 7);
+  const suffix = tab && tab !== "overview" ? `&tab=${tab}` : "";
   return (
     <nav className="flex items-center gap-2" aria-label={label}>
       <Link
-        href={`/finance?month=${prev}`}
+        href={`/finance?month=${prev}${suffix}`}
         className="rounded-button border border-line px-3 py-1.5 hover:bg-surface-2"
         aria-label="‹"
       >
@@ -28,7 +32,7 @@ function MonthNav({ month, locale }: { month: string; locale: Locale }) {
       </Link>
       <span className="num min-w-[5rem] text-center font-medium">{label}</span>
       <Link
-        href={`/finance?month=${next}`}
+        href={`/finance?month=${next}${suffix}`}
         className="rounded-button border border-line px-3 py-1.5 hover:bg-surface-2"
         aria-label="›"
       >
@@ -90,9 +94,7 @@ function Change({
 
 function Tile({ label, children, warn }: { label: string; children: React.ReactNode; warn?: boolean }) {
   return (
-    <div
-      className={`rounded-card border px-5 py-4 ${warn ? "border-amber-text/30 bg-amber-bg" : "border-line bg-surface"}`}
-    >
+    <div className={`px-5 py-4 ${warn ? "bg-amber-bg" : ""}`}>
       <p className="text-[14px] text-muted">{label}</p>
       {children}
     </div>
@@ -153,12 +155,14 @@ export async function FinanceView({
   recurring,
   locale,
   today,
+  tab = "overview",
 }: {
   data: FinanceMonth;
   reports: Reports;
   recurring: RecurringDue[];
   locale: Locale;
   today: string;
+  tab?: FinanceTab;
 }) {
   const t = await getTranslations("Finance");
   const te = await getTranslations("Finance.expenses");
@@ -174,7 +178,7 @@ export async function FinanceView({
         title={t("title")}
         actions={
           <>
-            <MonthNav month={data.month} locale={locale} />
+            <MonthNav month={data.month} locale={locale} tab={tab} />
             <a
               href={`/api/finance/export?month=${data.month}`}
               className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
@@ -185,7 +189,7 @@ export async function FinanceView({
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-card border border-line bg-surface max-lg:[&>*:nth-child(n+3)]:border-t max-lg:[&>*:nth-child(even)]:border-s max-lg:[&>*]:border-line lg:grid-cols-4 lg:[&>*+*]:border-s lg:[&>*+*]:border-line">
         <Tile label={t("income")}>
           <p className="num mt-1 text-[26px] font-semibold">{m(data.incomeFils)}</p>
           <Change now={data.incomeFils} before={data.prevIncomeFils} locale={locale} good="up" />
@@ -211,235 +215,268 @@ export async function FinanceView({
         </Tile>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className={`${section} lg:col-span-2`} aria-label={t("weekly")}>
-          <h2 className={`${h2} mb-4`}>{t("weekly")}</h2>
-          <WeekBars
-            weeks={data.weeks}
-            locale={locale}
-            labels={{ income: t("income"), expenses: t("expensesTotal") }}
-          />
-        </section>
-
-        <section className={section} aria-label={t("cashToday")}>
-          <h2 className={h2}>{t("cashToday")}</h2>
-          <p className="num mt-3 text-[24px] font-semibold">{m(data.cashToday.expectedFils)}</p>
-          <p className="mt-1 text-[14px] text-muted">{data.cashToday.closed ? t("closed") : t("open")}</p>
+      <nav
+        aria-label={t("tabs.tabsLabel")}
+        className="mb-6 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
+      >
+        {FINANCE_TABS.map((k) => (
           <Link
-            href="/cashbox"
-            className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
+            key={k}
+            href={k === "overview" ? `/finance?month=${data.month}` : `/finance?month=${data.month}&tab=${k}`}
+            aria-current={tab === k ? "page" : undefined}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
-            {data.cashToday.closed ? t("openCashbox") : t("closeCashbox")}
+            {t(`tabs.${k}`)}
           </Link>
-        </section>
+        ))}
+      </nav>
 
-        <section className={section} aria-label={t("byDoctor")}>
-          <h2 className={`${h2} mb-3`}>{t("byDoctor")}</h2>
-          <p className="mb-3 text-[13px] text-muted">{t("byDoctorNote")}</p>
-          {data.byDoctor.length === 0 ? (
-            <p className="text-muted">{t("none")}</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {data.byDoctor.map((d) => (
-                <li key={d.memberId ?? "other"}>
-                  <div className="flex justify-between gap-2 text-[15px]">
-                    <span>{d.name ?? t("otherLines")}</span>
-                    <span className="num font-medium">{m(d.fils)}</span>
-                  </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-surface-2">
-                    <div
-                      className="h-1.5 rounded-full bg-brand"
-                      style={{ width: `${(d.fils / topDoctor) * 100}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className={`${section} lg:col-span-2`} aria-label={t("debtsList")}>
-          <h2 className={`${h2} mb-3`}>{t("debtsList")}</h2>
-          {data.debts.list.length === 0 ? (
-            <p className="text-muted">{t("noDebts")}</p>
-          ) : (
-            <table className="w-full text-[15px]">
-              <tbody>
-                {data.debts.list.map((r, i) => (
-                  <tr key={r.patientId} className="border-b border-line-soft last:border-0">
-                    <td className="py-2.5">
-                      <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
-                        {r.name}
-                      </Link>
-                    </td>
-                    <td className={`num py-2.5 text-muted ${i === 0 ? "text-amber-text" : ""}`}>
-                      {t("since", { date: formatDate(r.since, locale) })}
-                    </td>
-                    <td className="num py-2.5 text-end font-medium">{m(r.fils)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {data.debts.list.length > 0 && (
-            <Link
-              href="/finance/debts"
-              className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
-            >
-              {t("allDebts")}
-            </Link>
-          )}
-        </section>
-      </div>
-
-      <section className="mt-6" aria-label={tr("title")}>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <h2 className={h2}>{tr("title")}</h2>
-          <div className="ms-auto">
-            <AddRecurringForm />
+      {tab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <section className={`${section} lg:col-span-2`} aria-label={t("weekly")}>
+            <h2 className={`${h2} mb-4`}>{t("weekly")}</h2>
+            <WeekBars
+              weeks={data.weeks}
+              locale={locale}
+              labels={{ income: t("income"), expenses: t("expensesTotal") }}
+            />
+          </section>
+          <div className="flex flex-col gap-4">
+            <section className={section} aria-label={t("cashToday")}>
+              <h2 className={h2}>{t("cashToday")}</h2>
+              <p className="num mt-3 text-[24px] font-semibold">{m(data.cashToday.expectedFils)}</p>
+              <p className="mt-1 text-[14px] text-muted">{data.cashToday.closed ? t("closed") : t("open")}</p>
+              <Link
+                href="/cashbox"
+                className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
+              >
+                {data.cashToday.closed ? t("openCashbox") : t("closeCashbox")}
+              </Link>
+            </section>
+            <section className={section} aria-label={t("byDoctor")}>
+              <h2 className={`${h2} mb-3`}>{t("byDoctor")}</h2>
+              <p className="mb-3 text-[13px] text-muted">{t("byDoctorNote")}</p>
+              {data.byDoctor.length === 0 ? (
+                <p className="text-muted">{t("none")}</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {data.byDoctor.map((d) => (
+                    <li key={d.memberId ?? "other"}>
+                      <div className="flex justify-between gap-2 text-[15px]">
+                        <span>{d.name ?? t("otherLines")}</span>
+                        <span className="num font-medium">{m(d.fils)}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-surface-2">
+                        <div
+                          className="h-1.5 rounded-full bg-brand"
+                          style={{ width: `${(d.fils / topDoctor) * 100}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+          <div className="lg:col-span-3">
+            <section className={`${section}`} aria-label={t("debtsList")}>
+              <h2 className={`${h2} mb-3`}>{t("debtsList")}</h2>
+              {data.debts.list.length === 0 ? (
+                <p className="text-muted">{t("noDebts")}</p>
+              ) : (
+                <table className="w-full text-[15px]">
+                  <tbody>
+                    {data.debts.list.map((r, i) => (
+                      <tr key={r.patientId} className="border-b border-line-soft last:border-0">
+                        <td className="py-2.5">
+                          <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
+                            {r.name}
+                          </Link>
+                        </td>
+                        <td className={`num py-2.5 text-muted ${i === 0 ? "text-amber-text" : ""}`}>
+                          {t("since", { date: formatDate(r.since, locale) })}
+                        </td>
+                        <td className="num py-2.5 text-end font-medium">{m(r.fils)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {data.debts.list.length > 0 && (
+                <Link
+                  href="/finance/debts"
+                  className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
+                >
+                  {t("allDebts")}
+                </Link>
+              )}
+            </section>
           </div>
         </div>
-        <Card>
-          {recurring.length === 0 ? (
-            <p className="px-6 py-8 text-center text-muted">{tr("empty")}</p>
-          ) : (
-            <ul>
-              {recurring.map((b) => (
-                <li
-                  key={b.id}
-                  className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0 ${b.active ? "" : "text-faint"}`}
-                >
-                  <span className="num w-24 text-muted">
-                    {formatDate(new Date(`${b.dueDate}T12:00:00Z`), locale, { withYear: false })}
-                  </span>
-                  <span className="w-28 font-medium">{te(`categories.${b.category}`)}</span>
-                  <span className="min-w-0 flex-1 truncate">{b.note}</span>
-                  <span className="text-[13px]">
-                    {!b.active ? (
-                      tr("stopped")
-                    ) : b.recorded ? (
-                      tr("paid")
-                    ) : b.late ? (
-                      <span className="text-amber-text">{tr("late")}</span>
-                    ) : (
-                      tr("upcoming")
-                    )}
-                  </span>
-                  <RecurringActions id={b.id} month={data.month} active={b.active} recorded={b.recorded} />
-                  <span className="num w-28 text-end font-medium">{m(b.amountFils)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
+      )}
 
-      <section className="mt-6" aria-label={te("title")}>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <h2 className={h2}>{te("title")}</h2>
-          <div className="ms-auto">
-            <ExpenseForm today={today} />
-          </div>
-        </div>
-        <Card>
-          {data.recentExpenses.length === 0 ? (
-            <p className="px-6 py-8 text-center text-muted">{te("empty")}</p>
-          ) : (
-            <ul>
-              {data.recentExpenses.map((e) => (
-                <li
-                  key={e.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0"
-                >
-                  <span className="num w-24 text-muted">
-                    {formatDate(new Date(`${e.date}T12:00:00Z`), locale)}
-                  </span>
-                  <span className="w-28 font-medium">{te(`categories.${e.category}`)}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted">{e.note}</span>
-                  {!e.voided && <ReceiptControl expenseId={e.id} receiptFileId={e.receiptFileId} />}
-                  {e.voided ? (
-                    <span className="text-[13px] text-faint">{te("voided")}</span>
-                  ) : (
-                    <VoidExpenseButton id={e.id} />
-                  )}
-                  <span className={`num font-medium ${e.voided ? "text-faint line-through" : ""}`}>
-                    {m(e.amountFils)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
+      {tab === "expenses" && (
+        <>
+          <section className="mt-6 first:mt-0" aria-label={tr("title")}>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <h2 className={h2}>{tr("title")}</h2>
+              <div className="ms-auto">
+                <AddRecurringForm />
+              </div>
+            </div>
+            <Card>
+              {recurring.length === 0 ? (
+                <p className="px-6 py-8 text-center text-muted">{tr("empty")}</p>
+              ) : (
+                <ul>
+                  {recurring.map((b) => (
+                    <li
+                      key={b.id}
+                      className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0 ${b.active ? "" : "text-faint"}`}
+                    >
+                      <span className="num w-24 text-muted">
+                        {formatDate(new Date(`${b.dueDate}T12:00:00Z`), locale, { withYear: false })}
+                      </span>
+                      <span className="w-28 font-medium">{te(`categories.${b.category}`)}</span>
+                      <span className="min-w-0 flex-1 truncate">{b.note}</span>
+                      <span className="text-[13px]">
+                        {!b.active ? (
+                          tr("stopped")
+                        ) : b.recorded ? (
+                          tr("paid")
+                        ) : b.late ? (
+                          <span className="text-amber-text">{tr("late")}</span>
+                        ) : (
+                          tr("upcoming")
+                        )}
+                      </span>
+                      <RecurringActions
+                        id={b.id}
+                        month={data.month}
+                        active={b.active}
+                        recorded={b.recorded}
+                      />
+                      <span className="num w-28 text-end font-medium">{m(b.amountFils)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
 
-      <section className="mt-8" aria-label={t("reports.title")}>
-        <h2 className={`${h2} mb-3`}>{t("reports.title")}</h2>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className={section}>
-            <h3 className="mb-3 font-medium">{t("reports.visits")}</h3>
-            <dl className="grid grid-cols-3 gap-3 text-[15px]">
-              <div>
-                <dt className="text-[13px] text-muted">{t("reports.completed")}</dt>
-                <dd className="num text-[20px] font-semibold">{formatNumber(reports.completed, locale)}</dd>
+          <section className="mt-6 first:mt-0" aria-label={te("title")}>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <h2 className={h2}>{te("title")}</h2>
+              <div className="ms-auto">
+                <ExpenseForm today={today} />
               </div>
-              <div>
-                <dt className="text-[13px] text-muted">{t("reports.noShowRate")}</dt>
-                <dd className="num text-[20px] font-semibold">
-                  {rate ? (
-                    <span dir="ltr">{formatNumber(Math.round((reports.noShows / rate) * 100), locale)}%</span>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-muted">{t("reports.newPatients")}</dt>
-                <dd className="num text-[20px] font-semibold">{formatNumber(reports.newPatients, locale)}</dd>
-              </div>
-            </dl>
-          </div>
-          <div className={section}>
-            <h3 className="mb-3 font-medium">{t("reports.byService")}</h3>
-            {reports.byService.length === 0 ? (
-              <p className="text-muted">{t("none")}</p>
-            ) : (
-              <ul className="flex flex-col gap-2 text-[15px]">
-                {reports.byService.map((s) => (
-                  <li key={s.name} className="flex justify-between gap-2">
-                    <span className="min-w-0 truncate">
-                      {s.name} <span className="num text-muted">×{formatNumber(s.qty, locale)}</span>
-                    </span>
-                    <span className="num font-medium">{m(s.fils)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className={section}>
-            <h3 className="mb-3 font-medium">{t("reports.closes")}</h3>
-            {reports.cashCloses.length === 0 ? (
-              <p className="text-muted">{t("none")}</p>
-            ) : (
-              <ul className="flex flex-col gap-2 text-[15px]">
-                {reports.cashCloses.map((c) => (
-                  <li key={c.date} className="flex justify-between gap-2">
-                    <span className="num text-muted">
-                      {formatDate(new Date(`${c.date}T12:00:00Z`), locale)}
-                    </span>
-                    <span className={`num font-medium ${c.differenceFils ? "text-amber-text" : ""}`}>
-                      {c.differenceFils === 0 ? (
-                        t("reports.balanced")
+            </div>
+            <Card>
+              {data.recentExpenses.length === 0 ? (
+                <p className="px-6 py-8 text-center text-muted">{te("empty")}</p>
+              ) : (
+                <ul>
+                  {data.recentExpenses.map((e) => (
+                    <li
+                      key={e.id}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0"
+                    >
+                      <span className="num w-24 text-muted">
+                        {formatDate(new Date(`${e.date}T12:00:00Z`), locale)}
+                      </span>
+                      <span className="w-28 font-medium">{te(`categories.${e.category}`)}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted">{e.note}</span>
+                      {!e.voided && <ReceiptControl expenseId={e.id} receiptFileId={e.receiptFileId} />}
+                      {e.voided ? (
+                        <span className="text-[13px] text-faint">{te("voided")}</span>
                       ) : (
-                        <span dir="ltr">{m(c.differenceFils)}</span>
+                        <VoidExpenseButton id={e.id} />
                       )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      <span className={`num font-medium ${e.voided ? "text-faint line-through" : ""}`}>
+                        {m(e.amountFils)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
+        </>
+      )}
+
+      {tab === "reports" && (
+        <section aria-label={t("reports.title")}>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className={section}>
+              <h3 className="mb-3 font-medium">{t("reports.visits")}</h3>
+              <dl className="grid grid-cols-3 gap-3 text-[15px]">
+                <div>
+                  <dt className="text-[13px] text-muted">{t("reports.completed")}</dt>
+                  <dd className="num text-[20px] font-semibold">{formatNumber(reports.completed, locale)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-muted">{t("reports.noShowRate")}</dt>
+                  <dd className="num text-[20px] font-semibold">
+                    {rate ? (
+                      <span dir="ltr">
+                        {formatNumber(Math.round((reports.noShows / rate) * 100), locale)}%
+                      </span>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-muted">{t("reports.newPatients")}</dt>
+                  <dd className="num text-[20px] font-semibold">
+                    {formatNumber(reports.newPatients, locale)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className={section}>
+              <h3 className="mb-3 font-medium">{t("reports.byService")}</h3>
+              {reports.byService.length === 0 ? (
+                <p className="text-muted">{t("none")}</p>
+              ) : (
+                <ul className="flex flex-col gap-2 text-[15px]">
+                  {reports.byService.map((s) => (
+                    <li key={s.name} className="flex justify-between gap-2">
+                      <span className="min-w-0 truncate">
+                        {s.name} <span className="num text-muted">×{formatNumber(s.qty, locale)}</span>
+                      </span>
+                      <span className="num font-medium">{m(s.fils)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className={section}>
+              <h3 className="mb-3 font-medium">{t("reports.closes")}</h3>
+              {reports.cashCloses.length === 0 ? (
+                <p className="text-muted">{t("none")}</p>
+              ) : (
+                <ul className="flex flex-col gap-2 text-[15px]">
+                  {reports.cashCloses.map((c) => (
+                    <li key={c.date} className="flex justify-between gap-2">
+                      <span className="num text-muted">
+                        {formatDate(new Date(`${c.date}T12:00:00Z`), locale)}
+                      </span>
+                      <span className={`num font-medium ${c.differenceFils ? "text-amber-text" : ""}`}>
+                        {c.differenceFils === 0 ? (
+                          t("reports.balanced")
+                        ) : (
+                          <span dir="ltr">{m(c.differenceFils)}</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </Page>
   );
 }

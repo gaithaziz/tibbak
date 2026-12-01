@@ -121,7 +121,8 @@
     "toPayCount": "{n} waiting to pay",
     "nowWith": "With {name}",
     "nextAt": "Next {time}",
-    "noMoreToday": "Nothing more today"
+    "noMoreToday": "Nothing more today",
+    "lists": "Lists"
   },
   "Security": {
     "title": "Security",
@@ -431,6 +432,11 @@
     "export": {
       "title": "Data export",
       "hint": "A full copy of the clinic's data and files"
+    },
+    "groups": {
+      "clinic": "Clinic",
+      "offer": "Services and booking",
+      "people": "People and data"
     }
   },
   "Appointments": {
@@ -587,7 +593,9 @@
     "allRooms": "All rooms",
     "rooms": "Rooms",
     "wholeClinic": "Whole clinic",
-    "allDay": "All day"
+    "allDay": "All day",
+    "openDay": "Open the day",
+    "close": "Close"
   },
   "Billing": {
     "title": "Collect payment",
@@ -774,7 +782,12 @@
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
     "details": "Details",
-    "summary": { "next": "Next visit", "last": "Last visit", "balance": "Balance owed", "none": "—" }
+    "summary": {
+      "next": "Next visit",
+      "last": "Last visit",
+      "balance": "Balance owed",
+      "none": "—"
+    }
   },
   "Reminders": {
     "title": "Reminders to send",
@@ -1360,6 +1373,12 @@
     }
   },
   "Finance": {
+    "tabs": {
+      "overview": "Overview",
+      "expenses": "Expenses and bills",
+      "reports": "Reports",
+      "tabsLabel": "Finance sections"
+    },
     "title": "Finance",
     "ownTitle": "My income",
     "ownIncome": "Value of my visits this month",

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "@/i18n/navigation";
 
 /**
  * One content container for every staff screen, so the left and right edges stay put when you move
@@ -26,19 +27,29 @@ export function PageHeader({
   title,
   meta,
   actions,
+  back,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
+  /** A sub-page's way back: always above the title, always the same style. */
+  back?: { href: string; label: ReactNode };
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-[22px] font-semibold leading-tight">{title}</h1>
-        {meta && <p className="num text-[15px] text-muted">{meta}</p>}
+    <header className="mb-6">
+      {back && (
+        <Link href={back.href} className="mb-2 inline-block text-[14px] text-muted hover:text-ink">
+          ‹ {back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-[22px] font-semibold leading-tight">{title}</h1>
+          {meta && <p className="num text-[15px] text-muted">{meta}</p>}
+        </div>
+        {actions && <div className="ms-auto flex flex-wrap items-center gap-3">{actions}</div>}
       </div>
-      {actions && <div className="ms-auto flex flex-wrap items-center gap-3">{actions}</div>}
-    </div>
+    </header>
   );
 }
 

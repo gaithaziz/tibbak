@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/components/language-switch";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -42,10 +43,11 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
         <div className="border-t border-line-soft p-4">
           <p className="truncate text-[14px] font-medium">{ctx.user.name}</p>
           <p className="truncate text-[13px] text-muted">{t("role")}</p>
+          <LanguageSwitch className="mt-3 flex h-9 items-center rounded-control pe-3 ps-10 text-[14px] text-muted hover:bg-surface-3 hover:text-ink" />
           <SignOutButton
             label={tShell("signOut")}
             icon={<Icon name="logout" size={16} />}
-            className="mt-3 flex h-9 w-full items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+            className="flex h-9 w-full items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
           />
         </div>
       </aside>
@@ -55,6 +57,7 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
             ط
           </span>
           <span className="flex-1 text-[16px] font-semibold">{t("title")}</span>
+          <LanguageSwitch className="inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
           <SignOutButton
             label=""
             icon={<Icon name="logout" size={18} />}
