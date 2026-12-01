@@ -5,8 +5,6 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /** App connection: the `app_user` role, which is subject to row-level security. */
   DATABASE_URL: z.url(),
-  /** Migrations and seeding only: the table-owner role. Never used by the running app. */
-  DATABASE_URL_MIGRATOR: z.url().optional(),
   /** Super-admin only: the platform_admin role (src/features/admin). Optional so clinic-only deployments still start. */
   DATABASE_URL_PLATFORM: z.url().optional(),
   /** Clinics live on <slug>.<APP_BASE_DOMAIN>; super-admin on admin.<APP_BASE_DOMAIN>. */
@@ -18,6 +16,8 @@ const envSchema = z.object({
   S3_BUCKET: z.string().min(1).optional(),
   S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** How many of our own proxies sit in front of the app (Render alone: 1; Cloudflare proxying in front of Render: 2). Rate limits read the visitor's address that many entries from the right of X-Forwarded-For. */
+  CLIENT_IP_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   /** Cloudflare Turnstile on the public booking page. Both set → required; neither → open only outside production. */
   TURNSTILE_SECRET: z.string().min(1).optional(),
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),

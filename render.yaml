@@ -9,18 +9,18 @@ services:
     plan: starter
     autoDeploy: false
     healthCheckPath: /login
-    # Migrations run as the owner role before the new version takes traffic.
-    preDeployCommand: node migrate.cjs
+    # Migrations are NOT run here: they run in the CI deploy job (.github/workflows/ci.yml), so the owner database
+    # password never exists in this service's environment.
     domains:
       - staging.tebbak.online
       - "*.staging.tebbak.online"
     envVars: &env
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false } # app_user, Neon staging branch
-      - { key: DATABASE_URL_MIGRATOR, sync: false } # owner role: pre-deploy migrations only
       - { key: DATABASE_URL_PLATFORM, sync: false } # platform_admin role: super-admin console only
       - { key: BETTER_AUTH_SECRET, generateValue: true }
       - { key: APP_BASE_DOMAIN, value: staging.tebbak.online }
+      - { key: CLIENT_IP_HOPS, value: "1" } # proxies of ours in front of the app; 2 if Cloudflare proxies in front of Render
       - { key: S3_ENDPOINT, sync: false } # R2, EU jurisdiction
       - { key: S3_BUCKET, sync: false }
       - { key: S3_ACCESS_KEY_ID, sync: false }
@@ -35,17 +35,16 @@ services:
     plan: starter
     autoDeploy: false
     healthCheckPath: /login
-    preDeployCommand: node migrate.cjs
     domains:
       - tebbak.online
       - "*.tebbak.online"
     envVars:
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false } # app_user, Neon main
-      - { key: DATABASE_URL_MIGRATOR, sync: false }
       - { key: DATABASE_URL_PLATFORM, sync: false }
       - { key: BETTER_AUTH_SECRET, generateValue: true }
       - { key: APP_BASE_DOMAIN, value: tebbak.online }
+      - { key: CLIENT_IP_HOPS, value: "1" }
       - { key: S3_ENDPOINT, sync: false }
       - { key: S3_BUCKET, sync: false }
       - { key: S3_ACCESS_KEY_ID, sync: false }

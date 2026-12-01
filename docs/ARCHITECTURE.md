@@ -88,6 +88,7 @@ Built (2026-11-29):
   - Setup: confirm password → scan QR (`qrcode`, drawn in the browser) or type the key → confirm a code → save 10 single-use emergency codes (print/download, must tick "saved").
   - Sign-in: password → 6-digit code, or an emergency code; optional "remember this computer for 30 days" (warned against on shared reception computers).
   - Secret and emergency codes are stored encrypted with `BETTER_AUTH_SECRET`; 10 wrong codes lock the account for 15 minutes (plugin defaults).
+- **Rate limits and the visitor's address** (security audit F1, 2026-12-01): the address is read only from `X-Forwarded-For`, counted from the right by `CLIENT_IP_HOPS` (`src/lib/client-ip.ts`); `cf-connecting-ip` and `x-real-ip` are never trusted because a visitor can send them. `/api/auth` goes through `guardAuth` (`src/features/auth/guard.ts`), which replaces the library's address header with ours and adds a per-account limit: 10 wrong passwords per email in 15 minutes, from any address (only failures count). Booking limits use the same address rule.
   - Lost phone with no emergency codes: the super-admin resets it after confirming identity (to build with the super-admin console; audited).
 - **Sign-in, sign-out and setup finish with a full page load** (`window.location.replace`), not `router.replace`: Next 16 keeps visited pages alive in the background, so typed passwords and codes would otherwise survive for the next person on a shared computer.
 - **Never `redirect()` from a server action into a localized page:** `next/root-params` isn't available while an action renders, so next-intl can't find the locale and the page 404s. Sign-out is a client button calling `/api/auth/sign-out`.
@@ -157,12 +158,12 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | staging | `*.staging.tebbak.online`, Neon branch | fake data only |
 | production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
-Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_MIGRATOR`, `DATABASE_URL_PLATFORM`, `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
+Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
 
 ## Deploy
 
 1. **GitHub Actions** (`.github/workflows/ci.yml`): install → lint → typecheck → Vitest (with a Postgres service) → build. Playwright smoke tests join once flows exist.
-2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. A pre-deploy command runs migrations with the migrator role (`DATABASE_URL_MIGRATOR`) before the new version takes traffic. A failed deploy keeps the previous version running.
+2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. Migrations run in the CI deploy job (`scripts/migrate.ts` as the migrator role, secrets `STAGING_DATABASE_URL_MIGRATOR` and `PRODUCTION_DATABASE_URL_MIGRATOR` in GitHub) **before** the deploy hook, so the owner database password is never in Render's environment. A failed migration stops the deploy; a failed deploy keeps the previous version running.
 3. **Domains:** `tebbak.online`, `*.tebbak.online` and `admin.tebbak.online` are added as custom domains on the Render web service; Render issues and renews the certificates (wildcard included). In Cloudflare DNS, follow Render's wildcard instructions: the root domain must point to Render and stay **DNS-only (grey cloud)**, and `_acme-challenge` must not be proxied.
 4. **Staging:** a second Render service + a Neon branch, deployed from a `staging` branch, with fake data only.
 5. **What a non-ops owner does:** create the accounts and payment methods, keep secrets in Render's environment settings (never in the repo), read Sentry alerts, and once before launch rehearse a Neon point-in-time restore (runbook to be written with the deploy step).

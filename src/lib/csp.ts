@@ -5,7 +5,7 @@
  * would need every page rendered per request (Cache Components can't), and per-page hashes can't be known at build time
  * (verified: a strict script-src leaves every page blank). The protection that remains is everything else: scripts and
  * connections only to our own origin, Turnstile and the file-storage host; no framing; no plugins; forms only to
- * ourselves; no `eval`. The code has no `dangerouslySetInnerHTML`, and React escapes everything it renders.
+ * ourselves; no `eval`. The only `dangerouslySetInnerHTML` is the two-step-login QR code, a server-generated SVG of the setup link (no user text); everything else React escapes.
  * Revisit when Next supports hash-based inline script policies.
  */
 export function contentSecurityPolicy(opts: { storageOrigin?: string | null; dev?: boolean }): string {
