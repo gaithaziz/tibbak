@@ -77,12 +77,12 @@ the end of `index.html`.
 
 ## Legal pages
 
-`terms.html`, `privacy.html`, `dpa.html` and `cookies.html` (styled by `legal.css`) are Arabic drafts written from
+`terms.html`, `privacy.html` and `cookies.html` (styled by `legal.css`) are Arabic drafts written from
 how the product works and from Jordan's Personal Data Protection Law No. 24 of 2023. **They are not reviewed by a
 lawyer.** `../docs/LEGAL.md` lists what they assume, what must be true at launch and what only the owner can fill
-in (a registered company, a data protection officer, an email address). The footer links to all four, and the form
+in (a registered company, a data protection officer, an email address). The footer links to all three, and the form
 says that sending a request accepts the terms and privacy policy. The page offers no free trial (removed
-2026-12-01); the terms say a subscription starts when the account is activated and the first period is paid.
+2026-12-01), and the separate data processing agreement page was removed the same day at the owner's request (its key commitments sit in Terms §8). The pages name no hosting or storage companies and no storage country. The terms say a subscription starts when the account is activated and the first period is paid.
 
 ## Not done yet
 

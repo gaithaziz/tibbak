@@ -1,6 +1,15 @@
 # Legal pages: what exists, what was assumed, what is still open
 
-Written 2026-12-01. **These are drafts. A lawyer has not reviewed them and they are not legal advice.** They were
+Written 2026-12-01. **Update, same day: the data processing agreement page (`dpa.html`) was removed at the owner's
+request, and the pages no longer name the hosting and storage companies or the storage country.** The commitments
+that mattered (roles, instructions, confidentiality, security, 24-hour breach notice, help with patient requests,
+return and deletion) now sit in Terms §8 and §11. What this costs: PDPL Art. 9 expects people to be told which
+processors take part in processing their data, and Art. 15 restricts moving data abroad, so each clinic will have to
+say these things to its patients itself, and you should confirm with the lawyer that the public pages may leave
+them out. The sections below that mention the DPA describe the earlier version; the original is in git history
+(commit `5a4d980`).
+
+**These are drafts. A lawyer has not reviewed them and they are not legal advice.** They were
 written from how the product really works (`docs/ARCHITECTURE.md`, `docs/DOMAIN.md`) and from the official English
 text of Jordan's Personal Data Protection Law No. 24 of 2023 (the ministry's translation at
 `modee.gov.jo/EBV4.0/Root_Storage/EN/1/PDP_Law_-_English_Version-_officail_translation.pdf`). The English text is a
@@ -14,8 +23,8 @@ stated to prevail. The pages are built from the drafts in the page files themsel
 | Page | File | Covers |
 |---|---|---|
 | Terms of use | `landing/terms.html` | the service, accounts, plans and payment, late payment and suspension (the lifecycle in DOMAIN), cancellation and refunds, data ownership, acceptable use, WhatsApp, ending the subscription, liability, governing law |
-| Privacy policy | `landing/privacy.html` | what is collected from visitors, leads, clinic staff and (as processor) patients; legal basis; the list of processors; where data is stored; security; retention; the rights in Art. 4; breaches |
-| Data processing agreement | `landing/dpa.html` | the clinic is the controller and TebbDesk the processor; instructions; each side's duties; the sub-processor list; breach notice; end-of-subscription return and deletion; the security annex |
+| Privacy policy | `landing/privacy.html` | what is collected from visitors, leads, clinic staff and (as processor) patients; legal basis; sharing (by category, no names); security; retention; the rights in Art. 4; breaches |
+| ~~Data processing agreement~~ | removed | its key commitments are in Terms §8 and §11 |
 | Cookies | `landing/cookies.html` | the landing page uses none (no cookies, no local storage, no analytics); what the app uses |
 
 The lead form (`landing/index.html`) says that sending a request accepts the terms and privacy policy.
