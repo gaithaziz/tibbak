@@ -14,6 +14,7 @@ export type PendingDto = {
   patientName: string;
   patientPhone: string;
   newPatient: boolean;
+  bookedName: string | null;
   serviceNameAr: string;
   practitionerName: string;
 };
@@ -56,6 +57,11 @@ export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
                   </span>{" "}
                   · {r.serviceNameAr} · {r.practitionerName}
                 </span>
+                {r.bookedName && (
+                  <span className="mt-1 me-2 inline-block rounded-chip bg-surface px-2 py-0.5 text-[12px] text-amber-text">
+                    {t("bookedAs", { name: r.bookedName })}
+                  </span>
+                )}
                 {r.newPatient && (
                   <span className="mt-1 inline-block rounded-chip bg-surface px-2 py-0.5 text-[12px] text-amber-text">
                     {t("newPatient")}

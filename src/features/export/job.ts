@@ -53,6 +53,7 @@ export const EXCLUDED: Record<string, string> = {
   subscription_payments: "the clinic's billing with Tebbak, kept by the platform",
   support_grants: "platform support sessions, kept by the platform",
   data_exports: "this feature's own bookkeeping",
+  whatsapp_connections: "holds an encrypted access token: credentials are never exported",
 };
 
 /** Columns never exported: secrets and internal paths. */

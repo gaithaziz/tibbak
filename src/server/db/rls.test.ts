@@ -9,6 +9,7 @@ import {
   auditLog,
   calendarBlocks,
   rooms,
+  whatsappConnections,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -453,5 +454,23 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
         runAsTenant(app, clinicA, (tx) => tx.update(clinics).set(forbidden).where(eq(clinics.id, clinicA))),
       ).rejects.toThrow();
     }
+  });
+  it("keeps a clinic's WhatsApp connection inside that clinic", async () => {
+    await owner.insert(whatsappConnections).values([
+      { clinicId: clinicA, wabaId: "waba-a", phoneNumberId: "pn-a", tokenEncrypted: "v1.x.y.z" },
+      { clinicId: clinicB, wabaId: "waba-b", phoneNumberId: "pn-b", tokenEncrypted: "v1.x.y.z" },
+    ]);
+    const seenByA = await runAsTenant(app, clinicA, (tx) => tx.select().from(whatsappConnections));
+    expect(seenByA.map((r) => r.wabaId)).toEqual(["waba-a"]);
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(whatsappConnections))).toHaveLength(1);
+    // A clinic can't write a connection for another clinic.
+    await expect(
+      runAsTenant(app, clinicA, (tx) =>
+        tx
+          .insert(whatsappConnections)
+          .values({ clinicId: clinicB, wabaId: "x", phoneNumberId: "x", tokenEncrypted: "x" }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from whatsapp_connections where clinic_id in (${clinicA}, ${clinicB})`);
   });
 });

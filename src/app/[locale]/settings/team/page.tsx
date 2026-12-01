@@ -7,6 +7,7 @@ import { listTeam } from "@/features/team/service";
 import { AddMemberForm, MemberRow } from "@/features/team/team-view";
 import { formatNumber } from "@/lib/format";
 import { withTenant } from "@/server/db";
+import { emailAvailable } from "@/server/email";
 import { can } from "@/server/permissions/can";
 
 export async function generateMetadata() {
@@ -44,7 +45,7 @@ export default function TeamPage() {
                 }
               />
               <div className="flex flex-col gap-4">
-                <AddMemberForm seatsFull={seatsFull} />
+                <AddMemberForm seatsFull={seatsFull} emailInvites={emailAvailable()} />
                 <Card title={t("members")} count={formatNumber(rows.length, locale)}>
                   <ul>
                     {rows.map((r) => (

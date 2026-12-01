@@ -19,11 +19,11 @@ How Tebbak is built. Principle: **one boring monolith, one database, no per-clin
 | Calendar | Our own day/week grid (CSS grid). Fallback: DayPilot Lite |
 | Files | Cloudflare R2 (EU jurisdiction) via the S3 API, signed URLs |
 | Jobs | pg-boss (Postgres-backed queue), running **inside the web app process** (started from `instrumentation.ts`) |
-| Email | Resend, behind a small `sendEmail` interface |
+| Email | Resend through its HTTP API (no SDK), behind `sendEmail` in `src/server/email.ts`; without a key it prints to the console outside production and is off in production |
 | WhatsApp | Meta Cloud API as a Tech Provider: Embedded Signup + coexistence |
 | Hosting | **Fully managed, no server to run.** App on **Render** (Frankfurt, one web service from our Dockerfile, auto-deploy from GitHub). Database on **Neon** (Frankfurt). Files on **R2**. Cloudflare for DNS and Turnstile |
 | Cost guardrails | Neon autoscaling max **1 CU** with scale-to-zero when idle; Render plan fixed (Starter $7 → Standard $25); R2 storage capped by plan limits. Expected ~$20–50/month at 50 clinics (PLAN.md §10) |
-| Errors | Sentry (no patient data) |
+| Errors | Sentry (`@sentry/node`, server side only, off without `SENTRY_DSN`; `src/server/monitoring.ts` keeps only the error type, stack and a route or action label, and drops messages, requests, users and breadcrumbs because database errors carry query values) |
 | Tests | Vitest (unit, permissions, RLS against real Postgres), Playwright (flows in AR + EN) |
 
 **Not used, on purpose:** a self-managed server (nobody on the team runs ops), Vercel (per-seat pricing, no in-process jobs, less portable), a separate worker service, Redis, microservices, GraphQL, a separate API server, Kubernetes, paid UI kits, a database per clinic. Add one only with a written reason in `PLAN.md`.
@@ -90,6 +90,7 @@ Built (2026-11-29):
   - Secret and emergency codes are stored encrypted with `BETTER_AUTH_SECRET`; 10 wrong codes lock the account for 15 minutes (plugin defaults).
 - **Rate limits and the visitor's address** (security audit F1, 2026-12-01): the address is read only from `X-Forwarded-For`, counted from the right by `CLIENT_IP_HOPS` (`src/lib/client-ip.ts`); `cf-connecting-ip` and `x-real-ip` are never trusted because a visitor can send them. `/api/auth` goes through `guardAuth` (`src/features/auth/guard.ts`), which replaces the library's address header with ours and adds a per-account limit: 10 wrong passwords per email in 15 minutes, from any address (only failures count). Booking limits use the same address rule.
   - Lost phone with no emergency codes: the super-admin resets it after confirming identity (to build with the super-admin console; audited).
+- **Staff invitations and password reset by email** (M1.4, built 2026-12-01): single-use links in `auth_tokens` (platform table, only the SHA-256 is stored; invitation 72 hours, reset 1 hour; a newer link of the same kind cancels the older one; consumed atomically). The owner's "Add a member" form sends an invitation when email is available (the person chooses their own password; the account starts with a random password nobody sees); otherwise it falls back to the one-time password. "Forgot your password?" on a clinic's sign-in page asks for an email and always answers the same way; a link is sent only to an active member of that clinic (3 per email and 5 per address an hour). Setting a password signs the person out everywhere, keeps two-step login as it was, and is audited (`member.invite_accepted`, `member.password_reset`). Server actions can't read the page language themselves (`getLocale()` is not supported in them), so the forms send it. The super-admin has no email reset: it is recreated with `pnpm db:create-admin` or two-step reset by another admin.
 - **Sign-in, sign-out and setup finish with a full page load** (`window.location.replace`), not `router.replace`: Next 16 keeps visited pages alive in the background, so typed passwords and codes would otherwise survive for the next person on a shared computer.
 - **Never `redirect()` from a server action into a localized page:** `next/root-params` isn't available while an action renders, so next-intl can't find the locale and the page 404s. Sign-out is a client button calling `/api/auth/sign-out`.
 
@@ -158,7 +159,7 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | staging | `*.staging.tebbak.online`, Neon branch | fake data only |
 | production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
-Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
+Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
 
 ## Deploy
 

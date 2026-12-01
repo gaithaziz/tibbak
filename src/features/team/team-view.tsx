@@ -1,10 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import {
   addMemberAction,
+  inviteMemberAction,
   changeRoleAction,
   resetPasswordAction,
   setActiveAction,
@@ -72,17 +73,34 @@ function useAction() {
   return { run, pending, error };
 }
 
-export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
+export function AddMemberForm({
+  seatsFull,
+  emailInvites = false,
+}: {
+  seatsFull: boolean;
+  emailInvites?: boolean;
+}) {
   const t = useTranslations("Team");
   const tr = useTranslations("Roles");
+  const locale = useLocale();
   const { run, pending, error } = useAction();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", email: "", role: "receptionist", isPractitioner: false });
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{
+    email: string;
+    password: string | null;
+    emailSent?: boolean;
+  } | null>(null);
   if (created)
     return (
       <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
-        <OneTime email={created.email} password={created.password} />
+        {created.password === null ? (
+          <p role="status" className={created.emailSent ? "" : "text-amber-text"}>
+            {t(created.emailSent ? "invited" : "inviteNotSent", { email: created.email })}
+          </p>
+        ) : (
+          <OneTime email={created.email} password={created.password} />
+        )}
         <div>
           <button
             type="button"
@@ -111,6 +129,16 @@ export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
       className="grid gap-4 rounded-card border border-line bg-surface p-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
+        if (emailInvites) {
+          run(
+            () => inviteMemberAction({ ...f, locale }),
+            (r) => {
+              const x = r as unknown as { email: string; emailSent: boolean };
+              setCreated({ email: x.email, password: null, emailSent: x.emailSent });
+            },
+          );
+          return;
+        }
         run(
           () => addMemberAction(f),
           (r) => {
@@ -168,7 +196,7 @@ export function AddMemberForm({ seatsFull }: { seatsFull: boolean }) {
       )}
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={pending} className={primary}>
-          {t("create")}
+          {t(emailInvites ? "invite" : "create")}
         </button>
         <button
           type="button"

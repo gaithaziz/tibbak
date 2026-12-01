@@ -4,6 +4,7 @@ import { z } from "zod";
 import { PACK_KEYS } from "@/features/packs";
 import { parseMoneyToFils } from "@/lib/format";
 import { getAdminContext } from "@/server/admin-session";
+import { captureError } from "@/server/monitoring";
 import { platformDb } from "@/server/db/platform";
 import type { Db } from "@/server/db";
 import {
@@ -28,6 +29,7 @@ async function runAdmin<T>(name: string, fn: (db: Db, admin: Admin) => Promise<T
     return await fn(platformDb(), { userId: ctx.user.id });
   } catch (error) {
     console.error(`${name} action failed:`, error instanceof Error ? error.name : "unknown");
+    captureError(error, `admin:${name}`);
     return { ok: false, error: "unknown" };
   }
 }

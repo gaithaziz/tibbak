@@ -364,6 +364,7 @@ export async function createOnlineBooking(
           confirmedAt: pending ? null : now,
           pendingApproval: pending,
           source: "online",
+          bookedName: name,
           reminderOptIn: input.whatsappOptIn,
           manageTokenHash: sha(token),
         })
@@ -517,6 +518,8 @@ export type PendingBooking = {
   patientName: string;
   patientPhone: string;
   newPatient: boolean;
+  /** The name typed when booking, only when it differs from the patient's file name (a phone-number match with another name). */
+  bookedName: string | null;
   serviceNameAr: string;
   practitionerId: string;
   practitionerName: string;
@@ -535,6 +538,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
       patientPhone: patients.phone,
       source: patients.source,
       verified: patients.onlineVerifiedAt,
+      bookedName: appointments.bookedName,
       serviceNameAr: services.nameAr,
       practitionerId: appointments.practitionerId,
       practitionerName: users.name,
@@ -561,6 +565,10 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
     patientName: r.patientName,
     patientPhone: r.patientPhone,
     newPatient: r.source === "online" && r.verified === null,
+    bookedName:
+      r.bookedName && r.bookedName.trim().toLowerCase() !== r.patientName.trim().toLowerCase()
+        ? r.bookedName
+        : null,
     serviceNameAr: r.serviceNameAr,
     practitionerId: r.practitionerId,
     practitionerName: r.practitionerName,

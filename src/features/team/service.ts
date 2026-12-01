@@ -1,6 +1,8 @@
 import { hashPassword } from "better-auth/crypto";
+import { randomBytes } from "node:crypto";
 import { and, count, eq, gt, ne, sql } from "drizzle-orm";
 import { generateOneTimePassword, practitionerLimit } from "@/features/admin/rules";
+import { createToken } from "@/features/auth/tokens";
 import { audit } from "@/server/audit";
 import type { StaffActor } from "@/server/action";
 import type { Tx } from "@/server/db";
@@ -142,6 +144,38 @@ export async function addMember(
     entityId: member.id,
   });
   return { ok: true, email, oneTimePassword: password };
+}
+
+export type InviteResult =
+  | { ok: true; email: string; name: string; token: string; clinicName: string }
+  | { ok: false; error: TeamError };
+
+/**
+ * Adds a person and prepares an email invitation instead of a one-time password: the account is created with a random
+ * password nobody sees, and a single-use link (72 hours) lets them choose their own. The caller sends the email after the
+ * transaction commits. Same rules as `addMember`: owner only, seat limit, and an email that already has an account is
+ * refused with the same vague answer.
+ */
+export async function inviteMember(
+  tx: Tx,
+  actor: StaffActor,
+  input: { name: string; email: string; role: AssignableRole; isPractitioner: boolean },
+): Promise<InviteResult> {
+  const added = await addMember(tx, actor, input);
+  if (!added.ok) return added;
+  const [user] = await tx.select().from(users).where(eq(users.email, added.email));
+  // addMember chose a one-time password that no one will ever be shown: replace it with a random one and let the link set the real one.
+  await tx
+    .update(accounts)
+    .set({ password: await hashPassword(randomBytes(32).toString("base64url")) })
+    .where(eq(accounts.userId, user.id));
+  await tx.update(users).set({ mustChangePassword: false }).where(eq(users.id, user.id));
+  const [clinic] = await tx
+    .select({ nameAr: clinics.nameAr })
+    .from(clinics)
+    .where(eq(clinics.id, actor.clinicId));
+  const token = await createToken(tx, { userId: user.id, kind: "invite", clinicId: actor.clinicId });
+  return { ok: true, email: added.email, name: input.name.trim(), token, clinicName: clinic?.nameAr ?? "" };
 }
 
 async function target(tx: Tx, actor: StaffActor, memberId: string) {

@@ -148,6 +148,7 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Finance month | `#artboard-Finance` | owner, accountant |
 | Settings › roles and permissions | `#artboard-Roles` | owner |
 | Setup wizard (identity step) | `#artboard-Wizard` | owner |
+| Guided setup, `/settings/setup` (all five steps one at a time, each skippable, with the same forms as their settings pages; linked from the Today checklist) | built from the checklist, not on the canvas | owner |
 | Public booking + confirmation | `#artboard-BookingPick`, `#artboard-BookingDone` | patients |
 | Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
 | Patient side panel | drawn in chat; spec in `PLAN.md` §7 | all staff (content by role) |

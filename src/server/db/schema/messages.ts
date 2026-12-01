@@ -36,3 +36,26 @@ export const messages = pgTable(
     tenantIsolation(),
   ],
 );
+
+/**
+ * A clinic's WhatsApp Business connection (Phase 2, docs/ARCHITECTURE.md › WhatsApp). It lives in its own table with its
+ * own row-level security, not in `clinics.settings`, because every app query can read every clinic's `clinics` row
+ * (that is how a clinic is found from its host name). The access token is stored encrypted (`src/server/secrets.ts`);
+ * the plain token is never written to the database, logs or exports.
+ */
+export const whatsappConnections = pgTable(
+  "whatsapp_connections",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    wabaId: text("waba_id").notNull(),
+    phoneNumberId: text("phone_number_id").notNull(),
+    /** AES-256-GCM ciphertext (`v1.<iv>.<tag>.<data>`, base64url), key from WHATSAPP_TOKEN_KEY. */
+    tokenEncrypted: text("token_encrypted").notNull(),
+    status: text("status").$type<"connected" | "revoked" | "error">().notNull().default("connected"),
+    ...timestamps,
+  },
+  (t) => [unique("whatsapp_connections_clinic_uq").on(t.clinicId), tenantIsolation()],
+);

@@ -323,6 +323,27 @@
       "when": 1796098288988,
       "tag": "0045_clinics_column_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796098766488,
+      "tag": "0046_appointment_booked_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796098848862,
+      "tag": "0047_whatsapp_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796098933765,
+      "tag": "0048_auth_tokens",
+      "breakpoints": true
     }
   ]
 }

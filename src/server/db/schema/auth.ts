@@ -1,3 +1,4 @@
+import { uuidv7 } from "../uuid";
 import { bigint, boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
@@ -108,3 +109,28 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
+
+/**
+ * Single-use links sent by email: a staff invitation (72 hours) or a password reset (1 hour). Only the SHA-256 of the
+ * secret is stored, so a copy of the database can't be used to open a link. Platform-level like the tables above;
+ * `issued_clinic_id` says which clinic's address the link was issued for (used for the audit row).
+ */
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"invite" | "reset">().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Not `clinic_id`: this is a platform table, not a tenant table (no RLS). */
+    issuedClinicId: uuid("issued_clinic_id"),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("auth_tokens_user_idx").on(t.userId, t.kind)],
+);

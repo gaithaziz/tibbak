@@ -33,11 +33,11 @@ No critical or high findings. The foundations are strong: tenant isolation is en
 | F4 | **Fixed**: migration `0045_clinics_column_grants.sql` + isolation test. |
 | F5 | **Fixed**: seed refuses non-local databases and takes `DEMO_PASSWORD`; `pnpm db:create-admin` added and run against the local database (creating, refusing a duplicate, refusing a short password). |
 | F6 | **Fixed**: other sessions are signed out; wrong-password guesses limited per user. |
-| F7 | Not changed (by design; optional UI note). |
-| F8 | **Partly fixed**: `permissions: contents: read` added. Pinning actions to hashes and the GitHub environment check remain (runbook item 6). |
-| F9 | Not changed (note for Phase 2). |
+| F7 | **Fixed**: the approval screen shows the name typed when it differs from the matched patient's file (`appointments.booked_name`, migration 0046). |
+| F8 | **Fixed in code**: `permissions: contents: read` and every action pinned to a commit hash. The GitHub environment check remains (runbook item 6). |
+| F9 | **Fixed ahead of Phase 2**: `whatsapp_connections` (migration 0047) with its own row-level security and an AES-256-GCM helper (`src/server/secrets.ts`); never exported. |
 | F10 | **Fixed**: the comment in `src/lib/csp.ts` is corrected. |
-| F11 | Not done: needs the Sentry account and a new dependency; do with the deploy setup. |
+| F11 | **Fixed in code**: `@sentry/node`, off without `SENTRY_DSN`, scrubbed to error type and stack (`src/server/monitoring.ts`). Needs the Sentry account and DSN to receive anything. |
 | F12 | Unchanged (documented decision). |
 
 ## Findings
