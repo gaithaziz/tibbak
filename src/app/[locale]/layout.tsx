@@ -29,10 +29,9 @@ export const metadata: Metadata = {
   title: { default: "طبّ ديسك · TebbDesk", template: "%s · طبّ ديسك" },
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "طبّ ديسك", statusBarStyle: "default" },
-  icons: { apple: "/icons/192" },
 };
 
-export const viewport: Viewport = { themeColor: "#0f5e58" };
+export const viewport: Viewport = { themeColor: "#10303f" };
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

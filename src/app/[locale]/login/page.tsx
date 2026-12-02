@@ -1,3 +1,4 @@
+import { BrandWordmark } from "@/components/brand";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { brandStyle } from "@/lib/brand";
@@ -34,18 +35,23 @@ async function ClinicLogin() {
   const name = locale === "en" && clinic.nameEn ? clinic.nameEn : clinic.nameAr;
 
   return (
-    <div
-      className="w-full max-w-sm rounded-dialog border border-line bg-surface p-7"
-      style={brandStyle(clinic.brandColor)}
-    >
-      <div className="mb-6 flex items-center gap-3">
-        <ClinicMark slug={clinic.slug} logoKey={clinic.logoKey} nameAr={clinic.nameAr} size={40} />
-        <div>
-          <h1 className="text-[18px] font-semibold leading-tight">{name}</h1>
-          <p className="text-[14px] text-muted">{t("subtitle")}</p>
-        </div>
+    <div className="w-full max-w-sm">
+      <div className="mb-5 flex justify-center">
+        <BrandWordmark height={40} />
       </div>
-      <LoginForm emailReset={emailAvailable()} />
+      <div
+        className="w-full rounded-dialog border border-line bg-surface p-7"
+        style={brandStyle(clinic.brandColor)}
+      >
+        <div className="mb-6 flex items-center gap-3">
+          <ClinicMark slug={clinic.slug} logoKey={clinic.logoKey} nameAr={clinic.nameAr} size={40} />
+          <div>
+            <h1 className="text-[18px] font-semibold leading-tight">{name}</h1>
+            <p className="text-[14px] text-muted">{t("subtitle")}</p>
+          </div>
+        </div>
+        <LoginForm emailReset={emailAvailable()} />
+      </div>
     </div>
   );
 }
@@ -54,20 +60,20 @@ async function ClinicLogin() {
 async function AdminLogin() {
   const t = await getTranslations("Admin");
   return (
-    <div
-      className="w-full max-w-sm rounded-dialog border border-line bg-surface p-7"
-      style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
-    >
-      <div className="mb-6 flex items-center gap-3">
-        <span className="inline-flex size-10 items-center justify-center rounded-button bg-ink text-lg font-semibold text-white">
-          ط
-        </span>
-        <div>
+    <div className="w-full max-w-sm">
+      <div className="mb-5 flex justify-center">
+        <BrandWordmark height={40} />
+      </div>
+      <div
+        className="w-full rounded-dialog border border-line bg-surface p-7"
+        style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
+      >
+        <div className="mb-6">
           <h1 className="text-[18px] font-semibold leading-tight">{t("title")}</h1>
           <p className="text-[14px] text-muted">{t("loginSubtitle")}</p>
         </div>
+        <LoginForm allowTrustDevice={false} />
       </div>
-      <LoginForm allowTrustDevice={false} />
     </div>
   );
 }
