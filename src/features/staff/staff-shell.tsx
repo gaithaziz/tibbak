@@ -1,4 +1,5 @@
 import { LanguageSwitch } from "@/components/language-switch";
+import { BrandWordmark } from "@/components/brand";
 import { brandStyle } from "@/lib/brand";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -133,6 +134,9 @@ export async function StaffShell({
             />
             <LanguageSwitch className="flex h-9 items-center rounded-control pe-3 ps-10 text-[14px] text-muted hover:bg-surface-3 hover:text-ink" />
             <Pwa />
+          </div>
+          <div className="mt-3 flex justify-center border-t border-line-soft pt-3 opacity-80">
+            <BrandWordmark height={22} />
           </div>
         </div>
       </aside>

@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand";
 import { LanguageSwitch } from "@/components/language-switch";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
@@ -22,9 +23,7 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
     >
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">
-          <span className="inline-flex size-9 items-center justify-center rounded-control bg-ink text-[17px] font-semibold text-white">
-            ط
-          </span>
+          <BrandMark height={30} />
           <span className="leading-tight">
             <span className="block text-[16px] font-semibold">{t("brand")}</span>
             <span className="block text-[13px] text-muted">{t("title")}</span>
@@ -53,9 +52,7 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3 md:hidden">
-          <span className="inline-flex size-9 items-center justify-center rounded-control bg-ink text-white">
-            ط
-          </span>
+          <BrandMark height={26} />
           <span className="flex-1 text-[16px] font-semibold">{t("title")}</span>
           <LanguageSwitch className="inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
           <SignOutButton

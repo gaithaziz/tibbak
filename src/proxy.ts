@@ -38,6 +38,7 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and files with an extension.
-  matcher: "/((?!api|_next|_vercel|icons|.*\\..*).*)",
+  // Everything except API routes, Next internals, the generated icons (/icon, /apple-icon, /icons/…: a signed-out
+  // visitor's browser asks for them on the login page) and files with an extension.
+  matcher: "/((?!api|_next|_vercel|icons|icon$|apple-icon$|.*\\..*).*)",
 };
