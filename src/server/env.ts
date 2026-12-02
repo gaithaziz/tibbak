@@ -22,7 +22,7 @@ const envSchema = z.object({
   WHATSAPP_TOKEN_KEY: z.string().min(1).optional(),
   /** Resend API key for staff invitations and password resets. Without it, email is printed to the console outside production and unavailable in production. */
   RESEND_API_KEY: z.string().min(1).optional(),
-  /** The sender, e.g. `Tebbak <no-reply@tebbak.online>` (the domain must be verified in Resend). Defaults to no-reply@<APP_BASE_DOMAIN>. */
+  /** The sender, e.g. `Tebbak <no-reply@tebbdesk.com>` (the domain must be verified in Resend). Defaults to no-reply@<APP_BASE_DOMAIN>. */
   EMAIL_FROM: z.string().min(3).max(200).optional(),
   /** Sentry project address for server-side error reports (no patient data is ever sent: src/server/monitoring.ts). Off when unset. */
   SENTRY_DSN: z.url().optional(),

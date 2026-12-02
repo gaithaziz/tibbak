@@ -1,8 +1,8 @@
 /**
  * Which part of Tebbak a request is for, from its Host header (docs/ARCHITECTURE.md › Multi-tenancy).
- *   smile.tebbak.online  → clinic "smile"
- *   admin.tebbak.online  → super-admin
- *   tebbak.online / www  → root (marketing / sign-in)
+ *   smile.app.tebbdesk.com  → clinic "smile"
+ *   admin.app.tebbdesk.com  → super-admin
+ *   app.tebbdesk.com  → root (marketing / sign-in)
  * Locally, *.localhost works in browsers: smile.localhost:3000.
  */
 export type HostTarget =

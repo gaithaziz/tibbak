@@ -23,15 +23,15 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 
 Follow `docs/RUNBOOK.md` › First-time setup.
 
-- [ ] 2.1 Create the Render, Neon, R2 (EU jurisdiction), Cloudflare and Sentry accounts and add payment methods
-- [ ] 2.2 Neon: create the roles `app_user`, `tebbak_migrator`, `platform_admin`; create a `staging` branch; cap autoscaling at 1 CU
-- [ ] 2.3 R2: two private buckets, CORS for the app origins, lifecycle rule for `clinics/*/exports/`
+- [x] 2.1 2026-12-02 Render, Neon, R2, Cloudflare and Resend accounts made (Sentry account made, project and DSN still to do)
+- [x] 2.2 2026-12-02 Neon project `tebbdesk` (EU Frankfurt, Postgres 18; tests run on 17): roles created, `staging` branch migrated, compute fixed at 0.25 CU. The row-level-security tests have not yet been run against Postgres 18
+- [ ] 2.3 R2: buckets `tebbdesk-staging` and `tebbdesk-prod` and CORS done 2026-12-02; **lifecycle rule not possible as written** (see RUNBOOK), needs an app-side cleanup job; access keys still to create
 - [ ] 2.4 Cloudflare Turnstile: one widget for production and one for staging, keys into Render (online booking stays closed in production without them)
 - [ ] 2.5 Resend account and sending-domain DNS (SPF, DKIM, DMARC)
 - [ ] 2.6 Render: deploy from `render.yaml` and type the secrets in the dashboard (never in the repo)
 - [ ] 2.7 GitHub secrets: `RENDER_STAGING_DEPLOY_HOOK`, `RENDER_PRODUCTION_DEPLOY_HOOK`, `STAGING_DATABASE_URL_MIGRATOR`, and `PRODUCTION_DATABASE_URL_MIGRATOR` in the `production` environment. Never put the migrator URLs in Render
-- [ ] 2.8 GitHub: `production` environment with a required reviewer; Settings → Actions → General → Workflow permissions set to read-only
-- [ ] 2.9 Cloudflare DNS: domain and wildcard to Render, DNS-only (grey cloud)
+- [x] 2.8 2026-12-02 GitHub: `production` environment with a required reviewer; workflow permissions read-only
+- [ ] 2.9 Cloudflare DNS: zone added and Hostinger nameservers switched 2026-12-02 (waiting for Active); Google mail records copied; Render records still to add, DNS-only (grey cloud)
 
 ## 3. People and legal (You)
 
@@ -44,7 +44,7 @@ Follow `docs/RUNBOOK.md` › First-time setup.
 
 - [ ] 4.1 Create the staging super-admin: `ADMIN_EMAIL=… ADMIN_NAME="…" DATABASE_URL_MIGRATOR=<staging owner url> pnpm db:create-admin`, then sign in at `admin.<domain>` and set up two-step login
 - [ ] 4.2 Rate-limit address: six wrong sign-ins in a minute from your laptop are refused; one from a phone on mobile data is not (decides `CLIENT_IP_HOPS`)
-- [ ] 4.3 HSTS: `curl -sI https://<clinic>.staging.tebbak.online/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line
+- [ ] 4.3 HSTS: `curl -sI https://<clinic>.staging.tebbdesk.com/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line
 - [ ] 4.4 Open Render's own `*.onrender.com` address and confirm what it does
 - [ ] 4.5 R2 buckets are private and CORS allows only the app origins
 - [ ] 4.6 Neon roles: `app_user` and `platform_admin` are not superuser and do not bypass row-level security; the migrator is not superuser

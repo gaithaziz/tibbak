@@ -2,25 +2,25 @@ import { describe, expect, it } from "vitest";
 import { isValidClinicSlug, parseHost } from "./host";
 
 describe("parseHost", () => {
-  const base = "tebbak.online";
+  const base = "tebbdesk.com";
 
   it("resolves clinic subdomains", () => {
-    expect(parseHost("smile.tebbak.online", base)).toEqual({ kind: "clinic", slug: "smile" });
-    expect(parseHost("Smile.Tebbak.Online", base)).toEqual({ kind: "clinic", slug: "smile" });
-    expect(parseHost("al-shifa.tebbak.online:443", base)).toEqual({ kind: "clinic", slug: "al-shifa" });
+    expect(parseHost("smile.tebbdesk.com", base)).toEqual({ kind: "clinic", slug: "smile" });
+    expect(parseHost("Smile.Tebbdesk.Com", base)).toEqual({ kind: "clinic", slug: "smile" });
+    expect(parseHost("al-shifa.tebbdesk.com:443", base)).toEqual({ kind: "clinic", slug: "al-shifa" });
   });
 
   it("resolves admin and root", () => {
-    expect(parseHost("admin.tebbak.online", base)).toEqual({ kind: "admin" });
-    expect(parseHost("tebbak.online", base)).toEqual({ kind: "root" });
-    expect(parseHost("www.tebbak.online", base)).toEqual({ kind: "root" });
+    expect(parseHost("admin.tebbdesk.com", base)).toEqual({ kind: "admin" });
+    expect(parseHost("tebbdesk.com", base)).toEqual({ kind: "root" });
+    expect(parseHost("www.tebbdesk.com", base)).toEqual({ kind: "root" });
   });
 
   it("rejects other hosts, nested and reserved subdomains", () => {
     expect(parseHost("evil.com", base)).toEqual({ kind: "unknown" });
-    expect(parseHost("smile.tebbak.online.evil.com", base)).toEqual({ kind: "unknown" });
-    expect(parseHost("a.b.tebbak.online", base)).toEqual({ kind: "unknown" });
-    expect(parseHost("api.tebbak.online", base)).toEqual({ kind: "unknown" });
+    expect(parseHost("smile.tebbdesk.com.evil.com", base)).toEqual({ kind: "unknown" });
+    expect(parseHost("a.b.tebbdesk.com", base)).toEqual({ kind: "unknown" });
+    expect(parseHost("api.tebbdesk.com", base)).toEqual({ kind: "unknown" });
     expect(parseHost(null, base)).toEqual({ kind: "unknown" });
   });
 
@@ -47,7 +47,7 @@ describe("clinicOrigin", () => {
   it("uses http on localhost and https elsewhere", async () => {
     const { clinicOrigin } = await import("./host");
     expect(clinicOrigin("smile", "localhost:3000")).toBe("http://smile.localhost:3000");
-    expect(clinicOrigin("smile", "tebbak.online")).toBe("https://smile.tebbak.online");
-    expect(clinicOrigin("al-shifa", "Staging.Tebbak.Online")).toBe("https://al-shifa.staging.tebbak.online");
+    expect(clinicOrigin("smile", "tebbdesk.com")).toBe("https://smile.tebbdesk.com");
+    expect(clinicOrigin("al-shifa", "Staging.Tebbdesk.Com")).toBe("https://al-shifa.staging.tebbdesk.com");
   });
 });
