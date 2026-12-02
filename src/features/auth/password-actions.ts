@@ -14,7 +14,7 @@ const input = z.object({
 });
 
 /**
- * Replaces a one-time password with the person's own. Verifies the current password through Better Auth (limited to 10 wrong guesses per 15 minutes), signs every other session out,
+ * Replaces a one-time password with the person's own. Verifies the current password through Better Auth (limited to 10 wrong guesses per 15 minutes), signs every OTHER session out (this one stays),
  * then clears the "must change" flag. The new password can't be the one-time one.
  */
 export async function changeOneTimePasswordAction(raw: unknown) {
@@ -33,13 +33,16 @@ export async function changeOneTimePasswordAction(raw: unknown) {
       body: {
         currentPassword: parsed.data.current,
         newPassword: parsed.data.next,
-        revokeOtherSessions: true,
+        // Not `revokeOtherSessions: true`: that also replaces this session, and the new cookie did not reach the browser,
+        // which signed the person out right after changing their password. Sign the other devices out in a second step.
+        revokeOtherSessions: false,
       },
     });
   } catch {
     await allow(db(), key, 10, 900);
     return { ok: false as const, error: "wrong" as const };
   }
+  await getAuth().api.revokeOtherSessions({ headers: h });
   await db().update(users).set({ mustChangePassword: false }).where(eq(users.id, session.user.id));
   return { ok: true as const };
 }

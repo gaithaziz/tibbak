@@ -28,6 +28,8 @@
   --wa-line: #cfe7d8;
   /* Per-clinic brand colour, injected on <html> for the active clinic (contrast-checked server-side). */
   --brand: #0f5e58;
+  /* TebbDesk's own colour, sampled from the folder mark: the sign-in side panel only (the clinic's colour stays --brand). */
+  --tebb: #10303f;
   --brand-hover: #0a4540;
   --brand-tint: #eef4f3;
 }
@@ -57,6 +59,7 @@
   --color-wa-bg: var(--wa-bg);
   --color-wa-text: var(--wa-text);
   --color-wa-line: var(--wa-line);
+  --color-tebb: var(--tebb);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-tint: var(--brand-tint);

@@ -9,7 +9,10 @@ import { savedLocaleAction } from "./locale-actions";
 type ErrorKey = "invalid" | "invalidCode" | "rateLimited" | "unknown";
 type Step = "password" | "code" | "backup";
 
-const inputClass = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
+const inputClass =
+  "h-12 w-full rounded-button border border-line-strong bg-surface px-3.5 text-start text-[16px] outline-none transition-colors hover:border-faint focus:border-brand focus:ring-4 focus:ring-brand/10";
+const buttonClass =
+  "h-12 w-full rounded-button bg-brand px-4 text-[16px] font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-70";
 
 function errorFor(status: number | undefined, wrong: ErrorKey): ErrorKey {
   if (status === 429 || status === 423) return "rateLimited";
@@ -112,11 +115,7 @@ export function LoginForm({
           </label>
         )}
         {errorBox}
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-button bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand-hover disabled:opacity-70"
-        >
+        <button type="submit" disabled={pending} className={buttonClass}>
           {pending ? t("signingIn") : t("submit")}
         </button>
         <button
@@ -134,13 +133,13 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={onPassword} className="flex flex-col gap-5" noValidate>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] text-muted">{t("email")}</span>
+        <span className="text-[14px] font-medium text-ink-2">{t("email")}</span>
         <input name="email" type="email" autoComplete="username" required dir="ltr" className={inputClass} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] text-muted">{t("password")}</span>
+        <span className="text-[14px] font-medium text-ink-2">{t("password")}</span>
         <input
           name="password"
           type="password"
@@ -151,17 +150,13 @@ export function LoginForm({
         />
       </label>
       {errorBox}
-      <button
-        type="submit"
-        disabled={pending}
-        className="mt-1 rounded-button bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand-hover disabled:opacity-70"
-      >
+      <button type="submit" disabled={pending} className={`${buttonClass} mt-2`}>
         {pending ? t("signingIn") : t("submit")}
       </button>
       {/* Clinic staff ask their owner; platform admins have no one above them to ask. */}
       {allowTrustDevice &&
         (emailReset ? (
-          <Link href="/forgot-password" className="text-[14px] font-medium text-brand">
+          <Link href="/forgot-password" className="text-[14px] font-medium text-brand hover:underline">
             {t("forgotLink")}
           </Link>
         ) : (

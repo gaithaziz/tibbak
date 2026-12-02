@@ -62,4 +62,30 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   await back.getByLabel(msg(locale, "Admin.reason")).fill("إعادة بعد الاختبار");
   await back.getByRole("button", { name: msg(locale, "Admin.status.confirm") }).click();
   await expect(page.getByText(msg(locale, "Admin.status.active")).first()).toBeVisible();
+
+  // Settings: the owner changes their own password (and back, so the demo login keeps working).
+  const NEW_PASSWORD = "A-new-demo-pass-1";
+  await page
+    .getByRole("link", { name: msg(locale, "Admin.settings") })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: msg(locale, "AccountSettings.title"), level: 1 }),
+  ).toBeVisible();
+  const pw = (key: string) => msg(locale, `AccountSettings.password.${key}`);
+  async function changePassword(from: string, to: string) {
+    await page.getByLabel(pw("current"), { exact: true }).fill(from);
+    await page.getByLabel(pw("next"), { exact: true }).fill(to);
+    await page.getByLabel(pw("confirm"), { exact: true }).fill(to);
+    await page.getByRole("button", { name: pw("submit") }).click();
+    await expect(page.getByText(pw("saved"))).toBeVisible();
+  }
+  // A wrong current password is refused.
+  await page.getByLabel(pw("current"), { exact: true }).fill("not-the-password-1");
+  await page.getByLabel(pw("next"), { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel(pw("confirm"), { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: pw("submit") }).click();
+  await expect(page.getByText(pw("errors.wrong"))).toBeVisible();
+  await changePassword(PASSWORD, NEW_PASSWORD);
+  await changePassword(NEW_PASSWORD, PASSWORD);
 });

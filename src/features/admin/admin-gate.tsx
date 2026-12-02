@@ -10,8 +10,10 @@ export type AdminOk = Extract<AdminContext, { kind: "ok" }>;
 /** The common start of every super-admin page: admin host → session → platform admin → two-step login → shell. */
 export async function AdminGate({
   children,
+  active = "clinics",
 }: {
   children: (ctx: AdminOk) => Promise<ReactNode> | ReactNode;
+  active?: "clinics" | "settings";
 }) {
   const locale = await getLocale();
   const ctx = await getAdminContext();
@@ -26,5 +28,9 @@ export async function AdminGate({
     case "unavailable":
       return <AdminMessage reason={ctx.kind} />;
   }
-  return <AdminShell ctx={ctx}>{await children(ctx)}</AdminShell>;
+  return (
+    <AdminShell ctx={ctx} active={active}>
+      {await children(ctx)}
+    </AdminShell>
+  );
 }
