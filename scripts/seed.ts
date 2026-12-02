@@ -44,7 +44,7 @@ const STAFF: { email: string; name: string; role?: RoleKey; practitioner?: boole
   { email: "omar@smile.test", name: "د. عمر النسور", role: "doctor", practitioner: true },
   { email: "rahaf@smile.test", name: "رهف خليل", role: "receptionist" },
   { email: "outsider@other.test", name: "حساب خارجي" },
-  { email: "admin@tebbak.test", name: "فريق طبّك" },
+  { email: "admin@tebbak.test", name: "فريق طبّ ديسك" },
 ];
 
 async function main() {

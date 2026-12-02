@@ -13,7 +13,15 @@ type Ok = Extract<AdminContext, { kind: "ok" }>;
  * The super-admin console's shell: TebbDesk's own identity in ink, no clinic colour (DESIGN › Screen index,
  * super-admin). Same structure as the staff shell so the product feels like one thing.
  */
-export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNode }) {
+export async function AdminShell({
+  ctx,
+  children,
+  active = "clinics",
+}: {
+  ctx: Ok;
+  children: ReactNode;
+  active?: "clinics" | "settings";
+}) {
   const t = await getTranslations("Admin");
   const tShell = await getTranslations("Shell");
   return (
@@ -30,14 +38,26 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
           </span>
         </div>
         <nav aria-label={tShell("navLabel")} className="flex flex-1 flex-col gap-0.5 px-3">
-          <Link
-            href="/"
-            aria-current="page"
-            className="flex h-10 items-center gap-3 rounded-control bg-surface-2 px-3 text-[15px] font-medium shadow-[inset_0_0_0_1px_var(--line)]"
-          >
-            <Icon name="today" className="text-ink" />
-            {t("clinics")}
-          </Link>
+          {(
+            [
+              { key: "clinics", href: "/", icon: "today", label: t("clinics") },
+              { key: "settings", href: "/account", icon: "settings", label: t("settings") },
+            ] as const
+          ).map((item) => (
+            <Link
+              key={item.key}
+              href={item.href}
+              aria-current={item.key === active ? "page" : undefined}
+              className={`flex h-10 items-center gap-3 rounded-control px-3 text-[15px] transition-colors ${
+                item.key === active
+                  ? "bg-surface-2 font-medium shadow-[inset_0_0_0_1px_var(--line)]"
+                  : "text-muted hover:bg-surface-3 hover:text-ink"
+              }`}
+            >
+              <Icon name={item.icon} className={item.key === active ? "text-ink" : "text-muted"} />
+              {item.label}
+            </Link>
+          ))}
         </nav>
         <div className="border-t border-line-soft p-4">
           <p className="truncate text-[14px] font-medium">{ctx.user.name}</p>
@@ -55,6 +75,13 @@ export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNo
           <BrandMark height={26} />
           <span className="flex-1 text-[16px] font-semibold">{t("title")}</span>
           <LanguageSwitch className="inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
+          <Link
+            href="/account"
+            aria-label={t("settings")}
+            className="inline-flex size-10 items-center justify-center"
+          >
+            <Icon name="settings" size={18} />
+          </Link>
           <SignOutButton
             label=""
             icon={<Icon name="logout" size={18} />}

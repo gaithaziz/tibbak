@@ -60,7 +60,37 @@
     "useApp": "Use the authenticator app",
     "trustDevice": "Remember this computer for 30 days",
     "trustDeviceHint": "Don't tick this on the shared reception computer.",
-    "forgotLink": "Forgot your password?"
+    "forgotLink": "Forgot your password?",
+    "panel": {
+      "title": "Today's appointments, patients and billing in one place",
+      "body": "Built for clinics in Jordan: online booking, WhatsApp reminders and payments.",
+      "previewTitle": "Today's schedule",
+      "previewCount": "4 appointments",
+      "status": {
+        "done": "Done",
+        "inSession": "In session",
+        "waiting": "Waiting",
+        "upcoming": "Upcoming"
+      },
+      "rows": {
+        "r1": {
+          "name": "Huda",
+          "service": "Follow-up"
+        },
+        "r2": {
+          "name": "Yousef",
+          "service": "Check-up"
+        },
+        "r3": {
+          "name": "Layla",
+          "service": "Consultation"
+        },
+        "r4": {
+          "name": "Kareem",
+          "service": "Follow-up"
+        }
+      }
+    }
   },
   "Access": {
     "signOut": "Sign out",
@@ -988,7 +1018,8 @@
         "accountant": "Accountant",
         "assistant": "Assistant"
       }
-    }
+    },
+    "settings": "Settings"
   },
   "Password": {
     "title": "Choose your password",
@@ -1746,6 +1777,39 @@
     "reset": {
       "subject": "Reset your TebbDesk password for {clinic}",
       "body": "Hello {name},\n\nSomeone asked to reset your password for {clinic} on TebbDesk. Open this link to choose a new one (it works once, for one hour):\n\n{link}\n\nIf this wasn't you, ignore this email: your password stays the same."
+    }
+  },
+  "AccountSettings": {
+    "title": "Settings",
+    "account": {
+      "title": "Account",
+      "name": "Name",
+      "email": "Email",
+      "role": "Role"
+    },
+    "password": {
+      "title": "Password",
+      "body": "Choose a new password. Other devices signed in to this account are signed out.",
+      "current": "Current password",
+      "next": "New password",
+      "confirm": "Repeat the new password",
+      "hint": "At least 10 characters.",
+      "submit": "Change password",
+      "saving": "Saving…",
+      "saved": "Password changed. Your other sessions were signed out.",
+      "errors": {
+        "weak": "The new password is too short: at least 10 characters.",
+        "same": "Choose a password different from the current one.",
+        "wrong": "The current password is wrong.",
+        "mismatch": "The two new passwords don't match.",
+        "signed_out": "Your session ended. Sign in again."
+      }
+    },
+    "twoStep": {
+      "title": "Two-step login",
+      "enabled": "On",
+      "help": "A code from your phone is asked at every sign-in. If you lose the phone, use one of your emergency codes.",
+      "manage": "Two-step login details"
     }
   }
 }

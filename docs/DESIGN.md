@@ -151,6 +151,8 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Guided setup, `/settings/setup` (all five steps one at a time, each skippable, with the same forms as their settings pages; linked from the Today checklist) | built from the checklist, not on the canvas | owner |
 | Public booking + confirmation | `#artboard-BookingPick`, `#artboard-BookingDone` | patients |
 | Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
+| Super-admin Settings, `/account` on `admin.<domain>` (account details, change password, two-step login status; linked from the console sidebar) | not on the canvas; follows Layout above | platform owner |
+| Sign-in (clinic and admin): form on the start side with TebbDesk's wordmark on top and the clinic's own mark and name above the fields; on wide screens a TebbDesk-coloured (`--tebb`) side panel with one sentence on what the product does and a sample day schedule; on phones only the form (`auth-layout.tsx`) | not on the canvas | all staff |
 | Patient side panel | drawn in chat; spec in `PLAN.md` §7 | all staff (content by role) |
 | Settings (index grouped: Clinic, Services and booking, People and data) and its sub-pages | not on the canvas; follows Layout above | owner |
 | Online booking (numbered steps 1 service, 2 time, 3 details; only open times are listed) | `#artboard-BookingPick` | patients |
