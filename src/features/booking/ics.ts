@@ -41,11 +41,11 @@ export function buildIcs(input: {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Tebbak//Booking//AR",
+    "PRODID:-//TebbDesk//Booking//AR",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:${esc(input.uid)}@tebbak`,
+    `UID:${esc(input.uid)}@tebbdesk`,
     `DTSTAMP:${stamp(input.now ?? new Date())}`,
     `DTSTART:${stamp(input.start)}`,
     `DTEND:${stamp(input.end)}`,

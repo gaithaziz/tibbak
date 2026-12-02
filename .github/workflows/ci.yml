@@ -62,52 +62,14 @@ jobs:
 
   # (the end-to-end flows run as the last step of `check`, below)
 
-  # Deploys never run from a pull request. Staging follows main once the checks pass; production is started by hand
-  # (Actions → CI → Run workflow → production) and needs the "production" environment's approval in GitHub.
+  # Deploys never run from a pull request. There is no staging: every push to main, once the checks pass, waits for the
+  # "production" environment's approval in GitHub (Settings → Environments → production → required reviewers); approving
+  # it applies the migrations and deploys. Run workflow (manual) does the same.
   # Migrations run HERE, as the owner role, before the deploy hook: the owner database URL lives only in GitHub secrets
-  # and never in the web service (docs/RUNBOOK.md › Deploying). The hooks are Render deploy-hook URLs, also secrets.
-  deploy-staging:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check the staging secrets exist
-        id: guard
-        run: |
-          if [ -z "$RENDER_STAGING_DEPLOY_HOOK" ] || [ -z "$DATABASE_URL_MIGRATOR" ]; then
-            echo "::notice::Staging secrets are not set yet (docs/RUNBOOK.md › First-time setup): nothing to deploy."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
-          DATABASE_URL_MIGRATOR: ${{ secrets.STAGING_DATABASE_URL_MIGRATOR }}
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: steps.guard.outputs.ready == 'true'
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        if: steps.guard.outputs.ready == 'true'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        if: steps.guard.outputs.ready == 'true'
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-        if: steps.guard.outputs.ready == 'true'
-      - name: Apply migrations to staging
-        if: steps.guard.outputs.ready == 'true'
-        run: pnpm exec tsx scripts/migrate.ts
-        env:
-          DATABASE_URL_MIGRATOR: ${{ secrets.STAGING_DATABASE_URL_MIGRATOR }}
-      - name: Deploy staging
-        if: steps.guard.outputs.ready == 'true'
-        run: curl -fsS -X POST "$RENDER_STAGING_DEPLOY_HOOK" > /dev/null
-        env:
-          RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
-
+  # and never in the web service (docs/RUNBOOK.md › Deploying). The hook is a Render deploy-hook URL, also a secret.
   deploy-production:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:

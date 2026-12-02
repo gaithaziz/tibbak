@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 /** Makes the staff app installable. It stores no patient data offline; see public/sw.js. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "طبّك · Tebbak",
-    short_name: "طبّك",
+    name: "طبّ ديسك · TebbDesk",
+    short_name: "طبّ ديسك",
     description: "إدارة العيادة: المرضى والمواعيد والمالية",
     lang: "ar",
     dir: "rtl",

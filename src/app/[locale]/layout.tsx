@@ -26,9 +26,9 @@ const alexandria = Alexandria({
 });
 
 export const metadata: Metadata = {
-  title: { default: "طبّك · Tebbak", template: "%s · طبّك" },
+  title: { default: "طبّ ديسك · TebbDesk", template: "%s · طبّ ديسك" },
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "طبّك", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "طبّ ديسك", statusBarStyle: "default" },
   icons: { apple: "/icons/192" },
 };
 

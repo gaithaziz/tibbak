@@ -1,5 +1,5 @@
 /**
- * Which part of Tebbak a request is for, from its Host header (docs/ARCHITECTURE.md › Multi-tenancy).
+ * Which part of TebbDesk a request is for, from its Host header (docs/ARCHITECTURE.md › Multi-tenancy).
  *   smile.app.tebbdesk.com  → clinic "smile"
  *   admin.app.tebbdesk.com  → super-admin
  *   app.tebbdesk.com  → root (marketing / sign-in)

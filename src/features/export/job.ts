@@ -50,7 +50,7 @@ export const EXPORT_TABLES = [
 /** Tenant tables that are deliberately not exported, and why. */
 export const EXCLUDED: Record<string, string> = {
   members: "exported separately with staff names and no credentials",
-  subscription_payments: "the clinic's billing with Tebbak, kept by the platform",
+  subscription_payments: "the clinic's billing with TebbDesk, kept by the platform",
   support_grants: "platform support sessions, kept by the platform",
   data_exports: "this feature's own bookkeeping",
   whatsapp_connections: "holds an encrypted access token: credentials are never exported",
@@ -81,7 +81,7 @@ export const defaultIo: ExportIo = {
 };
 
 const README = (when: Date, tables: number) =>
-  `Tebbak data export\r\nBuilt: ${when.toISOString()}\r\n\r\n` +
+  `TebbDesk data export\r\nBuilt: ${when.toISOString()}\r\n\r\n` +
   `tables/*.csv  one file per table (${tables}); open in Excel or any spreadsheet. UTF-8.\r\n` +
   `files/        patient files and expense receipts, by patient file number.\r\n` +
   `Money is in fils (1 JD = 1000 fils). Times are UTC.\r\n`;

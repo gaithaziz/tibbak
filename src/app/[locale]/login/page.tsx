@@ -50,7 +50,7 @@ async function ClinicLogin() {
   );
 }
 
-/** admin.<domain>: Tebbak's own sign-in, ink only, and never "remember this computer". */
+/** admin.<domain>: TebbDesk's own sign-in, ink only, and never "remember this computer". */
 async function AdminLogin() {
   const t = await getTranslations("Admin");
   return (

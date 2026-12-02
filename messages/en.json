@@ -1,6 +1,6 @@
 {
   "App": {
-    "name": "Tebbak",
+    "name": "TebbDesk",
     "tagline": "Clinic management",
     "find": {
       "title": "Open your clinic",
@@ -33,9 +33,9 @@
     "signOut": "Sign out",
     "security": "Security",
     "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed.",
-    "banner": "The Tebbak support team is viewing this clinic (read-only) until {time}.",
+    "banner": "The TebbDesk support team is viewing this clinic (read-only) until {time}.",
     "viewing": "Support access: read-only until {time}. Nothing can be changed.",
-    "trialEnding": "The clinic's subscription ends on {date}. Contact the Tebbak team to renew.",
+    "trialEnding": "The clinic's subscription ends on {date}. Contact the TebbDesk team to renew.",
     "pastDue": "The clinic's renewal is overdue. Unless it is renewed by {date}, the clinic becomes read-only."
   },
   "Login": {
@@ -70,7 +70,7 @@
     },
     "clinic_closed": {
       "title": "This clinic is paused",
-      "body": "Contact the clinic owner or the Tebbak team to reactivate it."
+      "body": "Contact the clinic owner or the TebbDesk team to reactivate it."
     },
     "noPermission": {
       "title": "You don't have access to this page",
@@ -143,11 +143,11 @@
     "codesHelp": "If you lose your phone, sign in with one of these. Each code works once. Keep them somewhere safe, not on the phone.",
     "print": "Print",
     "download": "Download",
-    "fileHeader": "Emergency codes for your Tebbak account. Each code works once.",
+    "fileHeader": "Emergency codes for your TebbDesk account. Each code works once.",
     "savedConfirm": "I've saved the emergency codes somewhere safe",
     "finish": "Turn on and continue",
     "enabled": "Two-step login is on",
-    "enabledHelp": "If you change or lose your phone, sign in with an emergency code, then contact the clinic owner or the Tebbak team to set it up again.",
+    "enabledHelp": "If you change or lose your phone, sign in with an emergency code, then contact the clinic owner or the TebbDesk team to set it up again.",
     "errors": {
       "wrongPassword": "That password is incorrect.",
       "invalidCode": "That code is wrong. Wait for the next code in the app and try again.",
@@ -449,7 +449,7 @@
       "previous": "Back",
       "skip": "Skip this step",
       "finish": "Finish",
-      "noBranch": "No branch yet. Ask the Tebbak team to add one.",
+      "noBranch": "No branch yet. Ask the TebbDesk team to add one.",
       "allServices": "Edit all services",
       "desc": {
         "identity": "The name, colour, address and phone your patients see.",
@@ -789,7 +789,7 @@
         "size_mismatch": "The upload didn't complete. Try again.",
         "unknown": "Couldn't upload. Try again.",
         "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
-        "quota_exceeded": "Your plan's storage is full. Contact the Tebbak team to upgrade."
+        "quota_exceeded": "Your plan's storage is full. Contact the TebbDesk team to upgrade."
       }
     },
     "errors": {
@@ -845,13 +845,13 @@
     "none": "No results"
   },
   "Admin": {
-    "brand": "Tebbak",
+    "brand": "TebbDesk",
     "title": "Platform admin",
     "role": "Platform admin",
     "clinics": "Clinics",
-    "loginSubtitle": "Tebbak team sign-in",
+    "loginSubtitle": "TebbDesk team sign-in",
     "not_admin": {
-      "title": "This page is for the Tebbak team",
+      "title": "This page is for the TebbDesk team",
       "body": "Your account isn't a platform admin. Sign in from your clinic's address."
     },
     "unavailable": {
@@ -908,7 +908,7 @@
       "nameAr": "Clinic name (Arabic)",
       "nameEn": "Clinic name (English)",
       "slug": "Clinic address",
-      "slugHint": "Becomes address.tebbak…",
+      "slugHint": "Becomes address.tebbdesk…",
       "branch": "Branch name",
       "branchHint": "Defaults to the clinic name.",
       "pack": "Specialty",
@@ -1014,7 +1014,7 @@
     "email": "Email",
     "role": "Role",
     "practitioner": "Treats patients (uses a practitioner seat)",
-    "seatsFull": "Practitioner seats are full. Upgrade the plan or ask the Tebbak team for more.",
+    "seatsFull": "Practitioner seats are full. Upgrade the plan or ask the TebbDesk team for more.",
     "create": "Add",
     "cancel": "Cancel",
     "done": "Done",
@@ -1034,12 +1034,12 @@
       "forbidden": "You can't do this.",
       "invalid": "Check the details entered.",
       "read_only": "The clinic is in read-only mode.",
-      "seat_limit": "Your plan's practitioner seats are full. Upgrade the plan or contact the Tebbak team.",
+      "seat_limit": "Your plan's practitioner seats are full. Upgrade the plan or contact the TebbDesk team.",
       "not_found": "Member not found.",
       "owner_protected": "The owner can't be changed from here.",
       "self": "You can't do this to yourself.",
       "not_managed": "The clinic didn't create this account; the person resets their own password.",
-      "email_unavailable": "This email can't be added. Try another one or contact the Tebbak team.",
+      "email_unavailable": "This email can't be added. Try another one or contact the TebbDesk team.",
       "too_many": "Too many attempts. Try again later."
     },
     "invite": "Send invitation",
@@ -1674,7 +1674,7 @@
     "title": "Data export",
     "hint": "A full copy of the clinic's data and files",
     "back": "Settings",
-    "what": "Tebbak prepares all the clinic's data: tables as CSV that open in Excel, plus patient files and receipts.",
+    "what": "TebbDesk prepares all the clinic's data: tables as CSV that open in Excel, plus patient files and receipts.",
     "safety": "An export contains medical data: keep it somewhere safe and don't share it. Download links last 7 days and every download is logged.",
     "request": "Request a new export",
     "building": "Preparing…",
@@ -1740,12 +1740,12 @@
   },
   "Email": {
     "invite": {
-      "subject": "You're invited to {clinic} on Tebbak",
-      "body": "Hello {name},\n\nYou have been added to the team of {clinic} on Tebbak. Open this link to choose your password (it works once, for 72 hours):\n\n{link}\n\nIf you weren't expecting this, ignore this email."
+      "subject": "You're invited to {clinic} on TebbDesk",
+      "body": "Hello {name},\n\nYou have been added to the team of {clinic} on TebbDesk. Open this link to choose your password (it works once, for 72 hours):\n\n{link}\n\nIf you weren't expecting this, ignore this email."
     },
     "reset": {
-      "subject": "Reset your Tebbak password for {clinic}",
-      "body": "Hello {name},\n\nSomeone asked to reset your password for {clinic} on Tebbak. Open this link to choose a new one (it works once, for one hour):\n\n{link}\n\nIf this wasn't you, ignore this email: your password stays the same."
+      "subject": "Reset your TebbDesk password for {clinic}",
+      "body": "Hello {name},\n\nSomeone asked to reset your password for {clinic} on TebbDesk. Open this link to choose a new one (it works once, for one hour):\n\n{link}\n\nIf this wasn't you, ignore this email: your password stays the same."
     }
   }
 }

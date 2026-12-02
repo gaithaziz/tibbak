@@ -80,7 +80,7 @@ export function TwoFactorSetup() {
     const blob = new Blob([`${t("fileHeader")}\n\n${codes.join("\n")}\n`], { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "tebbak-backup-codes.txt";
+    link.download = "tebbdesk-backup-codes.txt";
     link.click();
     URL.revokeObjectURL(link.href);
   }

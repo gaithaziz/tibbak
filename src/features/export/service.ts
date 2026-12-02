@@ -99,6 +99,6 @@ export async function authorizeExportPart(
   return {
     ok: true,
     key,
-    filename: `tebbak-export-${row.createdAt.toISOString().slice(0, 10)}-part${part}.zip`,
+    filename: `tebbdesk-export-${row.createdAt.toISOString().slice(0, 10)}-part${part}.zip`,
   };
 }

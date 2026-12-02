@@ -9,7 +9,7 @@ import type { AdminContext } from "@/server/admin-session";
 type Ok = Extract<AdminContext, { kind: "ok" }>;
 
 /**
- * The super-admin console's shell: Tebbak's own identity in ink, no clinic colour (DESIGN › Screen index,
+ * The super-admin console's shell: TebbDesk's own identity in ink, no clinic colour (DESIGN › Screen index,
  * super-admin). Same structure as the staff shell so the product feels like one thing.
  */
 export async function AdminShell({ ctx, children }: { ctx: Ok; children: ReactNode }) {
