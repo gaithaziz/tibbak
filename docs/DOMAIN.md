@@ -32,7 +32,7 @@ platform (Tebbak, super-admin)
     └── patients, appointments, visits, invoices, files, …
 ```
 
-- A user (login) can be a member of several clinics. The active clinic is resolved from the subdomain (`<slug>.tebbak.online`).
+- A user (login) can be a member of several clinics. The active clinic is resolved from the subdomain (`<slug>.app.tebbdesk.com`).
 - Patients are **per clinic**. The same person at two clinics is two unrelated records (no cross-clinic sharing).
 - Super-admin acts at platform level. Opening a clinic's data is "support access": a reason is required, access is time-limited and audited, and the clinic sees a banner.
 

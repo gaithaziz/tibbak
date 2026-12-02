@@ -7,7 +7,7 @@ describe("scrubEvent", () => {
     type: "error",
     message: "Failed query: select * from patients where phone = $1 params: +962791234567",
     request: {
-      url: "https://smile.tebbak.online/patients/abc",
+      url: "https://smile.tebbdesk.com/patients/abc",
       headers: { cookie: "tebbak.session_token=secret" },
     },
     user: { email: "heba@smile.test", ip_address: "1.2.3.4" },

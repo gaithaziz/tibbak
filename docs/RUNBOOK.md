@@ -6,11 +6,11 @@ How to run, deploy, back up and restore Tebbak. Anything marked **owner** needs 
 
 | | local | staging | production |
 |---|---|---|---|
-| Address | `smile.localhost:3000` | `*.staging.tebbak.online` | `*.tebbak.online` |
+| Address | `smile.localhost:3000` | `*.staging.tebbdesk.com` | `*.app.tebbdesk.com` |
 | Database | Docker Postgres 17 (port 5433) | Neon branch `staging` | Neon `main` |
-| Files | S3Mock | R2 bucket (EU) `tebbak-staging` | R2 bucket (EU) `tebbak-prod` |
+| Files | S3Mock | R2 bucket (EU) `tebbdesk-staging` | R2 bucket (EU) `tebbdesk-prod` |
 | Data | fake (seed) | fake only | real |
-| Service | `pnpm dev` | Render `tebbak-staging` | Render `tebbak-production` |
+| Service | `pnpm dev` | Render `tebbdesk-staging` | Render `tebbdesk-production` |
 
 `render.yaml` describes both services. Secrets (`sync: false` values) are typed into Render's dashboard and never committed. Variables are listed in ARCHITECTURE › Environments, plus `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` (online booking stays **closed in production** until both are set).
 
@@ -20,14 +20,15 @@ Three database roles, created once in the Neon console (the migrations don't cre
 
 1. **Render** (Frankfurt): New → Blueprint → this repo. Add the secrets per service. Add the custom domains and, in Cloudflare DNS, follow Render's wildcard instructions (root domain DNS-only/grey cloud; `_acme-challenge` not proxied).
 2. **Neon** (Frankfurt): project with `main` and a `staging` branch; create the three roles; cap autoscaling at 1 CU. Enable point-in-time restore (see Backups).
-3. **R2**: two buckets in the **EU jurisdiction**, private. CORS for signed uploads from the app origins (`PUT` and `GET`, headers `Content-Type`, `Content-Length`). Lifecycle rule: expire objects under `clinics/*/exports/` after 8 days (data exports are meant to be short-lived).
-4. **Cloudflare Turnstile**: one widget for `*.tebbak.online` and one for staging; put the keys in Render.
+3. **R2**: two buckets in the **EU jurisdiction**, private. CORS for signed uploads from the app origins (`PUT` and `GET`, headers `Content-Type`, `Content-Length`). **Lifecycle rule not created (2026-12-02):** R2 lifecycle rules match a fixed key prefix and cannot wildcard the middle of `clinics/*/exports/`; a rule on `clinics/` would delete patient files. The app already refuses downloads after expiry, but the expired zip stays in the bucket until something deletes it. **Open work:** an app-side cleanup job that deletes expired export objects, or a key layout with a top-level `exports/` prefix. Created 2026-12-02 via wrangler: buckets `tebbdesk-staging` and `tebbdesk-prod` (EU), CORS `GET`/`PUT` for `https://*.staging.tebbdesk.com` and `https://*.app.tebbdesk.com`. The wildcard origin is stored but not yet tested with a real browser preflight.
+4. **Cloudflare Turnstile**: one widget for `*.app.tebbdesk.com` and one for staging; put the keys in Render.
 5. **Sentry**: one project; `SENTRY_DSN` in Render.
 6. **GitHub**: repository secrets `RENDER_STAGING_DEPLOY_HOOK` and `RENDER_PRODUCTION_DEPLOY_HOOK` (Render → service → Settings → Deploy Hook); an environment named `production` with a required reviewer.
 7. Create the platform admin (the first super-admin) from your own machine: `ADMIN_EMAIL=… ADMIN_NAME="…" DATABASE_URL_MIGRATOR=<that environment's owner url> pnpm db:create-admin`. It asks for the password at a hidden prompt (12+ characters), refuses an email that already has a login, and prints no secret. Then sign in at `admin.<domain>` and set up two-step login. Never use `pnpm db:seed` on a real database (it refuses).
 8. **Email and error reports (optional until needed):** `RESEND_API_KEY` and `EMAIL_FROM` (the sending domain verified in Resend with SPF, DKIM and DMARC) turn on staff invitations and "Forgot your password?"; without them owners hand out one-time passwords and the forgot link is hidden. `SENTRY_DSN` turns on server error reports (no patient data leaves: `src/server/monitoring.ts`). After setting `RESEND_API_KEY`, invite yourself from Settings → Team and open the link to prove delivery.
 9. **Client address:** `CLIENT_IP_HOPS` is 1 when Render receives visitors directly (the DNS-only setup above). Set it to 2 only if you later put Cloudflare's proxy in front of Render. Wrong value = all visitors share one rate-limit bucket (sign-in becomes unusable: 5 a minute for everyone) or limits can be dodged; after deploying staging, check it (see Security checks below).
 10. **GitHub secrets for migrations:** `STAGING_DATABASE_URL_MIGRATOR` (repository secret) and `PRODUCTION_DATABASE_URL_MIGRATOR` (in the `production` environment). These are the owner-role URLs; they must **not** be added to Render.
+11. **Landing page:** the root `tebbdesk.com` and `www` are the separate landing page and must never point at this Render service; only `app.tebbdesk.com` (and `*.app`) and the staging names do.
 
 ## Deploying
 
@@ -78,7 +79,7 @@ Sentry (errors, no patient data), Render service health, Neon storage and comput
 Do these once on staging, with fake data, before any real clinic (they are the "needs checking online" items of `docs/SECURITY-AUDIT-2026-12-01.md`):
 
 1. **Rate-limit address.** Sign in with a wrong password six times in a minute from your laptop: the sixth must be refused (429). Then from a phone on mobile data, sign in once with a wrong password: it must **not** be refused. If both are refused, `CLIENT_IP_HOPS` is too high or the proxy doesn't send the header you expected; if you are never refused, it is too low.
-2. **HSTS.** `curl -sI https://<clinic>.staging.tebbak.online/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line.
+2. **HSTS.** `curl -sI https://<clinic>.staging.tebbdesk.com/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line.
 3. **Direct address.** Open `https://<service>.onrender.com/login` (Render's own address) and confirm what it does; if it serves the app, forged `X-Forwarded-For` values reach it only through Render's proxy, which appends the real address on the right (that is the entry we use).
 4. **R2 buckets** are private (no public URL) and CORS allows only the app origins.
 5. **Neon roles:** `select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('app_user','tebbak_migrator','platform_admin');` shows `false` for `app_user` and `platform_admin` on both columns, and `rolsuper` false for the migrator.

@@ -33,9 +33,9 @@ How Tebbak is built. Principle: **one boring monolith, one database, no per-clin
 ```
 src/
   app/
-    (staff)/[locale]/…        # clinic staff app on <slug>.tebbak.online: today, calendar, patients, cashbox, finance, settings
-    (booking)/[locale]/…      # public booking pages on <slug>.tebbak.online/book
-    (admin)/[locale]/…        # super-admin on admin.tebbak.online
+    (staff)/[locale]/…        # clinic staff app on <slug>.app.tebbdesk.com: today, calendar, patients, cashbox, finance, settings
+    (booking)/[locale]/…      # public booking pages on <slug>.app.tebbdesk.com/book
+    (admin)/[locale]/…        # super-admin on admin.app.tebbdesk.com
     api/
       webhooks/whatsapp/      # Meta webhook (signature-verified)
       uploads/                # signed upload URLs
@@ -63,7 +63,7 @@ docker-compose.yml # local Postgres + S3Mock
 
 ## Multi-tenancy
 
-1. **Resolve the tenant.** `middleware.ts` reads the host: `<slug>.tebbak.online` → clinic slug; `admin.tebbak.online` → super-admin. Unknown slug → 404.
+1. **Resolve the tenant.** `middleware.ts` reads the host: `<slug>.app.tebbdesk.com` → clinic slug; `admin.app.tebbdesk.com` → super-admin. Unknown slug → 404.
 2. **Check membership.** The session user must be an active member of that clinic. Load `member` (role, practitioner flag, branches, limits) once per request.
 3. **Scope the database.** All tenant queries run inside `withTenant(clinicId, fn)`, which opens a transaction and runs `SET LOCAL app.clinic_id = '<uuid>'`.
 4. **Enforce with RLS.** Every tenant table has `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` and a policy `clinic_id = current_setting('app.clinic_id')::uuid` for select/insert/update/delete.
@@ -156,8 +156,8 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | Env | Where | Data |
 |---|---|---|
 | local | Docker Compose (Postgres + S3Mock) + `pnpm dev` | fake seed (Arabic demo clinic) |
-| staging | `*.staging.tebbak.online`, Neon branch | fake data only |
-| production | `*.tebbak.online`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
+| staging | `*.staging.tebbdesk.com`, Neon branch | fake data only |
+| production | `*.app.tebbdesk.com`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
 Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
 
@@ -165,7 +165,7 @@ Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HO
 
 1. **GitHub Actions** (`.github/workflows/ci.yml`): install → lint → typecheck → Vitest (with a Postgres service) → build. Playwright smoke tests join once flows exist.
 2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. Migrations run in the CI deploy job (`scripts/migrate.ts` as the migrator role, secrets `STAGING_DATABASE_URL_MIGRATOR` and `PRODUCTION_DATABASE_URL_MIGRATOR` in GitHub) **before** the deploy hook, so the owner database password is never in Render's environment. A failed migration stops the deploy; a failed deploy keeps the previous version running.
-3. **Domains:** `tebbak.online`, `*.tebbak.online` and `admin.tebbak.online` are added as custom domains on the Render web service; Render issues and renews the certificates (wildcard included). In Cloudflare DNS, follow Render's wildcard instructions: the root domain must point to Render and stay **DNS-only (grey cloud)**, and `_acme-challenge` must not be proxied.
+3. **Domains:** `app.tebbdesk.com`, `*.app.tebbdesk.com` and `admin.app.tebbdesk.com` are added as custom domains on the Render web service; Render issues and renews the certificates (wildcard included). In Cloudflare DNS, follow Render's wildcard instructions: the root domain must point to Render and stay **DNS-only (grey cloud)**, and `_acme-challenge` must not be proxied.
 4. **Staging:** a second Render service + a Neon branch, deployed from a `staging` branch, with fake data only.
 5. **What a non-ops owner does:** create the accounts and payment methods, keep secrets in Render's environment settings (never in the repo), read Sentry alerts, and once before launch rehearse a Neon point-in-time restore (runbook to be written with the deploy step).
 

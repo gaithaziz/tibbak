@@ -3,7 +3,7 @@
 # Auto-deploy is OFF: CI calls each service's deploy hook only after the checks pass (.github/workflows/ci.yml).
 services:
   - type: web
-    name: tebbak-staging
+    name: tebbdesk-staging
     runtime: docker
     region: frankfurt
     plan: starter
@@ -12,14 +12,14 @@ services:
     # Migrations are NOT run here: they run in the CI deploy job (.github/workflows/ci.yml), so the owner database
     # password never exists in this service's environment.
     domains:
-      - staging.tebbak.online
-      - "*.staging.tebbak.online"
+      - staging.tebbdesk.com
+      - "*.staging.tebbdesk.com"
     envVars: &env
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false } # app_user, Neon staging branch
       - { key: DATABASE_URL_PLATFORM, sync: false } # platform_admin role: super-admin console only
       - { key: BETTER_AUTH_SECRET, generateValue: true }
-      - { key: APP_BASE_DOMAIN, value: staging.tebbak.online }
+      - { key: APP_BASE_DOMAIN, value: staging.tebbdesk.com }
       - { key: CLIENT_IP_HOPS, value: "1" } # proxies of ours in front of the app; 2 if Cloudflare proxies in front of Render
       - { key: S3_ENDPOINT, sync: false } # R2, EU jurisdiction
       - { key: S3_BUCKET, sync: false }
@@ -29,23 +29,23 @@ services:
       - { key: TURNSTILE_SECRET, sync: false }
       - { key: SENTRY_DSN, sync: false }
       - { key: RESEND_API_KEY, sync: false } # staff invitations and password reset by email
-      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@staging.tebbak.online>; the domain must be verified in Resend
+      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@staging.tebbdesk.com>; the domain must be verified in Resend
   - type: web
-    name: tebbak-production
+    name: tebbdesk-production
     runtime: docker
     region: frankfurt
     plan: starter
     autoDeploy: false
     healthCheckPath: /login
     domains:
-      - tebbak.online
-      - "*.tebbak.online"
+      - app.tebbdesk.com
+      - "*.app.tebbdesk.com"
     envVars:
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false } # app_user, Neon main
       - { key: DATABASE_URL_PLATFORM, sync: false }
       - { key: BETTER_AUTH_SECRET, generateValue: true }
-      - { key: APP_BASE_DOMAIN, value: tebbak.online }
+      - { key: APP_BASE_DOMAIN, value: app.tebbdesk.com }
       - { key: CLIENT_IP_HOPS, value: "1" }
       - { key: S3_ENDPOINT, sync: false }
       - { key: S3_BUCKET, sync: false }
@@ -55,4 +55,4 @@ services:
       - { key: TURNSTILE_SECRET, sync: false }
       - { key: SENTRY_DSN, sync: false }
       - { key: RESEND_API_KEY, sync: false }
-      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@tebbak.online>
+      - { key: EMAIL_FROM, sync: false } # e.g. Tebbak <no-reply@tebbdesk.com>

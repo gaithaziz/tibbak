@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // the static landing page (landing/) is not app code; its kit is copied in as it is
+    "landing/**",
   ]),
 ]);
 

@@ -195,8 +195,8 @@ Goal: a patient books from the clinic's own page in under a minute, and receptio
 Goal: a pilot clinic can enter real patients safely. Accounts and legal start now; the code tasks finish last.
 
 ### M6.1 Accounts and staging · M (start now)
-- Render (Frankfurt, one web service from the Dockerfile), Neon (main and a staging branch; roles `app_user`, migrator, `platform_admin`; autoscaling capped at 1 CU), R2 bucket in the EU jurisdiction with CORS for signed uploads, Cloudflare DNS for `tebbak.online` with the wildcard, Sentry project.
-- CI deploys only after checks pass; migrations run as the migrator in the CI deploy job before the deploy hook (moved out of Render's pre-deploy step on 2026-12-01 so the owner password isn't in the web service); a staging service on `*.staging.tebbak.online` with fake data only.
+- Render (Frankfurt, one web service from the Dockerfile), Neon (main and a staging branch; roles `app_user`, migrator, `platform_admin`; autoscaling capped at 1 CU), R2 bucket in the EU jurisdiction with CORS for signed uploads, Cloudflare DNS for `tebbdesk.com` with the wildcard, Sentry project.
+- CI deploys only after checks pass; migrations run as the migrator in the CI deploy job before the deploy hook (moved out of Render's pre-deploy step on 2026-12-01 so the owner password isn't in the web service); a staging service on `*.staging.tebbdesk.com` with fake data only.
 - Behind Render's proxy, make Better Auth read the client IP from `X-Forwarded-For` so rate limits work (ARCHITECTURE › Auth).
 - **Needs from the owner:** creating the accounts and adding payment methods; secrets go into Render's settings, never the repo.
 ### M6.2 Backups and restore · S
