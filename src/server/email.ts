@@ -21,7 +21,7 @@ export async function sendEmail(message: Email): Promise<void> {
     console.log(`[email, development only] to ${message.to}\nsubject: ${message.subject}\n${message.text}\n`);
     return;
   }
-  const from = env.EMAIL_FROM ?? `Tebbak <no-reply@${env.APP_BASE_DOMAIN.replace(/:\d+$/, "")}>`;
+  const from = env.EMAIL_FROM ?? `TebbDesk <no-reply@${env.APP_BASE_DOMAIN.replace(/:\d+$/, "")}>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },

@@ -156,7 +156,6 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | Env | Where | Data |
 |---|---|---|
 | local | Docker Compose (Postgres + S3Mock) + `pnpm dev` | fake seed (Arabic demo clinic) |
-| staging | `*.staging.tebbdesk.com`, Neon branch | fake data only |
 | production | `*.app.tebbdesk.com`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
 Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
@@ -164,9 +163,9 @@ Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HO
 ## Deploy
 
 1. **GitHub Actions** (`.github/workflows/ci.yml`): install → lint → typecheck → Vitest (with a Postgres service) → build. Playwright smoke tests join once flows exist.
-2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. Migrations run in the CI deploy job (`scripts/migrate.ts` as the migrator role, secrets `STAGING_DATABASE_URL_MIGRATOR` and `PRODUCTION_DATABASE_URL_MIGRATOR` in GitHub) **before** the deploy hook, so the owner database password is never in Render's environment. A failed migration stops the deploy; a failed deploy keeps the previous version running.
+2. **Render** builds the `Dockerfile` and deploys automatically on push to `main`, set to deploy only **after CI checks pass**. Migrations run in the CI deploy job (`scripts/migrate.ts` as the migrator role, secret `PRODUCTION_DATABASE_URL_MIGRATOR` in GitHub) **before** the deploy hook, so the owner database password is never in Render's environment. A failed migration stops the deploy; a failed deploy keeps the previous version running.
 3. **Domains:** `app.tebbdesk.com`, `*.app.tebbdesk.com` and `admin.app.tebbdesk.com` are added as custom domains on the Render web service; Render issues and renews the certificates (wildcard included). In Cloudflare DNS, follow Render's wildcard instructions: the root domain must point to Render and stay **DNS-only (grey cloud)**, and `_acme-challenge` must not be proxied.
-4. **Staging:** a second Render service + a Neon branch, deployed from a `staging` branch, with fake data only.
+4. **No staging.** One environment, production. CI waits for an approval before each deploy; migrations must stay backward compatible (docs/RUNBOOK.md › Deploying).
 5. **What a non-ops owner does:** create the accounts and payment methods, keep secrets in Render's environment settings (never in the repo), read Sentry alerts, and once before launch rehearse a Neon point-in-time restore (runbook to be written with the deploy step).
 
 Moving hosts (e.g. to a Jordanian provider if required by law, PLAN.md §11) means the same Docker image + `pg_dump`/restore + an S3-compatible bucket, but that host would need someone to manage it.

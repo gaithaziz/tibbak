@@ -14,7 +14,7 @@ type StaffData = {
   clinic: NonNullable<Awaited<ReturnType<typeof getCurrentClinic>>>;
   member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>> & { readOnly?: boolean };
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
-  /** Set when a Tebbak platform admin is looking in under a support grant: read-only, nothing is written. */
+  /** Set when a TebbDesk platform admin is looking in under a support grant: read-only, nothing is written. */
   support?: { expiresAt: Date };
 };
 

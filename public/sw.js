@@ -1,5 +1,5 @@
 /*
- * Tebbak service worker. It does exactly one thing: when a page can't be loaded because there is no connection, show
+ * TebbDesk service worker. It does exactly one thing: when a page can't be loaded because there is no connection, show
  * the "no connection" page. It never stores pages, API answers, patient data or anything else: no cache but the
  * offline page itself and the icons.
  */
@@ -7,7 +7,12 @@ const CACHE = "tebbak-offline-v1";
 const OFFLINE = ["/offline", "/en/offline"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(OFFLINE))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -26,7 +31,9 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(req).catch(() => {
       const path = new URL(req.url).pathname;
-      return caches.match(path.startsWith("/en") ? "/en/offline" : "/offline").then((r) => r || Response.error());
+      return caches
+        .match(path.startsWith("/en") ? "/en/offline" : "/offline")
+        .then((r) => r || Response.error());
     }),
   );
 });

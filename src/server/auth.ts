@@ -56,7 +56,7 @@ function createAuth() {
     telemetry: { enabled: false },
     plugins: [
       // Authenticator-app codes (free, no SMS). "Remember this computer" lasts 30 days (default).
-      twoFactor({ issuer: "Tebbak", backupCodeOptions: { amount: 10 } }),
+      twoFactor({ issuer: "TebbDesk", backupCodeOptions: { amount: 10 } }),
       nextCookies(), // must stay last
     ],
   });

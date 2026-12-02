@@ -24,14 +24,14 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 Follow `docs/RUNBOOK.md` › First-time setup.
 
 - [x] 2.1 2026-12-02 Render, Neon, R2, Cloudflare and Resend accounts made (Sentry account made, project and DSN still to do)
-- [x] 2.2 2026-12-02 Neon project `tebbdesk` (EU Frankfurt, Postgres 18; tests run on 17): roles created, `staging` branch migrated, compute fixed at 0.25 CU. The row-level-security tests have not yet been run against Postgres 18
-- [ ] 2.3 R2: buckets `tebbdesk-staging` and `tebbdesk-prod` and CORS done 2026-12-02; **lifecycle rule not possible as written** (see RUNBOOK), needs an app-side cleanup job; access keys still to create
-- [ ] 2.4 Cloudflare Turnstile: one widget for production and one for staging, keys into Render (online booking stays closed in production without them)
-- [ ] 2.5 Resend account and sending-domain DNS (SPF, DKIM, DMARC)
-- [ ] 2.6 Render: deploy from `render.yaml` and type the secrets in the dashboard (never in the repo)
-- [ ] 2.7 GitHub secrets: `RENDER_STAGING_DEPLOY_HOOK`, `RENDER_PRODUCTION_DEPLOY_HOOK`, `STAGING_DATABASE_URL_MIGRATOR`, and `PRODUCTION_DATABASE_URL_MIGRATOR` in the `production` environment. Never put the migrator URLs in Render
+- [x] 2.2 2026-12-02 Neon project `tebbdesk` (EU Frankfurt, Postgres 18; tests run on 17): roles created, `main` is production (the `staging` branch is dropped), compute fixed at 0.25 CU. The row-level-security tests have not yet been run against Postgres 18
+- [ ] 2.3 R2: bucket `tebbdesk-prod` and CORS done 2026-12-02 (the staging bucket is dropped); **lifecycle rule not possible as written** (see RUNBOOK), needs an app-side cleanup job; access keys still to create
+- [x] 2026-12-02 2.4 Cloudflare Turnstile: widget `tebbdesk production` for `app.tebbdesk.com`; keys are in Render
+- [x] 2026-12-02 2.5 Resend: domain `tebbdesk.com` (Ireland) verified; sending-only key in Render; DNS in Cloudflare
+- [x] 2026-12-02 2.6 Render: service `tebbdesk-production` (Frankfurt, Starter) created through the dashboard, variables pasted from private files; auto-deploy off
+- [x] 2026-12-02 2.7 GitHub: `RENDER_PRODUCTION_DEPLOY_HOOK` and `PRODUCTION_DATABASE_URL_MIGRATOR` in the `production` environment (staging secrets deleted)
 - [x] 2.8 2026-12-02 GitHub: `production` environment with a required reviewer; workflow permissions read-only
-- [ ] 2.9 Cloudflare DNS: zone added and Hostinger nameservers switched 2026-12-02 (waiting for Active); Google mail records copied; Render records still to add, DNS-only (grey cloud)
+- [x] 2026-12-02 2.9 Cloudflare DNS: zone active; `app` and `*.app` point to Render (DNS-only); landing page on the root and `www`; Google mail and Resend records in place
 
 ## 3. People and legal (You)
 
@@ -40,22 +40,22 @@ Follow `docs/RUNBOOK.md` › First-time setup.
 - [ ] 3.3 Clinicians review the draft specialty packs (services, prices, form templates)
 - [ ] 3.4 Line up 2–3 pilot clinics
 
-## 4. After the first staging deploy (You, with me for the checks)
+## 4. After the first deploy (there is no staging; checks run on production before the first real patient)
 
-- [ ] 4.1 Create the staging super-admin: `ADMIN_EMAIL=… ADMIN_NAME="…" DATABASE_URL_MIGRATOR=<staging owner url> pnpm db:create-admin`, then sign in at `admin.<domain>` and set up two-step login
+- [x] 2026-12-02 4.1 Super-admin `tech@tebbdesk.com` created on production (password given to the owner once); two-step login is set up at the first sign-in
 - [ ] 4.2 Rate-limit address: six wrong sign-ins in a minute from your laptop are refused; one from a phone on mobile data is not (decides `CLIENT_IP_HOPS`)
-- [ ] 4.3 HSTS: `curl -sI https://<clinic>.staging.tebbdesk.com/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line
+- [ ] 4.3 HSTS: `curl -sI https://<clinic>.app.tebbdesk.com/login | grep -i strict-transport` shows one `max-age=31536000; includeSubDomains` line
 - [ ] 4.4 Open Render's own `*.onrender.com` address and confirm what it does
 - [ ] 4.5 R2 buckets are private and CORS allows only the app origins
 - [ ] 4.6 Neon roles: `app_user` and `platform_admin` are not superuser and do not bypass row-level security; the migrator is not superuser
 - [ ] 4.7 GitHub settings from 2.8 verified
 - [ ] 4.8 Restore rehearsal on a Neon point-in-time branch; write the retention window into `docs/RUNBOOK.md`
-- [ ] 4.9 Dry run on staging with fake data: book, check in, call in, finish, collect, close the cash box, in Arabic and English
+- [ ] 4.9 Dry run on a throwaway clinic with fake data: book, check in, call in, finish, collect, close the cash box, in Arabic and English
 
 ## 5. Before the first real patient
 
 - [ ] 5.1 Items 3.1 and 1.11 done (lawyer's answers, privacy/terms/DPA pages, consent wording)
-- [ ] 5.2 Everything in section 4 passed on staging
+- [ ] 5.2 Everything in section 4 passed
 - [ ] 5.3 Production deployed by hand (Actions → CI → Run workflow → approve), then `pnpm db:create-admin` against production
 - [ ] 5.4 Turnstile keys set in production before any clinic turns online booking on
 - [ ] 5.5 Pilot per `docs/LAUNCH-CHECKLIST.md` section D
