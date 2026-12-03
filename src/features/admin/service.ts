@@ -233,13 +233,20 @@ export async function createClinic(
 export async function setLimits(
   db: Db,
   admin: Admin,
-  input: { clinicId: string; plan: Plan; extraPractitioners: number; storageLimitGb: number | null },
+  input: {
+    clinicId: string;
+    plan: Plan;
+    extraPractitioners: number;
+    extraBranches: number;
+    storageLimitGb: number | null;
+  },
 ): Promise<boolean> {
   const done = await db
     .update(clinics)
     .set({
       plan: input.plan,
       extraPractitioners: input.extraPractitioners,
+      extraBranches: input.extraBranches,
       storageLimitGb: input.storageLimitGb,
     })
     .where(eq(clinics.id, input.clinicId))

@@ -6,7 +6,8 @@ import { loadPublicClinic, type PublicClinic } from "./service";
 export async function clinicOf(req: Request): Promise<PublicClinic | null> {
   const target = parseHost(req.headers.get("host"), getEnv().APP_BASE_DOMAIN);
   if (target.kind !== "clinic") return null;
-  return loadPublicClinic(target.slug);
+  const branch = new URL(req.url).searchParams.get("branch");
+  return loadPublicClinic(target.slug, undefined, branch);
 }
 
 /** State-changing public calls must come from our own pages: an Origin header, when sent, has to match the Host. */

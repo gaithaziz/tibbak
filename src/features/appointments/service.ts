@@ -149,6 +149,8 @@ export async function listAppointments(
   range: { from: Date; to: Date },
 ): Promise<AppointmentView[]> {
   const scope = requireView(a);
+  // Each branch has its own day (phase 6): the branch in use; with one branch, all of them.
+  const branch = await mainBranch(tx);
   const rows = await tx
     .select({
       id: appointments.id,
@@ -179,6 +181,7 @@ export async function listAppointments(
         lt(appointments.startsAt, range.to),
         gt(appointments.endsAt, range.from),
         scope === "own" ? eq(appointments.practitionerId, a.memberId) : undefined,
+        branch ? eq(appointments.branchId, branch.id) : undefined,
       ),
     )
     .orderBy(asc(appointments.startsAt));

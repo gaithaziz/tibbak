@@ -26,10 +26,13 @@ export function BookingFlow({
   services,
   doctors,
   turnstileSiteKey,
+  branchId = null,
 }: {
   services: FlowService[];
   doctors: FlowDoctor[];
   turnstileSiteKey: string | null;
+  /** Set when the clinic has more than one branch (phase 6): sent with every booking call. */
+  branchId?: string | null;
 }) {
   const t = useTranslations("Book");
   const locale = useLocale() as Locale;
@@ -56,7 +59,7 @@ export function BookingFlow({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/book", {
+      const res = await fetch(branchId ? `/api/book?branch=${branchId}` : "/api/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -160,6 +163,7 @@ export function BookingFlow({
             key={`${service.id}:${doctorId}`}
             serviceId={service.id}
             practitionerId={doctorId}
+            branchId={branchId}
             value={start}
             onPick={setStart}
           />

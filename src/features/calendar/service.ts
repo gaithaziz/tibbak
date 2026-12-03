@@ -163,10 +163,17 @@ export type RoomRow = { id: string; name: string; active: boolean };
 
 export async function listRooms(tx: Tx, a: Actor, includeInactive = false): Promise<RoomRow[]> {
   viewScope(a);
+  // Rooms belong to a branch: the one in use (phase 6).
+  const branchId = (await mainBranch(tx))?.id ?? null;
   const rows = await tx
     .select({ id: rooms.id, name: rooms.name, active: rooms.active })
     .from(rooms)
-    .where(includeInactive ? undefined : eq(rooms.active, true))
+    .where(
+      and(
+        branchId ? eq(rooms.branchId, branchId) : undefined,
+        includeInactive ? undefined : eq(rooms.active, true),
+      ),
+    )
     .orderBy(asc(rooms.createdAt));
   return rows;
 }

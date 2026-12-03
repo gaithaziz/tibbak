@@ -1,5 +1,8 @@
 import { LanguageSwitch } from "@/components/language-switch";
 import { BrandWordmark } from "@/components/brand";
+import { BranchSwitcher } from "@/features/branches/branch-switcher";
+import { branchChoices } from "@/features/branches/service";
+import { currentBranch } from "@/server/branch";
 import { brandStyle } from "@/lib/brand";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -70,6 +73,15 @@ export async function StaffShell({
           .where(and(isNull(supportGrants.endedAt), gt(supportGrants.expiresAt, new Date())));
         return row?.until ?? null;
       });
+  // More than one branch (Pro, phase 6): a switcher; the choice scopes the day, rooms, hours and cash box.
+  const branchInfo = await withTenant(ctx.clinic.id, async (tx) => ({
+    choices: await branchChoices(tx),
+    current: (await currentBranch(tx))?.id ?? null,
+  }));
+  const switcher =
+    branchInfo.choices.length > 1 ? (
+      <BranchSwitcher branches={branchInfo.choices} currentId={branchInfo.current} />
+    ) : null;
   const renewalNotice = renewalMessage(ctx.clinic, locale as Locale, t);
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
@@ -84,6 +96,7 @@ export async function StaffShell({
           {mark}
           <span className="min-w-0 text-[16px] font-semibold leading-snug">{clinicName}</span>
         </div>
+        {switcher && <div className="px-4 pb-4">{switcher}</div>}
         {canBook && (
           <div className="px-4 pb-4">
             <NewAppointment className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-button bg-brand px-4 font-medium text-white hover:bg-brand-hover">
@@ -160,6 +173,7 @@ export async function StaffShell({
               </NewAppointment>
             )}
           </div>
+          {switcher && <div className="mt-2">{switcher}</div>}
           <div className="mt-1.5 flex items-center gap-3 text-[13px] text-muted">
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium text-ink">{ctx.user.name}</span> · {roleLabel}

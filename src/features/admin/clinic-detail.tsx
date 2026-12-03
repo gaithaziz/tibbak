@@ -36,14 +36,14 @@ export async function ClinicDetail({
       used: team.filter((m) => m.status === "active" && m.isPractitioner).length,
       limit: practitionerLimit(clinic.plan, clinic.extraPractitioners),
     },
-    branches: { used: usage.branches, limit: branchLimit(clinic.plan, 0) },
+    branches: { used: usage.branches, limit: branchLimit(clinic.plan, clinic.extraBranches) },
     storage: { used: usage.storageBytes, limit: storageLimitBytes(clinic.plan, clinic.storageLimitGb) },
   };
   const end = coverageEnd(clinic);
   const activeGrant = grants.find((g) => !g.endedAt && g.expiresAt > now);
   const suggestions: Record<number, string> = {};
   for (const m of [1, 3, 6, 12]) {
-    const fils = suggestedAmountFils(clinic.plan, m, clinic.extraPractitioners);
+    const fils = suggestedAmountFils(clinic.plan, m, clinic.extraPractitioners, clinic.extraBranches);
     if (fils !== null) suggestions[m] = String(fils / 1000);
   }
   return (
@@ -201,6 +201,7 @@ export async function ClinicDetail({
             clinicId={clinic.id}
             plan={clinic.plan}
             extraPractitioners={clinic.extraPractitioners}
+            extraBranches={clinic.extraBranches}
             storageLimitGb={clinic.storageLimitGb}
           />
         </Card>

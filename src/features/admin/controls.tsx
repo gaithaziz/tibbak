@@ -275,11 +275,13 @@ export function LimitsForm({
   clinicId,
   plan,
   extraPractitioners,
+  extraBranches,
   storageLimitGb,
 }: {
   clinicId: string;
   plan: string;
   extraPractitioners: number;
+  extraBranches: number;
   storageLimitGb: number | null;
 }) {
   const t = useTranslations("Admin.limits");
@@ -287,6 +289,7 @@ export function LimitsForm({
   const { run, pending, error } = useRun();
   const [p, setP] = useState(plan);
   const [extra, setExtra] = useState(String(extraPractitioners));
+  const [branchesExtra, setBranchesExtra] = useState(String(extraBranches));
   const [gb, setGb] = useState(storageLimitGb ? String(storageLimitGb) : "");
   return (
     <form
@@ -298,6 +301,7 @@ export function LimitsForm({
             clinicId,
             plan: p,
             extraPractitioners: Number(extra || 0),
+            extraBranches: Number(branchesExtra || 0),
             storageLimitGb: gb.trim() ? Number(gb) : null,
           }),
         );
@@ -318,6 +322,15 @@ export function LimitsForm({
           min={0}
           value={extra}
           onChange={(e) => setExtra(e.target.value)}
+          className={input}
+        />
+      </Field>
+      <Field label={t("extraBranches")}>
+        <input
+          type="number"
+          min={0}
+          value={branchesExtra}
+          onChange={(e) => setBranchesExtra(e.target.value)}
           className={input}
         />
       </Field>

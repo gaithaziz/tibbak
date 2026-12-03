@@ -15,11 +15,13 @@ type Day = { day: string; free: string[]; taken: string[] };
 export function SlotPicker({
   serviceId,
   practitionerId,
+  branchId = null,
   value,
   onPick,
 }: {
   serviceId: string;
   practitionerId: string | null;
+  branchId?: string | null;
   value: string | null;
   onPick: (startIso: string) => void;
 }) {
@@ -31,7 +33,7 @@ export function SlotPicker({
   const [failed, setFailed] = useState(false);
 
   const qs = (extra = "") =>
-    `/api/book/slots?service=${serviceId}${practitionerId ? `&practitioner=${practitionerId}` : ""}${extra}`;
+    `/api/book/slots?service=${serviceId}${practitionerId ? `&practitioner=${practitionerId}` : ""}${branchId ? `&branch=${branchId}` : ""}${extra}`;
 
   useEffect(() => {
     let cancelled = false;

@@ -25,14 +25,34 @@ export function db(): Db {
  * Runs `fn` in a transaction scoped to one clinic. Row-level security only shows and accepts rows
  * whose clinic_id matches. Every tenant query must go through this (or withTenant).
  */
-export async function runAsTenant<T>(database: Db, clinicId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function runAsTenant<T>(
+  database: Db,
+  clinicId: string,
+  fn: (tx: Tx) => Promise<T>,
+  options: { branchId?: string | null } = {},
+): Promise<T> {
   if (!isUuid(clinicId)) throw new Error("runAsTenant: clinicId must be a UUID");
   return database.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.clinic_id', ${clinicId}, true)`);
+    // The branch the person chose (phase 6). Only a preference: `currentBranch()` checks it is a live branch of this
+    // clinic (RLS already limits the lookup to this clinic) and falls back to the first branch.
+    if (options.branchId && isUuid(options.branchId))
+      await tx.execute(sql`select set_config('app.branch_id', ${options.branchId}, true)`);
     return fn(tx);
   });
 }
 
-export function withTenant<T>(clinicId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return runAsTenant(db(), clinicId, fn);
+/** The branch chosen in this browser, from the branch cookie; null outside a request (jobs, tests) or when unset. */
+async function chosenBranchId(): Promise<string | null> {
+  try {
+    const { cookies } = await import("next/headers");
+    const value = (await cookies()).get("tebbdesk_branch")?.value ?? null;
+    return value && isUuid(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function withTenant<T>(clinicId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return runAsTenant(db(), clinicId, fn, { branchId: await chosenBranchId() });
 }
