@@ -492,6 +492,10 @@
     "plan": {
       "title": "Plan",
       "hint": "What your plan includes and what you use"
+    },
+    "reminders": {
+      "title": "WhatsApp reminder",
+      "hint": "The text patients get the day before"
     }
   },
   "Appointments": {
@@ -1871,6 +1875,39 @@
       "enabled": "On",
       "help": "A code from your phone is asked at every sign-in. If you lose the phone, use one of your emergency codes.",
       "manage": "Two-step login details"
+    }
+  },
+  "ReminderText": {
+    "title": "WhatsApp reminder text",
+    "body": "Patients get this the day before their appointment, in Arabic, when reception taps «Send» in the reminders list.",
+    "label": "Your text",
+    "insert": "Insert",
+    "placeholders": {
+      "patient": "Patient name",
+      "clinic": "Clinic name",
+      "date": "Date",
+      "time": "Time",
+      "doctor": "Doctor"
+    },
+    "help": "Tap a field to insert it. The date and time are required; links aren't allowed.",
+    "preview": "What the patient sees",
+    "previewNote": "Sample patient and appointment. Real reminders use each patient's details.",
+    "save": "Save text",
+    "reset": "Use the default text",
+    "saved": "Saved. Tomorrow's reminders use your text.",
+    "resetDone": "Back to the default text.",
+    "samplePatient": "ليلى",
+    "sampleDoctor": "د. هبة",
+    "errors": {
+      "empty": "Write the text, or use the default.",
+      "too_long": "Too long: 600 characters at most.",
+      "unknown_placeholder": "Only these fields can go between braces: patient, clinic, date, time, doctor.",
+      "missing_date_time": "Include the date and the time.",
+      "has_link": "Links aren't allowed in reminders.",
+      "plan_required": "This is part of the Pro plan.",
+      "forbidden": "Only the clinic owner can change this.",
+      "read_only": "The clinic is read-only right now.",
+      "unknown": "Couldn't save. Try again."
     }
   }
 }

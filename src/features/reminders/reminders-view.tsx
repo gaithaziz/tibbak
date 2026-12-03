@@ -4,16 +4,20 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
 import { SendLink } from "./send-link";
 import type { ReminderRow } from "./service";
+import { renderReminder } from "./custom-text";
 import { whatsappLink } from "./template";
 
 /** «تذكيرات للإرسال»: tomorrow's appointments with a ready-to-send WhatsApp message (manual mode). */
 export async function RemindersToSend({
   rows,
   clinicNameAr,
+  customText = null,
   locale,
 }: {
   rows: ReminderRow[];
   clinicNameAr: string;
+  /** The clinic's own text (Pro), already validated and plan-checked by the caller; null = the default. */
+  customText?: string | null;
   locale: Locale;
 }) {
   const t = await getTranslations("Reminders");
@@ -27,13 +31,14 @@ export async function RemindersToSend({
       ) : (
         <ul className="divide-y divide-line-soft">
           {rows.map((r) => {
-            const text = ta("template", {
+            const vars = {
               patient: r.patient.nameAr,
               clinic: clinicNameAr,
               doctor: r.doctorName,
               date: formatDate(r.startsAt, "ar"),
               time: formatTime(r.startsAt, "ar", { suffix: true }),
-            });
+            };
+            const text = customText ? renderReminder(customText, vars) : ta("template", vars);
             const sent = r.status === "sent_manual";
             return (
               <li

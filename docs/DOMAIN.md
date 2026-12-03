@@ -139,6 +139,8 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 
 ## Plans and limits
 
+Custom WhatsApp reminder text (Pro): stored in `clinics.settings.reminderText`, validated (`src/features/reminders/custom-text.ts`: only the placeholders patient, clinic, date, time, doctor; date and time required; no links; 600 characters), used by the manual reminders list; after a downgrade the default text applies and the saved text is kept.
+
 The numbers below live in code in one place, `src/features/subscription/catalog.ts` (prices, seats, branches, storage, features and which features are built yet); seats, storage and Pro features are enforced from there. Names on screen: Basic «الأساسية», Pro «المتقدمة», Custom «للمراكز الطبية» (same as the landing page).
 
 | | Basic | Pro | Custom |
