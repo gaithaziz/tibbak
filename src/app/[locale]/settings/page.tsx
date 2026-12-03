@@ -8,7 +8,7 @@ import { can } from "@/server/permissions/can";
 const GROUPS = [
   { group: "clinic", keys: ["clinic", "hours", "calendar"] },
   { group: "offer", keys: ["services", "booking"] },
-  { group: "people", keys: ["team", "export"] },
+  { group: "people", keys: ["team", "plan", "export"] },
 ] as const;
 
 export async function generateMetadata() {

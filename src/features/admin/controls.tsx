@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAN_KEYS } from "@/features/subscription/catalog";
+import { PlanCard } from "@/features/subscription/plan-card";
 import { useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
 import { PACK_KEYS, getPack } from "@/features/packs";
@@ -192,16 +194,32 @@ export function NewClinicForm() {
             ))}
           </select>
         </Field>
-        <Field label={t("plan")}>
-          <select value={f.plan} onChange={(e) => set("plan", e.target.value)} className={input}>
-            {["basic", "pro", "custom"].map((p) => (
-              <option key={p} value={p}>
-                {t(`plans.${p}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
       </div>
+      <fieldset className="border-t border-line-soft pt-4">
+        <legend className="mb-3 text-[15px] font-semibold">{t("plan")}</legend>
+        <div className="grid gap-3 md:grid-cols-3">
+          {PLAN_KEYS.map((p) => (
+            <label
+              key={p}
+              className={`cursor-pointer rounded-card border bg-surface p-4 transition-colors has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand ${
+                f.plan === p
+                  ? "border-ink shadow-[inset_0_0_0_1px_var(--ink)]"
+                  : "border-line hover:border-line-strong"
+              }`}
+            >
+              <input
+                type="radio"
+                name="plan"
+                value={p}
+                checked={f.plan === p}
+                onChange={() => set("plan", p)}
+                className="sr-only"
+              />
+              <PlanCard plan={p} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2">
         <legend className="mb-2 text-[15px] font-semibold">{t("owner")}</legend>
         <Field label={t("ownerName")}>

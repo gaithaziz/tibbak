@@ -6,6 +6,9 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { StatusBadge } from "./clinics-view";
 import { LimitsForm, MemberActions, PaymentForm, StatusForm, SupportControls } from "./controls";
+import { PlanCard } from "@/features/subscription/plan-card";
+import { PlanUsageList } from "@/features/subscription/plan-usage";
+import { branchLimit, practitionerLimit, storageLimitBytes } from "@/features/subscription/catalog";
 import { coverageEnd, suggestedAmountFils } from "./rules";
 import type { getClinic } from "./service";
 
@@ -13,7 +16,15 @@ type Data = NonNullable<Awaited<ReturnType<typeof getClinic>>>;
 
 export async function ClinicDetail({ data, locale, now }: { data: Data; locale: Locale; now: Date }) {
   const t = await getTranslations("Admin");
-  const { clinic, team, payments, grants } = data;
+  const { clinic, team, payments, grants, usage } = data;
+  const planUsage = {
+    practitioners: {
+      used: team.filter((m) => m.status === "active" && m.isPractitioner).length,
+      limit: practitionerLimit(clinic.plan, clinic.extraPractitioners),
+    },
+    branches: { used: usage.branches, limit: branchLimit(clinic.plan, 0) },
+    storage: { used: usage.storageBytes, limit: storageLimitBytes(clinic.plan, clinic.storageLimitGb) },
+  };
   const end = coverageEnd(clinic);
   const activeGrant = grants.find((g) => !g.endedAt && g.expiresAt > now);
   const suggestions: Record<number, string> = {};
@@ -108,6 +119,14 @@ export async function ClinicDetail({ data, locale, now }: { data: Data; locale: 
           )}
         </Card>
 
+        <Card
+          title={t("planCard.title")}
+          className="lg:col-span-8"
+          bodyClassName="grid gap-6 p-5 md:grid-cols-2"
+        >
+          <PlanCard plan={clinic.plan} current />
+          <PlanUsageList usage={planUsage} locale={locale} />
+        </Card>
         <Card title={t("limits.title")} className="lg:col-span-4">
           <LimitsForm
             clinicId={clinic.id}

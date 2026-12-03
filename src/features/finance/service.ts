@@ -657,12 +657,15 @@ export async function requestReceipt(
   if (!row) return { ok: false, error: "not_found" };
   if (row.e.voidedAt) return { ok: false, error: "voided" };
   if (row.e.receiptFileId && row.uploaded) return { ok: false, error: "has_receipt" };
-  const [clinic] = await tx.select({ plan: clinics.plan }).from(clinics).where(eq(clinics.id, a.clinicId));
+  const [clinic] = await tx
+    .select({ plan: clinics.plan, storageLimitGb: clinics.storageLimitGb })
+    .from(clinics)
+    .where(eq(clinics.id, a.clinicId));
   const [{ used }] = await tx
     .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
     .from(files)
     .where(isNull(files.deletedAt));
-  if (clinic && exceedsQuota(clinic.plan, Number(used), input.sizeBytes))
+  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, Number(used), input.sizeBytes))
     return { ok: false, error: "quota_exceeded" };
   const fileId = uuidv7();
   const storageKey = receiptKey(a.clinicId, fileId, input.mime);
