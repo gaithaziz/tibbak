@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
+import { listRoles } from "@/features/roles/service";
 import { listTeam } from "@/features/team/service";
 import { AddMemberForm, MemberRow } from "@/features/team/team-view";
 import { formatNumber } from "@/lib/format";
@@ -28,7 +29,14 @@ export default function TeamPage() {
             role: ctx.member.role,
             discountLimitPct: ctx.member.discountLimitPct,
           };
-          const { rows, seats } = await withTenant(ctx.clinic.id, (tx) => listTeam(tx, actor));
+          const [{ rows, seats }, roles] = await withTenant(
+            ctx.clinic.id,
+            async (tx) => [await listTeam(tx, actor), await listRoles(tx, actor)] as const,
+          );
+          const customRoles = roles.map((r) => ({
+            id: r.id,
+            name: locale === "en" && r.nameEn ? r.nameEn : r.nameAr,
+          }));
           const seatsFull = seats.limit !== null && seats.used >= seats.limit;
           return (
             <Page narrow="lg">
@@ -49,7 +57,12 @@ export default function TeamPage() {
                 <Card title={t("members")} count={formatNumber(rows.length, locale)}>
                   <ul>
                     {rows.map((r) => (
-                      <MemberRow key={r.memberId} row={r} isSelf={r.userId === ctx.user.id} />
+                      <MemberRow
+                        key={r.memberId}
+                        row={r}
+                        isSelf={r.userId === ctx.user.id}
+                        customRoles={customRoles}
+                      />
                     ))}
                   </ul>
                 </Card>

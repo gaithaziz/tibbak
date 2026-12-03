@@ -19,6 +19,7 @@ export type Row = {
   name: string;
   email: string;
   role: string;
+  customRoleId: string | null;
   isPractitioner: boolean;
   status: string;
   managed: boolean;
@@ -210,7 +211,16 @@ export function AddMemberForm({
   );
 }
 
-export function MemberRow({ row, isSelf }: { row: Row; isSelf: boolean }) {
+export function MemberRow({
+  row,
+  isSelf,
+  customRoles = [],
+}: {
+  row: Row;
+  isSelf: boolean;
+  /** The clinic's own roles (phase 5), offered after the default ones. */
+  customRoles?: { id: string; name: string }[];
+}) {
   const t = useTranslations("Team");
   const tr = useTranslations("Roles");
   const { run, pending, error } = useAction();
@@ -240,7 +250,7 @@ export function MemberRow({ row, isSelf }: { row: Row; isSelf: boolean }) {
         ) : (
           <select
             aria-label={t("role")}
-            value={row.role}
+            value={row.customRoleId ? `custom:${row.customRoleId}` : row.role}
             disabled={pending}
             onChange={(e) => run(() => changeRoleAction({ memberId: row.memberId, role: e.target.value }))}
             className="rounded-button border border-line-strong bg-surface px-2 py-1 text-[14px]"
@@ -250,6 +260,15 @@ export function MemberRow({ row, isSelf }: { row: Row; isSelf: boolean }) {
                 {tr(r)}
               </option>
             ))}
+            {customRoles.length > 0 && (
+              <optgroup label={t("customRoles")}>
+                {customRoles.map((r) => (
+                  <option key={r.id} value={`custom:${r.id}`}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         )}
         <label className="flex items-center gap-2 text-[14px]">

@@ -1,12 +1,12 @@
 import { hashPassword } from "better-auth/crypto";
 import { randomBytes } from "node:crypto";
-import { and, count, eq, gt, ne, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { generateOneTimePassword, practitionerLimit } from "@/features/admin/rules";
 import { createToken } from "@/features/auth/tokens";
 import { audit } from "@/server/audit";
 import type { StaffActor } from "@/server/action";
 import type { Tx } from "@/server/db";
-import { accounts, auditLog, clinics, members, sessions, users } from "@/server/db/schema";
+import { accounts, auditLog, clinicRoles, clinics, members, sessions, users } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
@@ -56,6 +56,7 @@ export async function listTeam(tx: Tx, actor: StaffActor) {
       name: users.name,
       email: users.email,
       role: members.role,
+      customRoleId: members.customRoleId,
       isPractitioner: members.isPractitioner,
       status: members.status,
       managed: sql<boolean>`coalesce(${users.managedByClinicId} = ${members.clinicId}, false)`,
@@ -192,13 +193,32 @@ export async function changeRole(
   tx: Tx,
   actor: StaffActor,
   memberId: string,
-  role: AssignableRole,
+  role: AssignableRole | `custom:${string}`,
 ): Promise<Change> {
   assertOwner(actor);
   const m = await target(tx, actor, memberId);
   if (!m) return { ok: false, error: "not_found" };
   if (m.role === "owner") return { ok: false, error: "owner_protected" };
-  await tx.update(members).set({ role }).where(eq(members.id, m.id));
+  if (role.startsWith("custom:")) {
+    // A clinic-made role (phase 5): the member keeps its base role, and its grants come from the custom role.
+    const [r] = await tx
+      .select({ id: clinicRoles.id, baseRole: clinicRoles.baseRole })
+      .from(clinicRoles)
+      .where(
+        and(
+          eq(clinicRoles.id, role.slice("custom:".length)),
+          eq(clinicRoles.clinicId, actor.clinicId),
+          isNull(clinicRoles.archivedAt),
+        ),
+      );
+    if (!r) return { ok: false, error: "not_found" };
+    await tx.update(members).set({ role: r.baseRole, customRoleId: r.id }).where(eq(members.id, m.id));
+  } else {
+    await tx
+      .update(members)
+      .set({ role: role as AssignableRole, customRoleId: null })
+      .where(eq(members.id, m.id));
+  }
   await audit(tx, {
     clinicId: actor.clinicId,
     actorUserId: actor.userId,

@@ -19,7 +19,7 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
   - 2026-12-01: terms, privacy and cookies pages are drafted (the DPA page was removed the same day, its key points are in the terms) in `landing/` (unreviewed): see `docs/LEGAL.md` for the assumptions and what is still open. The booking consent wording is not done.
 
-- [ ] 1.12 Plan details, clinic icons, admin reports and the Pro features: see `docs/PLANS-PRO-ADMIN-PLAN.md`. Phase 1 (plan catalogue and details) live 2026-12-03 (PR #10); phase 2 (clinic icons) live 2026-12-03 (PR #11); phase 3 (admin reports) live 2026-12-03 (PR #12); phase 4 (custom WhatsApp text) built 2026-12-03
+- [ ] 1.12 Plan details, clinic icons, admin reports and the Pro features: see `docs/PLANS-PRO-ADMIN-PLAN.md`. Phase 1 (plan catalogue and details) live 2026-12-03 (PR #10); phase 2 (clinic icons) live 2026-12-03 (PR #11); phase 3 (admin reports) live 2026-12-03 (PR #12); phase 4 (custom WhatsApp text) live 2026-12-03 (PR #13); phase 5 (custom roles) built 2026-12-03
 
 ## 2. Accounts and setup (You)
 

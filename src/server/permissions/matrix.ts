@@ -77,3 +77,31 @@ export const DEFAULT_MATRIX: Record<RoleKey, Partial<Record<PermissionKey, Grant
     "orders.results": full,
   },
 };
+
+/**
+ * Which levels a clinic may give each permission in a custom role (docs/PLANS-PRO-ADMIN-PLAN.md phase 5). "own" only
+ * where the data has an owner, "upload only" only for test results, a percentage only for discounts.
+ */
+export const ALLOWED_LEVELS: Record<PermissionKey, readonly Grant["level"][]> = {
+  "appointments.view_book": ["full", "own"],
+  "appointments.move_cancel": ["full", "own"],
+  "patients.manage": ["full", "read"],
+  "clinical.view_edit": ["full", "own", "read"],
+  "chart.view_edit": ["full", "read"],
+  "orders.results": ["full", "upload_only"],
+  "payments.collect": ["full"],
+  "payments.discount": ["full", "limit"],
+  "cashbox.manage": ["full"],
+  "finance.view": ["full", "own"],
+  "team.manage": ["full"],
+  "settings.manage": ["full"],
+};
+
+/** A role that can manage the team, the settings or all the money needs two-step login, like the owner. */
+export function grantsNeedTwoFactor(grants: Partial<Record<PermissionKey, Grant>>): boolean {
+  return (
+    grants["team.manage"]?.level === "full" ||
+    grants["settings.manage"]?.level === "full" ||
+    grants["finance.view"]?.level === "full"
+  );
+}

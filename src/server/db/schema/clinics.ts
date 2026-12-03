@@ -12,7 +12,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { RoleKey } from "@/server/permissions/matrix";
+import type { Grant, PermissionKey, RoleKey } from "@/server/permissions/matrix";
 import {
   appUser,
   currentClinicId,
@@ -101,6 +101,29 @@ export const branches = pgTable(
   ],
 );
 
+/**
+ * A role the clinic made for itself (docs/PLANS-PRO-ADMIN-PLAN.md phase 5, every plan): a name, the default role it
+ * started from, and its own grant per permission. A member with `custom_role_id` uses these grants instead of the
+ * default matrix (src/server/permissions/custom-grants.ts). The owner role can't be customised. Archived, not deleted.
+ */
+export const clinicRoles = pgTable(
+  "clinic_roles",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en"),
+    baseRole: text("base_role").$type<Exclude<RoleKey, "owner">>().notNull(),
+    grants: jsonb("grants").$type<Partial<Record<PermissionKey, Grant>>>().notNull().default({}),
+    createdBy: text("created_by").references(() => users.id),
+    ...timestamps,
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  (t) => [index("clinic_roles_clinic_idx").on(t.clinicId), tenantIsolation()],
+);
+
 export type MemberStatus = "invited" | "active" | "disabled";
 
 export const members = pgTable(
@@ -114,6 +137,8 @@ export const members = pgTable(
       .notNull()
       .references(() => users.id),
     role: text("role").$type<RoleKey>().notNull(),
+    /** A clinic-made role; its grants replace the default matrix for this member. `role` keeps its base role. */
+    customRoleId: uuid("custom_role_id").references(() => clinicRoles.id),
     isPractitioner: boolean("is_practitioner").notNull().default(false),
     branchIds: uuid("branch_ids")
       .array()

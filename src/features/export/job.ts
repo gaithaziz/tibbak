@@ -43,6 +43,7 @@ export const EXPORT_TABLES = [
   "rooms",
   "calendar_blocks",
   "branches",
+  "clinic_roles",
   "messages",
   "audit_log",
 ] as const;

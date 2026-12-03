@@ -1,4 +1,4 @@
-import type { RoleKey } from "./matrix";
+import { grantsNeedTwoFactor, type Grant, type PermissionKey, type RoleKey } from "./matrix";
 
 /**
  * Roles that must use two-step login (decided 2026-11-29, PLAN.md decisions log).
@@ -7,6 +7,9 @@ import type { RoleKey } from "./matrix";
  */
 const REQUIRED: ReadonlySet<RoleKey> = new Set(["owner"]);
 
-export function requiresTwoFactor(role: RoleKey): boolean {
-  return REQUIRED.has(role);
+export function requiresTwoFactor(
+  role: RoleKey,
+  customGrants: Partial<Record<PermissionKey, Grant>> | null = null,
+): boolean {
+  return REQUIRED.has(role) || (customGrants !== null && grantsNeedTwoFactor(customGrants));
 }

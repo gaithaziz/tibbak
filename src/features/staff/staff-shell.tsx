@@ -51,6 +51,12 @@ export async function StaffShell({
   const t = await getTranslations("Shell");
   const tNav = await getTranslations("Nav");
   const tRoles = await getTranslations("Roles");
+  // A clinic-made role shows its own name (phase 5).
+  const roleLabel = ctx.member.customRoleName
+    ? locale === "en" && ctx.member.customRoleName.en
+      ? ctx.member.customRoleName.en
+      : ctx.member.customRoleName.ar
+    : tRoles(ctx.member.role);
   const tNew = await getTranslations("Appointments.new");
   // Only screens that exist get a menu entry.
   const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
@@ -116,7 +122,7 @@ export async function StaffShell({
             </span>
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[14px] font-medium">{ctx.user.name}</p>
-              <p className="text-[13px] text-muted">{tRoles(ctx.member.role)}</p>
+              <p className="text-[13px] text-muted">{roleLabel}</p>
             </div>
           </div>
           <div className="mt-3 flex flex-col gap-0.5">
@@ -156,7 +162,7 @@ export async function StaffShell({
           </div>
           <div className="mt-1.5 flex items-center gap-3 text-[13px] text-muted">
             <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium text-ink">{ctx.user.name}</span> · {tRoles(ctx.member.role)}
+              <span className="font-medium text-ink">{ctx.user.name}</span> · {roleLabel}
             </span>
             <LanguageSwitch className="inline-flex h-9 items-center px-2 text-ink-2 hover:text-ink" />
             <Link

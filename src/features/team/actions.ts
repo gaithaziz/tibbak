@@ -68,7 +68,9 @@ export async function inviteMemberAction(input: unknown) {
 }
 
 export async function changeRoleAction(input: unknown) {
-  const parsed = z.object({ memberId, role }).safeParse(input);
+  const parsed = z
+    .object({ memberId, role: z.union([role, z.templateLiteral(["custom:", z.uuid()])]) })
+    .safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
   return run((a) =>
     withTenant(a.clinicId, (tx) => changeRole(tx, a, parsed.data.memberId, parsed.data.role)),

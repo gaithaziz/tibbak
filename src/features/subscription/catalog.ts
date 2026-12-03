@@ -19,7 +19,7 @@ export type Feature = (typeof FEATURES)[number];
  * isn't there (docs/PLANS-PRO-ADMIN-PLAN.md). Flip a feature to true in the release that ships it.
  */
 export const FEATURE_LIVE: Record<Feature, boolean> = {
-  custom_roles: false,
+  custom_roles: true,
   doctor_shares: false,
   multi_branch: false,
   cross_branch_reports: false,

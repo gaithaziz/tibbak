@@ -2,8 +2,9 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAuth } from "@/server/auth";
 import { db, withTenant } from "@/server/db";
-import { members, supportGrants, users } from "@/server/db/schema";
+import { clinicRoles, members, supportGrants, users } from "@/server/db/schema";
 import { findActiveMember } from "@/server/members";
+import { rememberGrants, type Grants } from "@/server/permissions/custom-grants";
 import { requiresTwoFactor } from "@/server/permissions/two-factor";
 import { getCurrentClinic } from "@/server/tenant";
 
@@ -12,7 +13,12 @@ const OPEN_STATUSES = new Set(["trial", "active", "past_due", "read_only"]);
 
 type StaffData = {
   clinic: NonNullable<Awaited<ReturnType<typeof getCurrentClinic>>>;
-  member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>> & { readOnly?: boolean };
+  member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>> & {
+    readOnly?: boolean;
+    /** The clinic-made role's grants and name, when the member has one (phase 5). */
+    grants?: Grants | null;
+    customRoleName?: { ar: string; en: string | null } | null;
+  };
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
   /** Set when a TebbDesk platform admin is looking in under a support grant: read-only, nothing is written. */
   support?: { expiresAt: Date };
@@ -42,7 +48,23 @@ export async function getStaffContext(): Promise<StaffContext> {
 
   const found = await withTenant(clinic.id, async (tx) => {
     const own = await findActiveMember(tx, session.user.id);
-    if (own) return { member: own, support: undefined };
+    if (own) {
+      // A clinic-made role replaces the default grants; recorded before any permission check of this request.
+      let grants: Grants | null = null;
+      let customRoleName: { ar: string; en: string | null } | null = null;
+      if (own.customRoleId && own.role !== "owner") {
+        const [r] = await tx
+          .select({ grants: clinicRoles.grants, nameAr: clinicRoles.nameAr, nameEn: clinicRoles.nameEn })
+          .from(clinicRoles)
+          .where(and(eq(clinicRoles.id, own.customRoleId), isNull(clinicRoles.archivedAt)));
+        if (r) {
+          grants = r.grants;
+          customRoleName = { ar: r.nameAr, en: r.nameEn };
+        }
+      }
+      rememberGrants(own.id, grants);
+      return { member: { ...own, grants, customRoleName }, support: undefined };
+    }
     // Not a member: a platform admin may be here under a support grant (30 minutes, read-only, audited).
     const [grant] = await tx
       .select({ expiresAt: supportGrants.expiresAt })
@@ -62,6 +84,7 @@ export async function getStaffContext(): Promise<StaffContext> {
       .from(members)
       .where(and(eq(members.role, "owner"), eq(members.status, "active")))
       .limit(1);
+    if (owner) rememberGrants(owner.id, null);
     return owner ? { member: { ...owner, readOnly: true }, support: { expiresAt: grant.expiresAt } } : null;
   });
   if (!found) return { kind: "not_member" };
@@ -80,6 +103,7 @@ export async function getStaffContext(): Promise<StaffContext> {
     .from(users)
     .where(eq(users.id, session.user.id));
   if (account?.must) return { kind: "must_change_password", ...data };
-  if (requiresTwoFactor(found.member.role) && !twoFactorEnabled) return { kind: "needs_two_factor", ...data };
+  if (requiresTwoFactor(found.member.role, found.member.grants ?? null) && !twoFactorEnabled)
+    return { kind: "needs_two_factor", ...data };
   return { kind: "ok", ...data };
 }
