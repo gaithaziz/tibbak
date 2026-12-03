@@ -340,12 +340,15 @@ export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Pro
   if (!(await livePatient(tx, input.patientId))) return { ok: false, error: "not_found" };
 
   // Plan storage (Basic 25 GB, Pro 100 GB). Exceeding it never deletes anything; it only refuses new uploads.
-  const [clinic] = await tx.select({ plan: clinics.plan }).from(clinics).where(eq(clinics.id, a.clinicId));
+  const [clinic] = await tx
+    .select({ plan: clinics.plan, storageLimitGb: clinics.storageLimitGb })
+    .from(clinics)
+    .where(eq(clinics.id, a.clinicId));
   const [{ used }] = await tx
     .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
     .from(files)
     .where(isNull(files.deletedAt));
-  if (clinic && exceedsQuota(clinic.plan, Number(used), input.sizeBytes))
+  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, Number(used), input.sizeBytes))
     return { ok: false, error: "quota_exceeded" };
 
   const fileId = uuidv7();

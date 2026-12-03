@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { ClinicStatus, Plan } from "@/server/db/schema";
-import { storageLimitBytes } from "@/features/clinical/quota";
+import { storageLimitBytes } from "@/features/subscription/catalog";
 import { addDays, addMonths, dateKeyOf, daysInMonth, localToUtc } from "@/lib/tz";
 
 /** Days after the paid period ends: past_due (grace, banner) → read_only → suspended (PLAN §8). */
@@ -53,24 +53,12 @@ export function paymentPeriod(c: Pick<Lifecycle, "trialEndsAt" | "paidUntil">, m
   return { periodStart: start, periodEnd, paidUntil: localToUtc(sameDay, 0) };
 }
 
-/** Practitioner seats: the plan's seats plus any bought (DOMAIN › Plans). `null` = no cap (custom). */
-export function practitionerLimit(plan: Plan, extra: number): number | null {
-  if (plan === "basic") return 3 + extra;
-  if (plan === "pro") return 8 + extra;
-  return null;
-}
+/** Limits and prices live in the plan catalogue (src/features/subscription/catalog.ts); re-exported for the admin code. */
+export { practitionerLimit, suggestedAmountFils } from "@/features/subscription/catalog";
 
 /** Storage cap in bytes: an explicit override wins over the plan's. */
 export function storageLimit(plan: Plan, overrideGb: number | null): number | null {
-  return overrideGb !== null ? overrideGb * 1024 ** 3 : storageLimitBytes(plan);
-}
-
-/** Suggested amount in fils (tax included, PLAN §10): yearly = 10 × monthly; +5 JD per extra practitioner per month. */
-export function suggestedAmountFils(plan: Plan, months: number, extraPractitioners: number): number | null {
-  const monthly = plan === "basic" ? 20_000 : plan === "pro" ? 39_000 : null;
-  if (monthly === null) return null;
-  const base = months % 12 === 0 ? (months / 12) * monthly * 10 : months * monthly;
-  return base + months * extraPractitioners * 5_000;
+  return storageLimitBytes(plan, overrideGb);
 }
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

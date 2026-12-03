@@ -62,7 +62,7 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `payments` | `invoice_id`, `amount_fils`, `method` (cash/card/cliq/insurance/bank), `received_by`, `received_at`, `cash_box_id` |
 | `cash_boxes` | `branch_id`, `date`, `expected_cash_fils`, `counted_cash_fils?`, `closed_by?`, `closed_at?` |
 | `expenses` | `category` (rent/salaries/materials/lab/utilities/other), `amount_fils`, `date`, `note?`, `receipt_file_id?` |
-| `practitioner_shares` | `member_id`, `share_pct` (Pro: doctor commissions) |
+| `practitioner_shares` | `member_id`, `share_pct` (doctor commissions, every plan) |
 | `reminder_rules` | `offsets_min[]` (e.g. `[1440]` = 24h), `template_key`, `quiet_hours`, `enabled` |
 | `messages` | `appointment_id?`, `patient_id`, `template_key`, `channel` (api/manual), `status` (below), `meta_message_id?`, `error?` |
 | `whatsapp_accounts` | `waba_id`, `phone_number_id`, `display_phone`, `token_encrypted`, `status` (connected/error/disconnected), `quality_rating?` |
@@ -139,6 +139,8 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 
 ## Plans and limits
 
+The numbers below live in code in one place, `src/features/subscription/catalog.ts` (prices, seats, branches, storage, features and which features are built yet); seats, storage and Pro features are enforced from there. Names on screen: Basic «الأساسية», Pro «المتقدمة», Custom «للمراكز الطبية» (same as the landing page).
+
 | | Basic | Pro | Custom |
 |---|---|---|---|
 | Price (incl. 16% tax) | 20 JD/mo · 200 JD/yr | 39 JD/mo · 390 JD/yr | quote |
@@ -146,7 +148,8 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 | Practitioners | 3 (+5 JD each extra) | 8 (+5 JD each extra) | custom |
 | Non-clinical staff | unlimited | unlimited | unlimited |
 | File storage | 25 GB | 100 GB | custom |
-| Custom roles, doctor shares, cross-branch reports, custom WhatsApp templates | — | ✓ | ✓ |
+| Custom roles, doctor shares | ✓ | ✓ | ✓ |
+| Cross-branch reports, custom WhatsApp templates | — | ✓ | ✓ |
 
 All clinical features, specialty packs, online booking, WhatsApp reminders, finance and reports are in every plan. Limits are enforced on invite (practitioner seats), branch creation and upload (storage). Exceeding a limit shows the upgrade path; it never deletes data.
 

@@ -94,7 +94,7 @@ export async function listClinics(db: Db): Promise<ClinicRow[]> {
 export async function getClinic(db: Db, id: string) {
   const [clinic] = await db.select().from(clinics).where(eq(clinics.id, id));
   if (!clinic) return null;
-  const [team, payments, grants] = await Promise.all([
+  const [team, payments, grants, [usageRow]] = await Promise.all([
     db
       .select({
         memberId: members.id,
@@ -121,8 +121,19 @@ export async function getClinic(db: Db, id: string) {
       .where(eq(supportGrants.clinicId, id))
       .orderBy(desc(supportGrants.createdAt))
       .limit(10),
+    db
+      .select({
+        storageBytes: sql<number>`(select coalesce(sum(f.size_bytes), 0) from ${files} f where f.clinic_id = ${id} and f.deleted_at is null)`,
+        branches: sql<number>`(select count(*) from ${branches} b where b.clinic_id = ${id} and b.deleted_at is null)`,
+      })
+      .from(clinics)
+      .where(eq(clinics.id, id)),
   ]);
-  return { clinic, team, payments, grants };
+  const usage = {
+    storageBytes: Number(usageRow?.storageBytes ?? 0),
+    branches: Number(usageRow?.branches ?? 0),
+  };
+  return { clinic, team, payments, grants, usage };
 }
 
 export type CreateClinicInput = {

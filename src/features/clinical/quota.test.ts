@@ -9,8 +9,14 @@ describe("storage quota", () => {
     expect(storageLimitBytes("custom")).toBeNull();
   });
   it("refuses only what would go over the cap", () => {
-    expect(exceedsQuota("basic", 25 * GB - 100, 100)).toBe(false);
-    expect(exceedsQuota("basic", 25 * GB - 100, 101)).toBe(true);
-    expect(exceedsQuota("custom", 10_000 * GB, GB)).toBe(false);
+    expect(exceedsQuota("basic", null, 25 * GB - 100, 100)).toBe(false);
+    expect(exceedsQuota("basic", null, 25 * GB - 100, 101)).toBe(true);
+    expect(exceedsQuota("custom", null, 10_000 * GB, GB)).toBe(false);
+  });
+
+  it("uses the platform's storage override when one is set", () => {
+    expect(exceedsQuota("basic", 30, 25 * GB, GB)).toBe(false);
+    expect(exceedsQuota("basic", 30, 30 * GB, 1)).toBe(true);
+    expect(exceedsQuota("custom", 5, 5 * GB, 1)).toBe(true);
   });
 });
