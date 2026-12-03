@@ -1366,7 +1366,42 @@
     "compare": "كل الباقات",
     "pageTitle": "الباقة",
     "choose": "الباقة",
-    "soon": "قريبًا",
+    "soon": "قريبًا"
+  },
+  "TreatmentPlans": {
+    "none": "لا توجد خطط علاج بعد.",
+    "planTitle": "عنوان الخطة",
+    "newPlan": "خطة جديدة",
+    "addItem": "إضافة بند",
+    "description": "الوصف",
+    "phase": "المرحلة",
+    "price": "السعر (د.أ)",
+    "tooth": "السن",
+    "add": "إضافة",
+    "close": "إغلاق",
+    "phaseN": "المرحلة {n}",
+    "markDone": "تم",
+    "cancelItem": "إلغاء البند",
+    "restore": "استعادة",
+    "print": "طباعة",
+    "total": "الإجمالي",
+    "doneTotal": "المنفَّذ",
+    "remaining": "المتبقي",
+    "status": {
+      "planned": "مخطّط",
+      "booked": "محجوز",
+      "done": "منفَّذ",
+      "cancelled": "ملغى"
+    },
+    "errors": {
+      "invalid": "تحقق من البيانات المدخلة.",
+      "not_found": "غير موجود.",
+      "invalid_state": "لا يمكن هذا الانتقال.",
+      "forbidden": "لا تملك صلاحية هذا الإجراء.",
+      "read_only": "العيادة في وضع القراءة فقط.",
+      "unknown": "حدث خطأ. حاول مرة أخرى."
+    },
+    "bookVisit": "حجز موعد",
     "toothExample": "مثال: 16 أو العلوي الأيمن 6"
   },
   "Dental": {

@@ -12,7 +12,7 @@ const primary =
   "rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50";
 
 function useRun() {
-  const t = useTranslations("Plans.errors");
+  const t = useTranslations("TreatmentPlans.errors");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ function useRun() {
 }
 
 export function NewPlan({ patientId }: { patientId: string }) {
-  const t = useTranslations("Plans");
+  const t = useTranslations("TreatmentPlans");
   const { run, pending, error } = useRun();
   const [title, setTitle] = useState("");
   return (
@@ -67,7 +67,7 @@ export function NewPlan({ patientId }: { patientId: string }) {
 }
 
 export function AddItem({ planId, dental }: { planId: string; dental: boolean }) {
-  const t = useTranslations("Plans");
+  const t = useTranslations("TreatmentPlans");
   const { run, pending, error } = useRun();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ phase: "1", description: "", tooth: "", price: "" });
@@ -171,7 +171,7 @@ export function ItemActions({
   /** Lets «حجز موعد» open the booking dialog with this patient chosen. */
   patient?: PatientHit;
 }) {
-  const t = useTranslations("Plans");
+  const t = useTranslations("TreatmentPlans");
   const { run, pending, error } = useRun();
   const go = (next: "planned" | "done" | "cancelled") =>
     run(() => setItemStatusAction({ itemId, status: next }));

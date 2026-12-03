@@ -29,7 +29,7 @@ export async function PlansTab({
   patient?: PatientHit;
   locale: Locale;
 }) {
-  const t = await getTranslations("Plans");
+  const t = await getTranslations("TreatmentPlans");
   return (
     <section className="mt-5 flex flex-col gap-6">
       {canWrite && (
