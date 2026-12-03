@@ -6,6 +6,8 @@ import { appointments, clinics, members, messages, patients, services, users } f
 import { dayBounds } from "@/lib/tz";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
+import { hasFeature } from "@/features/subscription/catalog";
+import { validateReminderText, type ReminderTextError } from "./custom-text";
 import { REMINDER_TEMPLATE_KEY } from "./template";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
@@ -174,6 +176,45 @@ export async function markSentManual(
     entity: "message",
     entityId: messageId,
     patientId: row.patientId,
+  });
+  return { ok: true };
+}
+
+/**
+ * Saves (or clears, with an empty text) the clinic's own reminder text. Owner only (`settings.manage`) and only on a
+ * plan that includes it; the text is validated again here. Audited.
+ */
+export async function saveReminderText(
+  tx: Tx,
+  actor: { clinicId: string; userId: string; memberId: string; role: RoleKey },
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: ReminderTextError | "plan_required" }> {
+  if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
+    throw new ForbiddenError();
+  const [clinic] = await tx
+    .select({ plan: clinics.plan, settings: clinics.settings })
+    .from(clinics)
+    .where(eq(clinics.id, actor.clinicId));
+  if (!clinic) throw new ForbiddenError();
+  if (!hasFeature(clinic.plan, "custom_whatsapp_text")) return { ok: false, error: "plan_required" };
+  const trimmed = text.trim();
+  if (trimmed) {
+    const check = validateReminderText(trimmed);
+    if (!check.ok) return check;
+  }
+  const { reminderText: _old, ...rest } = (clinic.settings ?? {}) as Record<string, unknown>;
+  void _old;
+  await tx
+    .update(clinics)
+    .set({ settings: trimmed ? { ...rest, reminderText: trimmed } : rest })
+    .where(eq(clinics.id, actor.clinicId));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: trimmed ? "settings.reminder_text.update" : "settings.reminder_text.reset",
+    entity: "clinic",
+    entityId: actor.clinicId,
   });
   return { ok: true };
 }

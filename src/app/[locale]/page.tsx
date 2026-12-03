@@ -23,6 +23,8 @@ import { TodayView } from "@/features/today/today-view";
 import { PendingApprovals } from "@/features/booking/approvals";
 import { pendingApprovals } from "@/features/booking/service";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
+import { savedReminderText } from "@/features/reminders/custom-text";
+import { hasFeature } from "@/features/subscription/catalog";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
 import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
 import { redirect } from "@/i18n/navigation";
@@ -128,7 +130,16 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string }> 
               tab={sp.tab === "reminders" ? "reminders" : "coming"}
               reminderCount={reminderRows.filter((r) => r.status === "pending_manual").length}
               reminders={
-                <RemindersToSend rows={reminderRows} clinicNameAr={ctx.clinic.nameAr} locale={locale} />
+                <RemindersToSend
+                  rows={reminderRows}
+                  clinicNameAr={ctx.clinic.nameAr}
+                  customText={
+                    hasFeature(ctx.clinic.plan, "custom_whatsapp_text")
+                      ? savedReminderText(ctx.clinic.settings)
+                      : null
+                  }
+                  locale={locale}
+                />
               }
               unpaid={billing.unpaid}
               collected={billing.collected}

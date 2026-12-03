@@ -1,6 +1,6 @@
 import PgBoss from "pg-boss";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -24,6 +24,7 @@ import {
   ForbiddenError,
   listReminders,
   markSentManual,
+  saveReminderText,
   type Actor,
 } from "./service";
 
@@ -295,5 +296,30 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
       .from(messages)
       .where(sql`id = ${m.id}`);
     expect(after).toMatchObject({ status: "pending_manual", sentAt: null, sentBy: null });
+  });
+
+  it("custom reminder text: Pro only, owner only, validated, and reset to the default", async () => {
+    const ownerActor = { ...actor("docA", "owner") };
+    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, "{date} {time}"))).toEqual({
+      ok: false,
+      error: "plan_required",
+    });
+    await owner.update(clinics).set({ plan: "pro" }).where(eq(clinics.id, clinicA));
+    await expect(as(clinicA, (tx) => saveReminderText(tx, rec, "{date} {time}"))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, "موعدك {patient}"))).toEqual({
+      ok: false,
+      error: "missing_date_time",
+    });
+    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, " موعدك {date} {time} "))).toEqual({
+      ok: true,
+    });
+    const [saved] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
+    expect((saved.s as { reminderText?: string }).reminderText).toBe("موعدك {date} {time}");
+    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, ""))).toEqual({ ok: true });
+    const [reset] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
+    expect("reminderText" in (reset.s as object)).toBe(false);
+    await owner.update(clinics).set({ plan: "basic" }).where(eq(clinics.id, clinicA));
   });
 });

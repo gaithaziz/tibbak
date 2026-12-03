@@ -23,7 +23,7 @@ export const FEATURE_LIVE: Record<Feature, boolean> = {
   doctor_shares: false,
   multi_branch: false,
   cross_branch_reports: false,
-  custom_whatsapp_text: false,
+  custom_whatsapp_text: true,
 };
 
 export type PlanSpec = {
