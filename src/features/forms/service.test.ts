@@ -15,7 +15,8 @@ import {
   users,
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
-import type { RoleKey } from "@/server/permissions/matrix";
+import { rememberGrants } from "@/server/permissions/custom-grants";
+import { DEFAULT_MATRIX, type RoleKey } from "@/server/permissions/matrix";
 import { addMeasurement, listSeries } from "@/features/measurements/service";
 import { trackedMeasurements } from "@/server/db/schema";
 import { amendEntry, availableTemplates, createEntry, listEntries, saveEntry, signEntry } from "./service";
@@ -48,6 +49,8 @@ describe.skipIf(!appUrl || !ownerUrl)("forms (real Postgres)", () => {
   let entryId = "";
 
   beforeAll(async () => {
+    // Doctors see every patient by default; doctor B has a clinic-made role limited to their own patients.
+    rememberGrants(ids.docB, { ...DEFAULT_MATRIX.doctor, "clinical.view_edit": { level: "own" } });
     owner = createDb(ownerUrl!, { max: 1 });
     app = createDb(appUrl!, { max: 2 });
     await migrate(owner, { migrationsFolder: "./drizzle" });
@@ -95,6 +98,7 @@ describe.skipIf(!appUrl || !ownerUrl)("forms (real Postgres)", () => {
   });
 
   afterAll(async () => {
+    rememberGrants(ids.docB, null);
     if (!owner) return;
     const c = sql`clinic_id in (${clinicA}, ${clinicB})`;
     await owner.delete(auditLog).where(c);

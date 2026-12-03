@@ -48,7 +48,7 @@ export const DEFAULT_MATRIX: Record<RoleKey, Partial<Record<PermissionKey, Grant
     "appointments.view_book": own,
     "appointments.move_cancel": own,
     "patients.manage": full,
-    "clinical.view_edit": own,
+    "clinical.view_edit": full,
     "chart.view_edit": full,
     "orders.results": full,
     "payments.discount": upTo(20),

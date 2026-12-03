@@ -1,7 +1,7 @@
 /** A calendar file (RFC 5545) for one appointment, so the patient can add it to their phone's calendar. */
 
 const esc = (s: string) =>
-  s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const stamp = (d: Date) =>
   d
     .toISOString()
@@ -56,4 +56,25 @@ export function buildIcs(input: {
     "END:VCALENDAR",
   ];
   return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+/**
+ * The same appointment as a Google Calendar "add event" link. Android's Calendar app does not open .ics files, but this
+ * link opens it (or calendar.google.com) with the event filled in, so Android phones get a working "add to calendar".
+ */
+export function googleCalendarUrl(input: {
+  start: Date;
+  end: Date;
+  title: string;
+  location?: string | null;
+  description?: string | null;
+}): string {
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: input.title,
+    dates: `${stamp(input.start)}/${stamp(input.end)}`,
+  });
+  if (input.location) params.set("location", input.location);
+  if (input.description) params.set("details", input.description);
+  return `https://calendar.google.com/calendar/render?${params}`;
 }

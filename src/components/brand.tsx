@@ -26,7 +26,7 @@ export function BrandWordmark({ height = 40, className = "" }: { height?: number
       src="/brand/tebbdesk.png"
       alt="TebbDesk · طبّ ديسك"
       height={height}
-      width={Math.round((height * 900) / 211)}
+      width={Math.round((height * 900) / 236)}
       className={className}
       style={{ height, width: "auto" }}
     />

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/ui/icons";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -20,7 +21,7 @@ export default function SettingsPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
-        {async (_ctx, locale) => {
+        {async () => {
           const t = await getTranslations("Settings");
           return (
             <Page narrow="lg">
@@ -46,9 +47,7 @@ export default function SettingsPage() {
                                 {t(`${key === "clinic" ? "clinicCard" : key}.hint`)}
                               </span>
                             </span>
-                            <span aria-hidden className="text-[18px] text-muted">
-                              {locale === "ar" ? "‹" : "›"}
-                            </span>
+                            <Icon name="forward" size={18} className="text-muted" />
                           </Link>
                         </li>
                       ))}

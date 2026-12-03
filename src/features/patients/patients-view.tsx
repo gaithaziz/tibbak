@@ -21,7 +21,7 @@ import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { VerifyOnlinePatient } from "@/features/booking/approvals";
 import { DeletePatientButton } from "./delete-button";
-import { PatientFormDialog, type EditablePatient } from "./patient-form";
+import { PatientFormDialog, type EditablePatient, type PractitionerChoice } from "./patient-form";
 
 type PatientRow = typeof patients.$inferSelect;
 
@@ -35,17 +35,18 @@ export function toEditable(p: PatientRow): EditablePatient {
     phoneDisplay: formatPhone(p.phone),
     sex: p.sex,
     dob: p.dob,
-    nationalId: p.nationalId,
     allergies: p.alerts.allergies,
     conditions: p.alerts.conditions,
     medications: p.alerts.medications,
     whatsappOptIn: p.whatsappOptIn,
+    treatingMemberId: p.treatingMemberId,
   };
 }
 
-function hrefFor(q: string, page: number, open?: string) {
+function hrefFor(q: string, page: number, open?: string, doctor?: string) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  if (doctor) params.set("doctor", doctor);
   if (page > 1) params.set("page", String(page));
   if (open) params.set("p", open);
   const qs = params.toString();
@@ -58,14 +59,34 @@ export async function PatientList({
   page,
   hasNext,
   locale,
+  practitioners,
+  doctor,
+  me,
 }: {
   rows: PatientRow[];
   q: string;
   page: number;
   hasNext: boolean;
   locale: Locale;
+  practitioners: PractitionerChoice[];
+  /** The doctor whose patients are shown, or undefined for everyone. */
+  doctor?: string;
+  /** The viewer's member id when they are one of the practitioners (they get "My patients" first). */
+  me?: string;
 }) {
   const t = await getTranslations("Patients");
+  const nameOf = new Map(practitioners.map((p) => [p.memberId, p.name]));
+  // Filter chips: everyone, my patients (for a doctor), then each other doctor. Only useful with a doctor to pick.
+  const chips: { key: string; label: string; doctor?: string }[] =
+    practitioners.length === 0 || (practitioners.length === 1 && !me)
+      ? []
+      : [
+          { key: "all", label: t("filterAll") },
+          ...(me ? [{ key: me, label: t("filterMine"), doctor: me }] : []),
+          ...practitioners
+            .filter((p) => p.memberId !== me)
+            .map((p) => ({ key: p.memberId, label: p.name, doctor: p.memberId })),
+        ];
   const looksLikePhone = /^[\d٠-٩\s+]{6,}$/.test(q);
   return (
     <Page narrow="xl">
@@ -74,6 +95,7 @@ export async function PatientList({
         actions={
           <>
             <form action="/patients" role="search" className="flex min-w-0 flex-1 sm:flex-none">
+              {doctor && <input type="hidden" name="doctor" value={doctor} />}
               <input
                 type="search"
                 name="q"
@@ -87,10 +109,34 @@ export async function PatientList({
               mode="create"
               triggerClassName={primaryButton}
               initialPhone={looksLikePhone ? q : undefined}
+              practitioners={practitioners}
+              defaultTreating={me}
             />
           </>
         }
       />
+
+      {chips.length > 0 && (
+        <nav aria-label={t("filterLabel")} className="mb-4 flex flex-wrap gap-2">
+          {chips.map((c) => {
+            const current = (c.doctor ?? "") === (doctor ?? "");
+            return (
+              <Link
+                key={c.key}
+                href={hrefFor(q, 1, undefined, c.doctor)}
+                aria-current={current ? "page" : undefined}
+                className={`inline-flex h-9 items-center rounded-chip border px-3 text-[14px] ${
+                  current
+                    ? "border-ink bg-ink font-medium text-white"
+                    : "border-line-strong text-ink-2 hover:bg-surface-2"
+                }`}
+              >
+                {c.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {rows.length === 0 ? (
         <div className="mt-16 text-center">
@@ -98,7 +144,13 @@ export async function PatientList({
           <p className="mt-1 text-muted">{q ? t("noResults.body") : t("empty.body")}</p>
           {q && looksLikePhone && (
             <div className="mt-4 flex justify-center">
-              <PatientFormDialog mode="create" triggerClassName={primaryButton} initialPhone={q} />
+              <PatientFormDialog
+                mode="create"
+                triggerClassName={primaryButton}
+                initialPhone={q}
+                practitioners={practitioners}
+                defaultTreating={me}
+              />
             </div>
           )}
         </div>
@@ -117,7 +169,7 @@ export async function PatientList({
             {rows.map((p) => (
               <li key={p.id}>
                 <Link
-                  href={hrefFor(q, page, p.id)}
+                  href={hrefFor(q, page, p.id, doctor)}
                   className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]"
                 >
                   <span className="num text-[14px] text-muted sm:order-none">
@@ -127,6 +179,11 @@ export async function PatientList({
                     <span className="truncate text-[16px] font-medium">
                       {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
                     </span>
+                    {p.treatingMemberId && nameOf.has(p.treatingMemberId) && !doctor && (
+                      <span className="hidden shrink-0 truncate text-[13px] text-muted md:inline">
+                        {nameOf.get(p.treatingMemberId)}
+                      </span>
+                    )}
                     {p.alerts.allergies.length > 0 && (
                       <span className="max-w-[40%] shrink-0 truncate rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                         {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
@@ -146,7 +203,7 @@ export async function PatientList({
               className="flex items-center justify-between border-t border-line px-4 py-2.5 text-[14px]"
             >
               {page > 1 ? (
-                <Link href={hrefFor(q, page - 1)} className="text-muted hover:text-ink">
+                <Link href={hrefFor(q, page - 1, undefined, doctor)} className="text-muted hover:text-ink">
                   {t("prev")}
                 </Link>
               ) : (
@@ -154,7 +211,7 @@ export async function PatientList({
               )}
               <span className="num text-muted">{formatNumber(page, locale)}</span>
               {hasNext ? (
-                <Link href={hrefFor(q, page + 1)} className="text-muted hover:text-ink">
+                <Link href={hrefFor(q, page + 1, undefined, doctor)} className="text-muted hover:text-ink">
                   {t("next")}
                 </Link>
               ) : (
@@ -180,7 +237,9 @@ export async function PatientPanel({
   closeHref,
   extra,
   locale,
+  practitioners = [],
 }: {
+  practitioners?: PractitionerChoice[];
   patient: PatientRow;
   role: RoleKey;
   memberId: string;
@@ -204,6 +263,7 @@ export async function PatientPanel({
   const alerts = patient.alerts;
   const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
   const phoneDigits = patient.phone.replace(/\D/g, "");
+  const treatingName = practitioners.find((p) => p.memberId === patient.treatingMemberId)?.name;
 
   return (
     <div className="fixed inset-0 z-40">
@@ -387,22 +447,20 @@ export async function PatientPanel({
           </section>
         )}
 
-        {(patient.nameEn || patient.nationalId || patient.dob) && (
+        {(patient.nameEn || patient.dob || treatingName) && (
           <section className="border-b border-line px-6 py-4 text-[14px] text-muted">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              {treatingName && (
+                <>
+                  <dt>{t("treating")}</dt>
+                  <dd className="text-ink">{treatingName}</dd>
+                </>
+              )}
               {patient.nameEn && (
                 <>
                   <dt>{t("nameEn")}</dt>
                   <dd dir="ltr" className="text-start text-ink">
                     {patient.nameEn}
-                  </dd>
-                </>
-              )}
-              {patient.nationalId && (
-                <>
-                  <dt>{t("nationalId")}</dt>
-                  <dd dir="ltr" className="num text-start text-ink">
-                    {patient.nationalId}
                   </dd>
                 </>
               )}
@@ -421,6 +479,7 @@ export async function PatientPanel({
             <PatientFormDialog
               mode="edit"
               patient={toEditable(patient)}
+              practitioners={practitioners}
               triggerClassName="self-start rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
             />
           )}

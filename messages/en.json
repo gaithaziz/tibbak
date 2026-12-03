@@ -36,7 +36,13 @@
     "banner": "The TebbDesk support team is viewing this clinic (read-only) until {time}.",
     "viewing": "Support access: read-only until {time}. Nothing can be changed.",
     "trialEnding": "The clinic's subscription ends on {date}. Contact the TebbDesk team to renew.",
-    "pastDue": "The clinic's renewal is overdue. Unless it is renewed by {date}, the clinic becomes read-only."
+    "pastDue": "The clinic's renewal is overdue. Unless it is renewed by {date}, the clinic becomes read-only.",
+    "bookingLink": {
+      "title": "Online booking link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "open": "Open"
+    }
   },
   "Login": {
     "title": "Sign in",
@@ -201,7 +207,6 @@
     "female": "Female",
     "male": "Male",
     "dob": "Date of birth",
-    "nationalId": "National ID",
     "allergies": "Allergies",
     "conditions": "Chronic conditions",
     "medications": "Medications",
@@ -257,12 +262,16 @@
       "forbidden": "You don't have permission for this action.",
       "signed_out": "Your session ended. Sign in again.",
       "unknown": "Couldn't save. Try again.",
-      "nationalIdInvalid": "The ID number isn't valid.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
     },
     "openRecord": "Open full record",
     "nameCol": "Name",
-    "age": "Age"
+    "age": "Age",
+    "treating": "Treating doctor",
+    "treatingNone": "Not set",
+    "filterAll": "All patients",
+    "filterMine": "My patients",
+    "filterLabel": "Patients by treating doctor"
   },
   "Settings": {
     "title": "Settings",
@@ -379,14 +388,31 @@
         "replace": "Replace logo",
         "uploading": "Uploading…",
         "remove": "Remove",
-        "hint": "A PNG, JPG or WebP image. It is shrunk automatically and shows in the menu, on the sign-in page and on receipts.",
+        "hint": "A PNG, JPG or WebP image. You crop and zoom it before it's saved; it shows in the menu, on the sign-in page, on receipts and as the app icon.",
         "errors": {
           "bad_type": "The file must be a PNG, JPG or WebP image.",
           "too_large": "The image is too large.",
           "forbidden": "You can't do this.",
           "read_only": "The clinic is in read-only mode.",
           "unknown": "The logo couldn't be uploaded. Try again."
-        }
+        },
+        "editTitle": "Adjust the logo",
+        "dragHint": "Drag the logo to move it inside the square; zoom with the slider or the mouse wheel.",
+        "zoom": "Zoom",
+        "cancel": "Cancel",
+        "use": "Use this"
+      },
+      "colorFromLogo": "From your logo",
+      "colorOthers": "Other colours",
+      "colorPicked": "We picked the clinic colour from your logo. Press Save to apply it.",
+      "colourTools": {
+        "code": "Colour code",
+        "codeInvalid": "Type a code like #1F5FBF.",
+        "system": "Colour picker",
+        "eyedropper": "Pick a colour from the screen",
+        "fromLogo": "Or click anywhere on the logo to take its colour",
+        "logoAlt": "Clinic logo: click to take a colour",
+        "nothingThere": "That spot is transparent or white. Click a coloured part of the logo."
       }
     },
     "setup": {
@@ -1701,6 +1727,8 @@
       "map": "Map",
       "phone": "Phone",
       "addToCalendar": "Add to calendar",
+      "calendarGoogle": "Google (Android)",
+      "calendarApple": "iPhone and others",
       "change": "Change time",
       "cancel": "Cancel appointment",
       "pickNew": "Pick a new time",

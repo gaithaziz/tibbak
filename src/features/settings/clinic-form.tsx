@@ -1,11 +1,14 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { brandStyle, contrastWithWhite, deriveBrand } from "@/lib/brand";
+import { brandStyle, contrastWithWhite, DEFAULT_BRAND, deriveBrand } from "@/lib/brand";
 import { removeLogoAction, saveIdentityAction, uploadLogoAction } from "./clinic-actions";
 import { ClinicMark } from "./clinic-mark";
+import { ColourTools } from "./colour-tools";
+import { LogoEditor } from "./logo-editor";
+import { paletteFromImage } from "./logo-palette";
 
 type Initial = {
   slug: string;
@@ -19,37 +22,54 @@ type Initial = {
   bookingEnabled: boolean;
 };
 
-const PRESETS = ["#0F5E58", "#1F5FBF", "#7A3FA0", "#B5483A", "#A66A00", "#3B4A57"];
+const PRESETS = [DEFAULT_BRAND, "#1F5FBF", "#7A3FA0", "#B5483A", "#A66A00", "#3B4A57"];
 const field = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
 
-const LOGO_SIDE = 256;
+/** The URL the clinic's logo is served from (same origin, so its pixels can be read for the palette). */
+const logoUrl = (slug: string, logoKey: string) =>
+  `/api/logo/${slug}?v=${encodeURIComponent(logoKey.split("/").pop() ?? "")}`;
 
-/** Shrinks the picked image in the browser to a small PNG (keeps transparency), so uploads stay tiny. */
-async function shrinkLogo(file: File): Promise<File> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, LOGO_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+async function toPngFile(canvas: HTMLCanvasElement): Promise<File> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("encode");
   return new File([blob], "logo.png", { type: "image/png" });
 }
 
-function LogoPicker({ slug, logoKey, nameAr }: { slug: string; logoKey: string | null; nameAr: string }) {
+function LogoPicker({
+  slug,
+  logoKey,
+  nameAr,
+  onPalette,
+}: {
+  slug: string;
+  logoKey: string | null;
+  nameAr: string;
+  /** The colours of a newly cropped logo, before it is uploaded. */
+  onPalette: (colours: string[]) => void;
+}) {
   const t = useTranslations("Settings.clinic.logo");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ImageBitmap | null>(null);
   async function pick(file: File | undefined) {
     if (!file) return;
-    setBusy(true);
     setError(null);
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(t("errors.bad_type"));
     try {
-      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setError(t("errors.bad_type"));
+      setEditing(await createImageBitmap(file));
+    } catch {
+      setError(t("errors.unknown"));
+    }
+  }
+  async function upload(canvas: HTMLCanvasElement) {
+    editing?.close();
+    setEditing(null);
+    setBusy(true);
+    try {
+      onPalette(paletteFromImage(canvas));
       const body = new FormData();
-      body.set("logo", await shrinkLogo(file));
+      body.set("logo", await toPngFile(canvas));
       const res = await uploadLogoAction(body);
       if (res.ok) router.refresh();
       else setError(t.has(`errors.${res.error}`) ? t(`errors.${res.error}`) : t("errors.unknown"));
@@ -94,6 +114,16 @@ function LogoPicker({ slug, logoKey, nameAr }: { slug: string; logoKey: string |
         )}
       </div>
       <p className="text-[13px] text-muted">{t("hint")}</p>
+      {editing && (
+        <LogoEditor
+          image={editing}
+          onCancel={() => {
+            editing.close();
+            setEditing(null);
+          }}
+          onDone={(canvas) => void upload(canvas)}
+        />
+      )}
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}
@@ -129,6 +159,39 @@ export function ClinicForm({ initial }: { initial: Initial }) {
     setF((p) => ({ ...p, [k]: v }));
   };
   const derived = deriveBrand(f.brandColor);
+  // The logo's own colours, offered first. Read from the saved logo on load, or from a new one as it is uploaded.
+  const [logoColours, setLogoColours] = useState<string[]>([]);
+  const [fromLogo, setFromLogo] = useState(false);
+  useEffect(() => {
+    if (!initial.logoKey) return;
+    const img = new Image();
+    img.onload = () => {
+      const colours = paletteFromImage(img);
+      setLogoColours((c) => (c.length ? c : colours));
+      // Still on TebbDesk's default colour: suggest the logo's own straight away (saved only when they press Save).
+      if (colours[0] && initial.brandColor.toUpperCase() === DEFAULT_BRAND) {
+        setF((p) => (p.brandColor.toUpperCase() === DEFAULT_BRAND ? { ...p, brandColor: colours[0] } : p));
+        setFromLogo(true);
+      }
+    };
+    img.src = logoUrl(initial.slug, initial.logoKey);
+  }, [initial.slug, initial.logoKey, initial.brandColor]);
+  // A removed logo's colours stop being offered.
+  const shownColours = initial.logoKey ? logoColours : [];
+  const swatch = (c: string) => (
+    <button
+      key={c}
+      type="button"
+      aria-label={c}
+      aria-pressed={f.brandColor.toLowerCase() === c.toLowerCase()}
+      onClick={() => {
+        setFromLogo(false);
+        set("brandColor", c);
+      }}
+      style={{ backgroundColor: c }}
+      className="size-11 shrink-0 rounded-full ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-ink"
+    />
+  );
   return (
     <form
       className="flex flex-col gap-6"
@@ -172,29 +235,41 @@ export function ClinicForm({ initial }: { initial: Initial }) {
             className={field}
           />
         </label>
-        <LogoPicker slug={initial.slug} logoKey={initial.logoKey} nameAr={f.nameAr} />
+        <LogoPicker
+          slug={initial.slug}
+          logoKey={initial.logoKey}
+          nameAr={f.nameAr}
+          onPalette={(colours) => {
+            setLogoColours(colours);
+            if (colours[0]) {
+              set("brandColor", colours[0]);
+              setFromLogo(true);
+            }
+          }}
+        />
         <div className="flex flex-col gap-2 sm:col-span-2">
           <span className="text-[14px] font-medium">{t("color")}</span>
+          {shownColours.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-full text-[13px] text-muted">{t("colorFromLogo")}</span>
+              {shownColours.map(swatch)}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            {PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={c}
-                aria-pressed={f.brandColor.toLowerCase() === c.toLowerCase()}
-                onClick={() => set("brandColor", c)}
-                style={{ backgroundColor: c }}
-                className="size-11 shrink-0 rounded-full ring-offset-2 aria-pressed:ring-2 aria-pressed:ring-ink"
-              />
-            ))}
-            <input
-              type="color"
-              aria-label={t("color")}
-              value={f.brandColor}
-              onChange={(e) => set("brandColor", e.target.value)}
-              className="size-11 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
-            />
+            {shownColours.length > 0 && (
+              <span className="w-full text-[13px] text-muted">{t("colorOthers")}</span>
+            )}
+            {PRESETS.filter((c) => !shownColours.includes(c)).map(swatch)}
           </div>
+          <ColourTools
+            value={f.brandColor}
+            logoSrc={initial.logoKey ? logoUrl(initial.slug, initial.logoKey) : null}
+            onPick={(hex) => {
+              setFromLogo(false);
+              set("brandColor", hex);
+            }}
+          />
+          {fromLogo && <p className="text-[13px] font-medium text-ink">{t("colorPicked")}</p>}
           <p className="text-[13px] text-muted">
             {derived.fellBack
               ? t("colorFallback")

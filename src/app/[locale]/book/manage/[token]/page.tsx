@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { googleCalendarUrl } from "@/features/booking/ics";
 import { ManageActions } from "@/features/booking/manage-actions";
 import { PublicShell } from "@/features/booking/public-shell";
 import { bookingByToken, loadPublicClinic } from "@/features/booking/service";
@@ -110,12 +111,33 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
           )}
         </dl>
         {!cancelled && (
-          <a
-            href={`/api/book/ics?t=${encodeURIComponent(token)}`}
-            className="self-start text-[15px] font-medium text-brand hover:underline"
-          >
-            {t("addToCalendar")}
-          </a>
+          // Two ways, because phones differ: iPhone opens the .ics file in Calendar; Android's Calendar app doesn't
+          // open .ics files, so it gets a Google Calendar link (opens the app, or the website) with the visit filled in.
+          <div className="flex flex-col gap-2">
+            <span className="text-[14px] text-muted">{t("addToCalendar")}</span>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={googleCalendarUrl({
+                  start: b.startsAt,
+                  end: b.endsAt,
+                  title: `${clinic.nameAr} · ${b.serviceNameAr}`,
+                  location: clinic.address,
+                  description: b.practitionerName,
+                })}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-11 items-center rounded-button border border-line-strong px-4 font-medium hover:bg-surface-2"
+              >
+                {t("calendarGoogle")}
+              </a>
+              <a
+                href={`/api/book/ics?t=${encodeURIComponent(token)}`}
+                className="inline-flex min-h-11 items-center rounded-button border border-line-strong px-4 font-medium hover:bg-surface-2"
+              >
+                {t("calendarApple")}
+              </a>
+            </div>
+          </div>
         )}
         {b.canChange ? (
           <ManageActions token={token} serviceId={b.serviceId} practitionerId={b.practitionerId} />

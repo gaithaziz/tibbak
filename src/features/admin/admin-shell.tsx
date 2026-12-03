@@ -63,7 +63,10 @@ export async function AdminShell({
         <div className="border-t border-line-soft p-4">
           <p className="truncate text-[14px] font-medium">{ctx.user.name}</p>
           <p className="truncate text-[13px] text-muted">{t("role")}</p>
-          <LanguageSwitch className="mt-3 flex h-9 items-center rounded-control pe-3 ps-10 text-[14px] text-muted hover:bg-surface-3 hover:text-ink" />
+          <LanguageSwitch
+            icon={<Icon name="language" size={16} />}
+            className="mt-3 flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+          />
           <SignOutButton
             label={tShell("signOut")}
             icon={<Icon name="logout" size={16} />}

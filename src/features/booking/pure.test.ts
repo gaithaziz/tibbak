@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs } from "./ics";
+import { buildIcs, googleCalendarUrl } from "./ics";
 import { rateKey } from "./rate-limit";
 import { bookingSettings, DEFAULT_BOOKING } from "./settings";
 import { turnstileMode } from "./turnstile";
@@ -77,7 +77,22 @@ describe("ics", () => {
   });
   it("escapes commas, semicolons and newlines", () => {
     const unfolded = ics.replace(/\r\n /g, "");
-    expect(unfolded).toContain("SUMMARY:موعد\\, عيادة\; سمايل");
+    expect(unfolded).toContain("SUMMARY:موعد\\, عيادة\\; سمايل");
     expect(unfolded).toContain("LOCATION:عمّان\\nشارع");
+  });
+  it("builds a Google Calendar link with the same times in UTC, for Android", () => {
+    const url = new URL(
+      googleCalendarUrl({
+        start: new Date("2030-01-06T07:30:00Z"),
+        end: new Date("2030-01-06T08:00:00Z"),
+        title: "عيادة سمايل · كشف",
+        location: "عمّان",
+      }),
+    );
+    expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");
+    expect(url.searchParams.get("action")).toBe("TEMPLATE");
+    expect(url.searchParams.get("dates")).toBe("20300106T073000Z/20300106T080000Z");
+    expect(url.searchParams.get("text")).toBe("عيادة سمايل · كشف");
+    expect(url.searchParams.get("location")).toBe("عمّان");
   });
 });

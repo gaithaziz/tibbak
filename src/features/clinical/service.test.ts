@@ -17,6 +17,7 @@ import {
   visits,
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
+import { rememberGrants } from "@/server/permissions/custom-grants";
 import type { RoleKey } from "@/server/permissions/matrix";
 import {
   addNote,
@@ -156,16 +157,24 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     }
   });
 
-  it("a doctor with `own` scope reads and writes only their own patients", async () => {
+  it("a doctor reads and writes every patient of the clinic, booked with them or not", async () => {
     const note = await as(clinicA, (tx) => addNote(tx, docA, p1, "  شكوى من ألم  "));
     expect(note.ok).toBe(true);
     if (note.ok) noteId = note.id;
-    await expect(as(clinicA, (tx) => addNote(tx, docA, p2, "x"))).rejects.toBeInstanceOf(ForbiddenError); // no appointment with p2
-    await expect(as(clinicA, (tx) => getRecord(tx, docB, p1))).rejects.toBeInstanceOf(ForbiddenError);
     const record = await as(clinicA, (tx) => getRecord(tx, docA, p1));
     expect(record?.notes.map((n) => n.body)).toEqual(["شكوى من ألم"]);
-    // Writing a note gives the doctor a visit, which makes the patient theirs from then on.
-    await expect(as(clinicA, (tx) => getRecord(tx, docA, p2))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await as(clinicA, (tx) => getRecord(tx, docA, p2))).not.toBeNull(); // no appointment with p2
+    expect(await as(clinicA, (tx) => getRecord(tx, docB, p1))).not.toBeNull(); // another doctor's patient
+  });
+
+  it("a custom role limited to own patients reads and writes only those", async () => {
+    rememberGrants(ids.docB, { "clinical.view_edit": { level: "own" } });
+    try {
+      await expect(as(clinicA, (tx) => getRecord(tx, docB, p1))).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(as(clinicA, (tx) => addNote(tx, docB, p2, "x"))).rejects.toBeInstanceOf(ForbiddenError);
+    } finally {
+      rememberGrants(ids.docB, null);
+    }
   });
 
   it("the assistant reads everything but cannot write; the owner can do both", async () => {
@@ -301,13 +310,15 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     ).toEqual({ ok: false, error: "invalid_state" });
   });
 
-  it("downloads need permission and write an audit row; receptionists and other doctors are refused", async () => {
+  it("downloads need permission and write an audit row; receptionists and doctors limited to own patients are refused", async () => {
+    rememberGrants(ids.docB, { "clinical.view_edit": { level: "own" }, "orders.results": { level: "full" } });
     await expect(as(clinicA, (tx) => authorizeDownload(tx, rec, resultFileId))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     await expect(as(clinicA, (tx) => authorizeDownload(tx, docB, resultFileId))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
+    rememberGrants(ids.docB, null);
     await expect(as(clinicA, (tx) => authorizeDownload(tx, acc, resultFileId))).rejects.toBeInstanceOf(
       ForbiddenError,
     );

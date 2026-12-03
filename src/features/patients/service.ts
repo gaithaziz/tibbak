@@ -1,8 +1,8 @@
-import { and, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, isNull, or, sql } from "drizzle-orm";
 import { phoneQueryKey, phoneSearchKey, toAsciiDigits } from "@/lib/format";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
-import { auditLog, patients } from "@/server/db/schema";
+import { appointments, auditLog, members, patients, users } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import type { ValidPatient } from "./schemas";
@@ -46,13 +46,54 @@ export function patientSearchCondition(q: string) {
   return isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneQueryKey(q))}%`}` : byName!;
 }
 
-/** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits. */
-export async function listPatients(tx: Tx, actor: Actor, opts: { q?: string; page?: number }) {
+/** The clinic's active practitioners, for the treating-doctor field and the list filter. */
+export async function listPractitioners(tx: Tx) {
+  return tx
+    .select({ memberId: members.id, name: users.name })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(and(eq(members.isPractitioner, true), eq(members.status, "active")))
+    .orderBy(asc(members.createdAt));
+}
+
+/** Throws unless the id is null or an active practitioner of this clinic (RLS keeps it inside the clinic). */
+async function assertPractitioner(tx: Tx, memberId: string | null | undefined) {
+  if (!memberId) return;
+  const [m] = await tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.id, memberId), eq(members.isPractitioner, true), eq(members.status, "active")));
+  if (!m) throw new ForbiddenError();
+}
+
+/**
+ * A doctor's patients: those they are the treating doctor of, plus those with no treating doctor yet who are booked
+ * with them (so a list isn't empty just because nobody set the field).
+ */
+export function treatedBy(memberId: string) {
+  return or(
+    eq(patients.treatingMemberId, memberId),
+    and(
+      isNull(patients.treatingMemberId),
+      exists(
+        sql`(select 1 from ${appointments} where ${appointments.patientId} = ${patients.id} and ${appointments.practitionerId} = ${memberId} and ${appointments.deletedAt} is null)`,
+      ),
+    ),
+  )!;
+}
+
+/** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits; `doctor` keeps one doctor's patients. */
+export async function listPatients(
+  tx: Tx,
+  actor: Actor,
+  opts: { q?: string; page?: number; doctor?: string },
+) {
   assertCan(actor, "read");
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const q = (opts.q ?? "").trim();
   const conditions = [isNull(patients.deletedAt)];
   if (q) conditions.push(patientSearchCondition(q));
+  if (opts.doctor) conditions.push(treatedBy(opts.doctor));
   const rows = await tx
     .select()
     .from(patients)
@@ -78,6 +119,7 @@ export type CreateResult =
 
 export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): Promise<CreateResult> {
   assertCan(actor, "write");
+  await assertPractitioner(tx, input.treatingMemberId);
   const existing = await findByPhone(tx, input.phone);
   if (existing) return { ok: false, error: "duplicate", existing };
 
@@ -96,13 +138,13 @@ export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): 
       nameEn: input.nameEn,
       phone: input.phone,
       phoneKey: phoneSearchKey(input.phone),
-      nationalId: input.nationalId,
       dob: input.dob,
       sex: input.sex,
       alerts: { allergies: input.allergies, conditions: input.conditions, medications: input.medications },
       whatsappOptIn: input.whatsappOptIn,
       dataConsentAt: new Date(),
       source: "staff",
+      treatingMemberId: input.treatingMemberId ?? null,
       createdBy: actor.memberId,
     })
     .returning({ id: patients.id });
@@ -128,6 +170,7 @@ export async function updatePatient(
   input: Omit<ValidPatient, "dataConsent">,
 ): Promise<UpdateResult> {
   assertCan(actor, "write");
+  await assertPractitioner(tx, input.treatingMemberId);
   const existing = await findByPhone(tx, input.phone, id);
   if (existing) return { ok: false, error: "duplicate", existing };
   const updated = await tx
@@ -137,11 +180,11 @@ export async function updatePatient(
       nameEn: input.nameEn,
       phone: input.phone,
       phoneKey: phoneSearchKey(input.phone),
-      nationalId: input.nationalId,
       dob: input.dob,
       sex: input.sex,
       alerts: { allergies: input.allergies, conditions: input.conditions, medications: input.medications },
       whatsappOptIn: input.whatsappOptIn,
+      ...(input.treatingMemberId !== undefined ? { treatingMemberId: input.treatingMemberId } : {}),
     })
     .where(and(eq(patients.id, id), isNull(patients.deletedAt)))
     .returning({ id: patients.id });
