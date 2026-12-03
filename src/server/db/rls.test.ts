@@ -11,6 +11,7 @@ import {
   rooms,
   whatsappConnections,
   clinicRoles,
+  practitionerShares,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -488,5 +489,19 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.execute(sql`delete from clinic_roles where clinic_id in (${clinicA}, ${clinicB})`);
+  });
+
+  it("keeps doctor share rates inside the clinic and never lets the app edit or delete them", async () => {
+    const [m] = await owner
+      .select({ id: members.id })
+      .from(members)
+      .where(sql`clinic_id = ${clinicA} and user_id = ${invitedUser}`);
+    await owner
+      .insert(practitionerShares)
+      .values({ clinicId: clinicA, memberId: m.id, shareBp: 4000, effectiveFrom: "2026-11-01" });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(practitionerShares))).toHaveLength(0);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(practitionerShares))).toHaveLength(1);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(practitionerShares))).rejects.toThrow();
+    await owner.execute(sql`delete from practitioner_shares where clinic_id = ${clinicA}`);
   });
 });

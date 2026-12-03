@@ -20,9 +20,9 @@ export type Feature = (typeof FEATURES)[number];
  */
 export const FEATURE_LIVE: Record<Feature, boolean> = {
   custom_roles: true,
-  doctor_shares: false,
+  doctor_shares: true,
   multi_branch: true,
-  cross_branch_reports: false,
+  cross_branch_reports: true,
   custom_whatsapp_text: true,
 };
 

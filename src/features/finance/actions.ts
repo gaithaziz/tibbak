@@ -18,6 +18,7 @@ import {
   setRecurringActive,
   voidExpense,
 } from "./service";
+import { setShare } from "./shares";
 
 const expense = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
@@ -145,4 +146,18 @@ export async function receiptUrlAction(fileId: unknown) {
     },
     { write: false },
   );
+}
+
+/** A practitioner's share rate (default or per service) from a month on. */
+export async function setShareAction(input: unknown) {
+  const parsed = z
+    .object({
+      memberId: z.uuid(),
+      serviceId: z.uuid().nullable(),
+      sharePct: z.number().min(0).max(100),
+      fromMonth: z.string().regex(/^\d{4}-\d{2}$/),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runStaff("finance", (a) => withTenant(a.clinicId, (tx) => setShare(tx, a, parsed.data)));
 }

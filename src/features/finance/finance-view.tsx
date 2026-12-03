@@ -1,3 +1,4 @@
+import type React from "react";
 import { getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -12,7 +13,7 @@ import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from 
 const section = "rounded-card border border-line bg-surface p-5";
 const h2 = "text-[17px] font-semibold";
 
-export const FINANCE_TABS = ["overview", "expenses", "reports"] as const;
+export const FINANCE_TABS = ["overview", "expenses", "reports", "shares"] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number];
 
 function MonthNav({ month, locale, tab }: { month: string; locale: Locale; tab?: FinanceTab }) {
@@ -156,6 +157,8 @@ export async function FinanceView({
   locale,
   today,
   tab = "overview",
+  sharesPanel = null,
+  branchesPanel = null,
 }: {
   data: FinanceMonth;
   reports: Reports;
@@ -163,6 +166,10 @@ export async function FinanceView({
   locale: Locale;
   today: string;
   tab?: FinanceTab;
+  /** Finance › Shares (phase 7): built by the page, shown in its tab. */
+  sharesPanel?: React.ReactNode;
+  /** Pro with several branches: the month by branch, under Reports. */
+  branchesPanel?: React.ReactNode;
 }) {
   const t = await getTranslations("Finance");
   const te = await getTranslations("Finance.expenses");
@@ -404,6 +411,8 @@ export async function FinanceView({
         </>
       )}
 
+      {tab === "shares" && sharesPanel}
+      {tab === "reports" && branchesPanel}
       {tab === "reports" && (
         <section aria-label={t("reports.title")}>
           <div className="grid gap-4 lg:grid-cols-3">
@@ -482,7 +491,16 @@ export async function FinanceView({
 }
 
 /** The doctor's view: only their own visits' revenue for the month. */
-export async function OwnIncomeView({ own, locale }: { own: OwnIncome; locale: Locale }) {
+export async function OwnIncomeView({
+  own,
+  share = null,
+  locale,
+}: {
+  own: OwnIncome;
+  /** The practitioner's own share this month, when the clinic set them a rate (phase 7). */
+  share?: { collectedFils: number; shareFils: number } | null;
+  locale: Locale;
+}) {
   const t = await getTranslations("Finance");
   return (
     <Page narrow="md">
@@ -495,6 +513,15 @@ export async function OwnIncomeView({ own, locale }: { own: OwnIncome; locale: L
         </p>
         <p className="mt-4 text-[13px] text-muted">{t("byDoctorNote")}</p>
       </div>
+      {share && (
+        <div className="mt-4 rounded-card border border-line bg-surface p-6">
+          <p className="text-[14px] text-muted">{t("shares.yourShare")}</p>
+          <p className="num mt-1 text-[32px] font-semibold">{formatMoney(share.shareFils, locale)}</p>
+          <p className="num mt-1 text-[15px] text-muted">
+            {t("shares.ofCollected", { amount: formatMoney(share.collectedFils, locale) })}
+          </p>
+        </div>
+      )}
     </Page>
   );
 }
