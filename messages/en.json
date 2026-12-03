@@ -500,6 +500,10 @@
     "roles": {
       "title": "Roles",
       "hint": "Your own roles and what each can do"
+    },
+    "branches": {
+      "title": "Branches",
+      "hint": "Addresses, phones and more branches on Pro"
     }
   },
   "Appointments": {
@@ -1006,7 +1010,8 @@
       "extra": "Extra practitioners",
       "storage": "Storage (GB)",
       "storageHint": "Leave empty to use the plan's limit.",
-      "save": "Save"
+      "save": "Save",
+      "extraBranches": "Extra branches"
     },
     "support": {
       "title": "Support access",
@@ -1690,7 +1695,8 @@
         "invalid": "Check the details and try again.",
         "unknown": "Couldn't complete that. Try again."
       }
-    }
+    },
+    "chooseBranch": "Choose a branch"
   },
   "Booking": {
     "approvals": {
@@ -1961,6 +1967,34 @@
       "forbidden": "Only the clinic owner can change roles.",
       "read_only": "The clinic is read-only right now.",
       "invalid": "Check the names.",
+      "unknown": "Couldn't save. Try again."
+    }
+  },
+  "Branches": {
+    "title": "Branches",
+    "count": "{used} of {limit}",
+    "switcher": "Branch",
+    "name": "Name",
+    "phone": "Phone",
+    "address": "Address",
+    "mapUrl": "Map link",
+    "add": "Add branch",
+    "save": "Save",
+    "saved": "Saved.",
+    "archive": "Archive branch",
+    "new": "New branch",
+    "inUse": "In use on this device",
+    "hoursNote": "Working hours, rooms, the day and the cash box follow the branch chosen in the menu. Set each branch's hours in Settings › Working hours while it is chosen.",
+    "errors": {
+      "plan_required": "More than one branch is part of the Pro plan.",
+      "limit_reached": "You have all the branches your plan includes. Contact the TebbDesk team to add one.",
+      "last_branch": "A clinic always keeps at least one branch.",
+      "has_appointments": "This branch has upcoming appointments. Move or cancel them first.",
+      "not_found": "This branch no longer exists.",
+      "phone_invalid": "Check the phone number.",
+      "forbidden": "Only the clinic owner can change branches.",
+      "read_only": "The clinic is read-only right now.",
+      "invalid": "Check the details.",
       "unknown": "Couldn't save. Try again."
     }
   }

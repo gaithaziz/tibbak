@@ -1,0 +1,1 @@
+ALTER TABLE "clinics" ADD COLUMN "extra_branches" integer DEFAULT 0 NOT NULL;

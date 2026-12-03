@@ -41,23 +41,32 @@ export type PublicClinic = {
   mapUrl: string | null;
   phone: string | null;
   hours: Hours;
+  /** The branch this booking is for (phase 6), and every live branch when the patient has to choose. */
+  branchId: string;
+  branches: { id: string; name: string; address: string | null }[];
 };
 
 /** The clinic behind a booking page, or null if it doesn't exist or can't take bookings (closed, switched off). */
-export async function loadPublicClinic(slug: string, conn: Db = db()): Promise<PublicClinic | null> {
+export async function loadPublicClinic(
+  slug: string,
+  conn: Db = db(),
+  wantedBranchId: string | null = null,
+): Promise<PublicClinic | null> {
   const [clinic] = await conn.select().from(clinics).where(eq(clinics.slug, slug)).limit(1);
   if (!clinic || !OPEN_STATUSES.includes(clinic.status)) return null;
   const settings = bookingSettings(clinic.settings);
   if (!settings.enabled) return null;
   // Branch rows are tenant data: read them inside the clinic's own scope.
-  const [branch] = await runAsTenant(conn, clinic.id, (tx) =>
+  const live = await runAsTenant(conn, clinic.id, (tx) =>
     tx
       .select()
       .from(branches)
       .where(and(eq(branches.clinicId, clinic.id), isNull(branches.deletedAt)))
-      .orderBy(asc(branches.createdAt))
-      .limit(1),
+      .orderBy(asc(branches.createdAt)),
   );
+  // The branch the patient chose (only a live branch of this clinic), otherwise the first one.
+  const branch = live.find((b) => b.id === wantedBranchId) ?? live[0];
+  if (!branch) return null;
   return {
     id: clinic.id,
     slug: clinic.slug,
@@ -70,6 +79,8 @@ export async function loadPublicClinic(slug: string, conn: Db = db()): Promise<P
     mapUrl: branch?.mapUrl ?? null,
     phone: branch?.phone ?? null,
     hours: branch?.workingHours ?? {},
+    branchId: branch.id,
+    branches: live.map((b) => ({ id: b.id, name: b.name, address: b.address })),
   };
 }
 
@@ -347,14 +358,7 @@ export async function createOnlineBooking(
         .insert(appointments)
         .values({
           clinicId: clinic.id,
-          branchId: (
-            await sp
-              .select({ id: branches.id })
-              .from(branches)
-              .where(isNull(branches.deletedAt))
-              .orderBy(asc(branches.createdAt))
-              .limit(1)
-          )[0].id,
+          branchId: clinic.branchId,
           patientId: patientId!,
           practitionerId: slot.practitionerId,
           serviceId: input.serviceId,

@@ -48,6 +48,8 @@ export const clinics = pgTable(
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
     /** Practitioner seats bought on top of the plan (+5 JD each, PLAN §10). */
     extraPractitioners: integer("extra_practitioners").notNull().default(0),
+    /** Branches bought above the plan's (Pro, phase 6); set by the platform. */
+    extraBranches: integer("extra_branches").notNull().default(0),
     /** Storage override in GB (custom deals); null = the plan's limit. */
     storageLimitGb: integer("storage_limit_gb"),
     /** The clinic's contact phone for TebbDesk (E.164), set by the platform; not shown to patients. */

@@ -78,6 +78,7 @@ const limitsInput = z.object({
   clinicId: z.uuid(),
   plan,
   extraPractitioners: z.number().int().min(0).max(100),
+  extraBranches: z.number().int().min(0).max(50).default(0),
   storageLimitGb: z.number().int().min(1).max(10_000).nullable(),
 });
 

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
+import { currentBranch } from "@/server/branch";
 import { branches, services } from "@/server/db/schema";
 import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -81,16 +82,8 @@ export async function setServiceActive(tx: Tx, actor: Actor, id: string, active:
   return true;
 }
 
-/** Basic plan has one branch; with several, the oldest is edited until branch settings exist. */
-async function mainBranch(tx: Tx) {
-  const [branch] = await tx
-    .select()
-    .from(branches)
-    .where(isNull(branches.deletedAt))
-    .orderBy(asc(branches.createdAt))
-    .limit(1);
-  return branch ?? null;
-}
+/** Hours are per branch: the branch in use (chosen in the branch switcher, phase 6). */
+const mainBranch = currentBranch;
 
 export async function getBranchHours(
   tx: Tx,

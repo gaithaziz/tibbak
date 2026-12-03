@@ -10,6 +10,7 @@ type ClinicPlanFields = {
   id: string;
   plan: Plan;
   extraPractitioners: number;
+  extraBranches: number;
   storageLimitGb: number | null;
 };
 
@@ -36,7 +37,7 @@ export async function planUsage(tx: Tx, clinic: ClinicPlanFields): Promise<PlanU
       used: Number(p?.n ?? 0),
       limit: practitionerLimit(clinic.plan, clinic.extraPractitioners),
     },
-    branches: { used: Number(b?.n ?? 0), limit: branchLimit(clinic.plan, 0) },
+    branches: { used: Number(b?.n ?? 0), limit: branchLimit(clinic.plan, clinic.extraBranches) },
     storage: { used: Number(s?.n ?? 0), limit: storageLimitBytes(clinic.plan, clinic.storageLimitGb) },
   };
 }
