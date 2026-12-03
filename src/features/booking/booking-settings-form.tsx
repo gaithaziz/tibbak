@@ -207,7 +207,7 @@ export function BookingSettingsForm({
           {error}
         </p>
       )}
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-surface-3 px-4 py-3 sm:mx-0 sm:px-0">
+      <div className="sticky bottom-[var(--tabbar)] md:bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-surface-3 px-4 py-3 sm:mx-0 sm:px-0">
         <button
           type="button"
           disabled={pending}

@@ -474,7 +474,7 @@ export async function PatientPanel({
           </section>
         )}
 
-        <footer className="mt-auto flex flex-col gap-3 px-6 py-4">
+        <footer className="mt-auto flex flex-col gap-3 px-6 pt-4 pb-[max(var(--safe-bottom),1rem)]">
           {canEdit && (
             <PatientFormDialog
               mode="edit"
