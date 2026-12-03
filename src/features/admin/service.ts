@@ -56,6 +56,7 @@ export type ClinicRow = {
   storageBytes: number;
   storageLimit: number | null;
   lastActivity: Date | null;
+  contactPhone: string | null;
 };
 
 export async function listClinics(db: Db): Promise<ClinicRow[]> {
@@ -88,6 +89,7 @@ export async function listClinics(db: Db): Promise<ClinicRow[]> {
     storageBytes: Number(n.storageBytes),
     storageLimit: storageLimit(c.plan, c.storageLimitGb),
     lastActivity: n.lastActivity ? new Date(n.lastActivity) : null,
+    contactPhone: c.contactPhone,
   }));
 }
 
@@ -125,6 +127,7 @@ export async function getClinic(db: Db, id: string) {
       .select({
         storageBytes: sql<number>`(select coalesce(sum(f.size_bytes), 0) from ${files} f where f.clinic_id = ${id} and f.deleted_at is null)`,
         branches: sql<number>`(select count(*) from ${branches} b where b.clinic_id = ${id} and b.deleted_at is null)`,
+        lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = ${id} and a.actor_role <> 'platform_admin')`,
       })
       .from(clinics)
       .where(eq(clinics.id, id)),
@@ -132,6 +135,7 @@ export async function getClinic(db: Db, id: string) {
   const usage = {
     storageBytes: Number(usageRow?.storageBytes ?? 0),
     branches: Number(usageRow?.branches ?? 0),
+    lastActivity: usageRow?.lastActivity ? new Date(usageRow.lastActivity) : null,
   };
   return { clinic, team, payments, grants, usage };
 }
@@ -143,6 +147,8 @@ export type CreateClinicInput = {
   specialtyPack: string;
   plan: Plan;
   branchName: string;
+  /** E.164, already normalised by the action. */
+  contactPhone?: string | null;
   owner: { name: string; email: string; isPractitioner: boolean };
 };
 
@@ -175,6 +181,7 @@ export async function createClinic(
       nameEn: input.nameEn?.trim() || null,
       specialtyPack: input.specialtyPack,
       plan: input.plan,
+      contactPhone: input.contactPhone ?? null,
       status: "trial",
       trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 86_400_000),
     });
@@ -449,4 +456,26 @@ export async function issueOneTimePassword(
     });
   });
   return password;
+}
+
+/** The clinic's contact phone for TebbDesk (E.164 or null). Audited. */
+export async function setContact(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; contactPhone: string | null },
+) {
+  const done = await db
+    .update(clinics)
+    .set({ contactPhone: input.contactPhone })
+    .where(eq(clinics.id, input.clinicId))
+    .returning({ id: clinics.id });
+  if (!done.length) return false;
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "clinic.contact",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+  });
+  return true;
 }

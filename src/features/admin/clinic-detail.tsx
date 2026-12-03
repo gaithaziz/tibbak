@@ -5,7 +5,9 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { StatusBadge } from "./clinics-view";
-import { LimitsForm, MemberActions, PaymentForm, StatusForm, SupportControls } from "./controls";
+import { ContactForm, LimitsForm, MemberActions, PaymentForm, StatusForm, SupportControls } from "./controls";
+import type { ClinicUsage } from "./reports";
+import { formatPhone } from "@/lib/format";
 import { PlanCard } from "@/features/subscription/plan-card";
 import { PlanUsageList } from "@/features/subscription/plan-usage";
 import { branchLimit, practitionerLimit, storageLimitBytes } from "@/features/subscription/catalog";
@@ -14,9 +16,21 @@ import type { getClinic } from "./service";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getClinic>>>;
 
-export async function ClinicDetail({ data, locale, now }: { data: Data; locale: Locale; now: Date }) {
+export async function ClinicDetail({
+  data,
+  usage30,
+  locale,
+  now,
+}: {
+  data: Data;
+  usage30: ClinicUsage;
+  locale: Locale;
+  now: Date;
+}) {
   const t = await getTranslations("Admin");
   const { clinic, team, payments, grants, usage } = data;
+  const owner =
+    team.find((m) => m.role === "owner" && m.status === "active") ?? team.find((m) => m.role === "owner");
   const planUsage = {
     practitioners: {
       used: team.filter((m) => m.status === "active" && m.isPractitioner).length,
@@ -119,6 +133,61 @@ export async function ClinicDetail({ data, locale, now }: { data: Data; locale: 
           )}
         </Card>
 
+        <Card title={t("contact.title")} className="lg:col-span-4" bodyClassName="flex flex-col gap-4 p-5">
+          {owner && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[14px]">
+              <dt className="text-muted">{t("contact.owner")}</dt>
+              <dd>
+                <bdi>{owner.name}</bdi>
+              </dd>
+              <dt className="text-muted">{t("contact.email")}</dt>
+              <dd>
+                <bdi>{owner.email}</bdi>
+              </dd>
+              {clinic.contactPhone && (
+                <>
+                  <dt className="text-muted">{t("contact.phone")}</dt>
+                  <dd>
+                    <a
+                      href={`https://wa.me/${clinic.contactPhone.replace("+", "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      dir="ltr"
+                      className="num text-brand hover:underline"
+                    >
+                      {formatPhone(clinic.contactPhone)}
+                    </a>
+                  </dd>
+                </>
+              )}
+            </dl>
+          )}
+          <ContactForm clinicId={clinic.id} contactPhone={clinic.contactPhone} />
+        </Card>
+        <Card title={t("usage30.title")} className="lg:col-span-8" bodyClassName="p-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+            {(
+              [
+                ["appointments", usage30.appointments],
+                ["online", usage30.online],
+                ["reminders", usage30.reminders],
+                ["newPatients", usage30.newPatients],
+                ["activeStaff", team.filter((m) => m.status === "active").length],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-[13px] text-muted">{t(`usage30.${k}`)}</dt>
+                <dd className="num mt-1 text-[20px] font-semibold">{formatNumber(v, locale)}</dd>
+              </div>
+            ))}
+            <div>
+              <dt className="text-[13px] text-muted">{t("usage30.lastActivity")}</dt>
+              <dd className="num mt-1 text-[15px]">
+                {usage.lastActivity ? formatDate(usage.lastActivity, locale) : "—"}
+              </dd>
+            </div>
+          </dl>
+        </Card>
         <Card
           title={t("planCard.title")}
           className="lg:col-span-8"

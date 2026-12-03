@@ -11,6 +11,7 @@ import {
   endSupportAction,
   oneTimePasswordAction,
   recordPaymentAction,
+  setContactAction,
   resetTwoFactorAction,
   setLimitsAction,
   setStatusAction,
@@ -103,6 +104,7 @@ export function NewClinicForm() {
     branchName: "",
     ownerName: "",
     ownerEmail: "",
+    contactPhone: "",
     isPractitioner: true,
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
@@ -138,6 +140,7 @@ export function NewClinicForm() {
               specialtyPack: f.specialtyPack,
               plan: f.plan,
               branchName: f.branchName || f.nameAr,
+              contactPhone: f.contactPhone || null,
               owner: { name: f.ownerName, email: f.ownerEmail, isPractitioner: f.isPractitioner },
             }),
           (res) => {
@@ -237,6 +240,15 @@ export function NewClinicForm() {
             dir="ltr"
             value={f.ownerEmail}
             onChange={(e) => set("ownerEmail", e.target.value)}
+            className={input}
+          />
+        </Field>
+        <Field label={t("contactPhone")} hint={t("contactPhoneHint")}>
+          <input
+            type="tel"
+            dir="ltr"
+            value={f.contactPhone}
+            onChange={(e) => set("contactPhone", e.target.value)}
             className={input}
           />
         </Field>
@@ -555,5 +567,37 @@ export function MemberActions({
       <Err message={error} />
       {password && <OneTimePassword email={email} password={password} />}
     </div>
+  );
+}
+
+/** The clinic's contact phone for TebbDesk; empty clears it. */
+export function ContactForm({ clinicId, contactPhone }: { clinicId: string; contactPhone: string | null }) {
+  const t = useTranslations("Admin.contact");
+  const { run, pending, error } = useRun();
+  const [phone, setPhone] = useState(contactPhone ?? "");
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => setContactAction({ clinicId, contactPhone: phone }));
+      }}
+    >
+      <Field label={t("phone")}>
+        <input
+          type="tel"
+          dir="ltr"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className={input}
+        />
+      </Field>
+      <Err message={error} />
+      <div>
+        <button type="submit" disabled={pending} className={secondary}>
+          {t("save")}
+        </button>
+      </div>
+    </form>
   );
 }

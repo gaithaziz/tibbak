@@ -922,7 +922,8 @@
       "slug_taken": "That address belongs to another clinic.",
       "reason_required": "Write the reason.",
       "not_found": "Clinic not found.",
-      "invalid_amount": "Invalid amount."
+      "invalid_amount": "Invalid amount.",
+      "phone_invalid": "Check the phone number: a Jordanian mobile or landline."
     },
     "status": {
       "trial": "Trial",
@@ -961,7 +962,9 @@
         "pro": "Pro",
         "custom": "Medical centres"
       },
-      "submit": "Create clinic"
+      "submit": "Create clinic",
+      "contactPhone": "Clinic phone (optional)",
+      "contactPhoneHint": "For TebbDesk to reach the clinic. Not shown to patients."
     },
     "otp": {
       "title": "One-time password",
@@ -1026,6 +1029,46 @@
     "settings": "Settings",
     "planCard": {
       "title": "Plan and usage"
+    },
+    "reports": {
+      "title": "Reports",
+      "csv": "Download clinics (CSV)",
+      "mrr": "Monthly recurring revenue",
+      "mrrHint": "Paid-up active clinics, yearly payments as a twelfth",
+      "collectedThisMonth": "Collected this month",
+      "payments": "{n} payments",
+      "activeClinics": "Active clinics",
+      "onTrial": "On trial",
+      "byMonth": "Collected per month",
+      "newClinics": "{n} new clinics in the last 12 months",
+      "trialsEnding": "Trials ending in 30 days",
+      "renewals": "Renewals due in 30 days",
+      "behind": "Behind on payment or stopped",
+      "quiet": "No activity for 14 days",
+      "none": "None",
+      "usageTitle": "Use across clinics, last 30 days",
+      "appointments": "Appointments made",
+      "online": "Online bookings",
+      "reminders": "Reminders sent",
+      "newPatients": "New patients",
+      "storage": "Files stored",
+      "gb": "{n} GB"
+    },
+    "contact": {
+      "title": "Contact",
+      "owner": "Owner",
+      "email": "Email",
+      "phone": "Phone",
+      "save": "Save phone"
+    },
+    "usage30": {
+      "title": "Last 30 days",
+      "appointments": "Appointments made",
+      "online": "Online bookings",
+      "reminders": "Reminders sent",
+      "newPatients": "New patients",
+      "activeStaff": "Active staff",
+      "lastActivity": "Last activity"
     }
   },
   "Password": {

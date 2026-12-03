@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { PACK_KEYS } from "@/features/packs";
-import { parseMoneyToFils } from "@/lib/format";
+import { normalizePhone, parseMoneyToFils } from "@/lib/format";
 import { getAdminContext } from "@/server/admin-session";
 import { captureError } from "@/server/monitoring";
 import { platformDb } from "@/server/db/platform";
@@ -13,6 +13,7 @@ import {
   issueOneTimePassword,
   recordPayment,
   resetTwoFactor,
+  setContact,
   setLimits,
   setStatus,
   startSupport,
@@ -43,6 +44,7 @@ const createInput = z.object({
   specialtyPack: z.string().refine((k) => PACK_KEYS.includes(k), "unknown_pack"),
   plan,
   branchName: z.string().trim().min(1).max(120),
+  contactPhone: z.string().trim().max(30).nullish(),
   owner: z.object({
     name: z.string().trim().min(1).max(120),
     email: z.email().max(200),
@@ -53,7 +55,23 @@ const createInput = z.object({
 export async function createClinicAction(input: unknown) {
   const parsed = createInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
-  return runAdmin("createClinic", (db, admin) => createClinic(db, admin, parsed.data));
+  const raw = parsed.data.contactPhone?.trim();
+  const contactPhone = raw ? normalizePhone(raw) : null;
+  if (raw && !contactPhone) return { ok: false as const, error: "phone_invalid" as const };
+  return runAdmin("createClinic", (db, admin) => createClinic(db, admin, { ...parsed.data, contactPhone }));
+}
+
+const contactInput = z.object({ clinicId: z.uuid(), contactPhone: z.string().trim().max(30) });
+
+export async function setContactAction(input: unknown) {
+  const parsed = contactInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  const raw = parsed.data.contactPhone;
+  const contactPhone = raw ? normalizePhone(raw) : null;
+  if (raw && !contactPhone) return { ok: false as const, error: "phone_invalid" as const };
+  return runAdmin("setContact", async (db, admin) => ({
+    ok: await setContact(db, admin, { clinicId: parsed.data.clinicId, contactPhone }),
+  }));
 }
 
 const limitsInput = z.object({

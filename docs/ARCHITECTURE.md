@@ -67,7 +67,7 @@ docker-compose.yml # local Postgres + S3Mock
 2. **Check membership.** The session user must be an active member of that clinic. Load `member` (role, practitioner flag, branches, limits) once per request.
 3. **Scope the database.** All tenant queries run inside `withTenant(clinicId, fn)`, which opens a transaction and runs `SET LOCAL app.clinic_id = '<uuid>'`.
 4. **Enforce with RLS.** Every tenant table has `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` and a policy `clinic_id = current_setting('app.clinic_id')::uuid` for select/insert/update/delete.
-5. **Use separate DB roles.** `app_user` (RLS enforced) for the app; `migrator` for migrations; `platform_admin` for super-admin queries that span clinics. Those queries live only in `features/admin` and are audited.
+5. **Use separate DB roles.** `app_user` (RLS enforced) for the app; `migrator` for migrations; `platform_admin` for super-admin queries that span clinics. Those queries live only in `features/admin` and are audited. For counts and reports it may read only non-personal columns: `patients` (clinic_id, created_at, deleted_at), `files` (clinic_id, size_bytes, deleted_at), `appointments` (clinic_id, created_at, starts_at, source, status, deleted_at) and `messages` (clinic_id, status, sent_at, created_at) (migrations 0018 and 0050), never a name, phone, note or message text; `access.test.ts` checks it.
 6. **Prove it with tests.** Every tenant table gets an isolation test in CI.
 
 RLS is the safety net; permission checks (`can()`) are the business rules. Both are required.

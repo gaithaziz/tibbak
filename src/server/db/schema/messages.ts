@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
-import { id, tenantIsolation, timestamps } from "./_helpers";
+import { id, platformRead, tenantIsolation, timestamps } from "./_helpers";
 import { clinics, members, patients } from "./clinics";
 
 /** docs/DOMAIN.md › Reminder message. Manual mode: `pending_manual` until staff tap "send", then `sent_manual`. */
@@ -34,6 +34,8 @@ export const messages = pgTable(
     unique("messages_appointment_template_uq").on(t.appointmentId, t.templateKey),
     index("messages_clinic_status_idx").on(t.clinicId, t.status),
     tenantIsolation(),
+    // Counts only for the super-admin reports (grants migration): no text, phone or patient.
+    platformRead("messages_platform_count"),
   ],
 );
 

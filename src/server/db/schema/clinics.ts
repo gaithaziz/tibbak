@@ -50,6 +50,8 @@ export const clinics = pgTable(
     extraPractitioners: integer("extra_practitioners").notNull().default(0),
     /** Storage override in GB (custom deals); null = the plan's limit. */
     storageLimitGb: integer("storage_limit_gb"),
+    /** The clinic's contact phone for TebbDesk (E.164), set by the platform; not shown to patients. */
+    contactPhone: text("contact_phone"),
     ...timestamps,
   },
   () => [
