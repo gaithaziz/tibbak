@@ -1,6 +1,6 @@
 # Tracker: what is left before a real clinic
 
-Last updated 2026-12-01. Tick a box (`[x]`) when it is done and write the date. "Me" means Claude can do it entirely in the repository; "You" means it needs an account, a person or a decision only the owner can make. Detail for each lives in `docs/RUNBOOK.md`, `docs/LAUNCH-CHECKLIST.md`, `docs/SECURITY-AUDIT-2026-12-01.md` and `docs/MVP-COMPLETION-PLAN.md`.
+Last updated 2026-12-03. Tick a box (`[x]`) when it is done and write the date. "Me" means Claude can do it entirely in the repository; "You" means it needs an account, a person or a decision only the owner can make. Detail for each lives in `docs/RUNBOOK.md`, `docs/LAUNCH-CHECKLIST.md`, `docs/SECURITY-AUDIT-2026-12-01.md` and `docs/MVP-COMPLETION-PLAN.md`.
 
 ## 1. Code and docs (Me)
 
@@ -19,7 +19,7 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
   - 2026-12-01: terms, privacy and cookies pages are drafted (the DPA page was removed the same day, its key points are in the terms) in `landing/` (unreviewed): see `docs/LEGAL.md` for the assumptions and what is still open. The booking consent wording is not done.
 
-- [ ] 1.12 Plan details, clinic icons, admin reports and the Pro features: see `docs/PLANS-PRO-ADMIN-PLAN.md`. Phase 1 (plan catalogue and details) live 2026-12-03 (PR #10); phase 2 (clinic icons) live 2026-12-03 (PR #11); phase 3 (admin reports) live 2026-12-03 (PR #12); phase 4 (custom WhatsApp text) live 2026-12-03 (PR #13); phase 5 (custom roles) live 2026-12-03 (PR #14); phase 6 (branches) built 2026-12-03
+- [x] 1.12 2026-12-03 Plan details, clinic icons, admin reports and the Pro features: see `docs/PLANS-PRO-ADMIN-PLAN.md`. Phases 1–6 live 2026-12-03 (PR #10–#15); phase 7 (doctor shares, every plan; money by branch, Pro) 2026-12-03 (PR #16)
 
 ## 2. Accounts and setup (You)
 

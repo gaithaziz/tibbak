@@ -253,3 +253,32 @@ export const expenses = pgTable(
     tenantIsolation(),
   ],
 );
+
+/**
+ * A practitioner's share of the money collected for their visits (docs/PLANS-PRO-ADMIN-PLAN.md phase 7, every
+ * plan). In basis points (3550 = 35.5%). `service_id` null = their default; a row for a service overrides it. The
+ * row with the latest `effective_from` (first day of a month) not after the month being calculated applies. Rows
+ * are never edited or deleted: a new rate is a new row, so past months keep the rate they had.
+ */
+export const practitionerShares = pgTable(
+  "practitioner_shares",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id),
+    serviceId: uuid("service_id").references(() => services.id),
+    shareBp: integer("share_bp").notNull(),
+    effectiveFrom: date("effective_from").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("practitioner_shares_clinic_idx").on(t.clinicId, t.memberId, t.effectiveFrom),
+    check("practitioner_shares_bp", sql`${t.shareBp} >= 0 and ${t.shareBp} <= 10000`),
+    tenantIsolation(),
+  ],
+);

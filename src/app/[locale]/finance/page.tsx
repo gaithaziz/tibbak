@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { FINANCE_TABS, FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
 import { financeMonth, monthKeyOf, ownIncome, recurringFor, reports } from "@/features/finance/service";
+import { BranchMoneyPanel, SharesPanel } from "@/features/finance/shares-view";
+import { moneyByBranch, ownShare, shareFormOptions, sharesFor } from "@/features/finance/shares";
 import { PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { dateKeyOf } from "@/lib/tz";
@@ -30,8 +32,11 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
             role: ctx.member.role,
           };
           if (grantOf(ctx.member, "finance.view")?.level !== "full") {
-            const own = await withTenant(ctx.clinic.id, (tx) => ownIncome(tx, actor, month));
-            return <OwnIncomeView own={own} locale={locale} />;
+            const [own, share] = await withTenant(
+              ctx.clinic.id,
+              async (tx) => [await ownIncome(tx, actor, month), await ownShare(tx, actor, month)] as const,
+            );
+            return <OwnIncomeView own={own} share={share} locale={locale} />;
           }
           const [data, rep, recurring] = await withTenant(
             ctx.clinic.id,
@@ -42,6 +47,11 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
                 await recurringFor(tx, actor, month, now),
               ] as const,
           );
+          const extra = await withTenant(ctx.clinic.id, async (tx) => ({
+            shares: tab === "shares" ? await sharesFor(tx, actor, month) : null,
+            options: tab === "shares" ? await shareFormOptions(tx) : null,
+            byBranch: tab === "reports" ? await moneyByBranch(tx, actor, month) : null,
+          }));
           return (
             <FinanceView
               data={data}
@@ -50,6 +60,14 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
               locale={locale}
               today={dateKeyOf(now)}
               tab={tab}
+              sharesPanel={
+                extra.shares && extra.options ? (
+                  <SharesPanel rows={extra.shares} month={month} options={extra.options} locale={locale} />
+                ) : null
+              }
+              branchesPanel={
+                extra.byBranch ? <BranchMoneyPanel rows={extra.byBranch} locale={locale} /> : null
+              }
             />
           );
         }}

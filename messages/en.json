@@ -1508,7 +1508,8 @@
       "overview": "Overview",
       "expenses": "Expenses and bills",
       "reports": "Reports",
-      "tabsLabel": "Finance sections"
+      "tabsLabel": "Finance sections",
+      "shares": "Doctor shares"
     },
     "title": "Finance",
     "ownTitle": "My income",
@@ -1610,6 +1611,30 @@
       "upcoming": "Upcoming",
       "late": "Late",
       "stopped": "Stopped"
+    },
+    "shares": {
+      "title": "Doctor shares",
+      "practitioner": "Practitioner",
+      "collected": "Collected",
+      "rate": "Rate (%)",
+      "share": "Share",
+      "total": "Total shares",
+      "noRate": "Not set",
+      "note": "Collected = each visit's invoice lines × what was paid on that invoice after its discount; void invoices count for nothing; package sales belong to nobody. A visit counts in the month it happened.",
+      "setRate": "Set a rate",
+      "service": "Service",
+      "allServices": "All services (default rate)",
+      "from": "From month",
+      "save": "Save rate",
+      "saved": "Saved. Past months keep their rate.",
+      "error": "Couldn't save. Check the rate (0 to 100).",
+      "noPractitioners": "No practitioners yet.",
+      "yourShare": "Your share this month",
+      "ofCollected": "of {amount} collected for your visits"
+    },
+    "branches": {
+      "title": "By branch",
+      "line": "{visits} visits · {billed} billed"
     }
   },
   "Book": {

@@ -1,6 +1,6 @@
 # Plan: plan details, clinic icons, admin reports, custom roles, doctor shares and the Pro features
 
-Written 2026-12-03 from the code as it is on `main` (after PR #9). Updated 2026-12-03: custom roles and doctor shares are in **every plan** (owner's decision); Pro keeps more seats, storage and branches, cross-branch reports and custom WhatsApp text. Nothing here is built yet. Each phase ships as its own pull
+Written 2026-12-03 from the code as it is on `main` (after PR #9). Updated 2026-12-03: custom roles and doctor shares are in **every plan** (owner's decision); Pro keeps more seats, storage and branches, cross-branch reports and custom WhatsApp text. **All seven phases are built and live** (PR #10–#16). Each phase ships as its own pull
 request through CI, the `production` approval and a check on the live site, the same way PR #6–#9 did.
 
 ## Where things stand (checked in the code)
