@@ -15,6 +15,7 @@ import {
   resetTwoFactorAction,
   setLimitsAction,
   setStatusAction,
+  resumeClinicAction,
   startSupportAction,
 } from "./actions";
 
@@ -492,6 +493,47 @@ function ReasonForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The everyday lifecycle buttons: pause (suspend sign-in and online booking), resume, archive. Nothing is ever
+ * deleted: medical and financial records stay (docs/DOMAIN.md › Clinic lifecycle). Each needs a reason, audited.
+ */
+export function LifecycleControls({ clinicId, status }: { clinicId: string; status: string }) {
+  const t = useTranslations("Admin.lifecycle");
+  const paused = status === "suspended" || status === "archived";
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[14px] text-muted">{t(`now.${paused ? status : "open"}`)}</p>
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
+        {paused ? (
+          <ReasonForm
+            trigger={t("resume")}
+            title={t("resumeTitle")}
+            confirm={t("resume")}
+            onSubmit={(reason) => resumeClinicAction({ clinicId, reason })}
+          />
+        ) : (
+          <ReasonForm
+            danger
+            trigger={t("pause")}
+            title={t("pauseTitle")}
+            confirm={t("pause")}
+            onSubmit={(reason) => setStatusAction({ clinicId, status: "suspended", reason })}
+          />
+        )}
+        {status !== "archived" && (
+          <ReasonForm
+            danger
+            trigger={t("archive")}
+            title={t("archiveTitle")}
+            confirm={t("archive")}
+            onSubmit={(reason) => setStatusAction({ clinicId, status: "archived", reason })}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -28,9 +28,21 @@ export async function StatusBadge({ status }: { status: ClinicStatus }) {
 
 const GB = 1024 ** 3;
 
-export async function ClinicsView({ rows, locale }: { rows: ClinicRow[]; locale: Locale }) {
+export async function ClinicsView({
+  rows: all,
+  locale,
+  archived: showArchived = false,
+}: {
+  rows: ClinicRow[];
+  locale: Locale;
+  /** Show the archived clinics instead of the live ones (`?show=archived`). */
+  archived?: boolean;
+}) {
   const t = await getTranslations("Admin");
-  const count = (s: ClinicStatus[]) => rows.filter((r) => s.includes(r.status)).length;
+  const live = all.filter((r) => r.status !== "archived");
+  const archivedCount = all.length - live.length;
+  const rows = showArchived ? all.filter((r) => r.status === "archived") : live;
+  const count = (s: ClinicStatus[]) => live.filter((r) => s.includes(r.status)).length;
   const tiles = [
     { label: t("tiles.active"), value: count(["active"]) },
     { label: t("tiles.trial"), value: count(["trial"]) },
@@ -61,9 +73,25 @@ export async function ClinicsView({ rows, locale }: { rows: ClinicRow[]; locale:
           </div>
         ))}
       </div>
+      <nav className="mb-3 flex gap-4 text-[14px]" aria-label={t("filter.label")}>
+        <Link
+          href="/"
+          aria-current={showArchived ? undefined : "page"}
+          className={showArchived ? "text-muted hover:underline" : "font-medium text-ink"}
+        >
+          {t("filter.live")}
+        </Link>
+        <Link
+          href="/?show=archived"
+          aria-current={showArchived ? "page" : undefined}
+          className={showArchived ? "font-medium text-ink" : "text-muted hover:underline"}
+        >
+          {t("filter.archived")} <span className="num">({formatNumber(archivedCount, locale)})</span>
+        </Link>
+      </nav>
       <Card>
         {rows.length === 0 ? (
-          <p className="px-6 py-10 text-center text-muted">{t("empty")}</p>
+          <p className="px-6 py-10 text-center text-muted">{t(showArchived ? "filter.none" : "empty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-[15px]">

@@ -70,6 +70,7 @@ Settings → «تصدير البيانات» (owner only): CSV per table plus a 
 - **A clinic can't sign in:** the owner resets a member's password from Settings → Team. Owner locked out of two-step login: super-admin console → clinic → «إعادة ضبط التحقق بخطوتين» (reason required, audited).
 - **Looking at a clinic's data:** super-admin console → clinic → «بدء دخول الدعم» (reason required): read-only for 30 minutes, visible to the clinic's team. Never ask for passwords.
 - **A clinic hasn't paid:** record the payment in the console; the nightly job moves statuses (trial → active → past due → read-only → suspended). Nothing is ever deleted for non-payment.
+- **Pausing or closing a clinic:** super-admin console → clinic → «إيقاف العيادة» (sign-in and online booking stop), «أرشفة العيادة» (also leaves the clinics list), «استئناف العيادة» to undo either. Reason required, audited. Nothing is deleted; there is no delete.
 - **Demo data:** `pnpm db:reset-demo` wipes and reseeds «عيادة سمايل» (local only; it refuses anything else).
 
 ## Alerts to watch

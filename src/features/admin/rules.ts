@@ -37,6 +37,17 @@ export function lifecycleStatus(c: Lifecycle, now: Date): ClinicStatus {
 }
 
 /**
+ * Where "Resume" takes a paused (suspended) or archived clinic: the status its dates allow, as if it had never
+ * been paused. Null when its paid period or trial ran out long enough ago that it would be suspended anyway:
+ * then a payment, not a resume, is what brings it back.
+ */
+export function resumeStatus(c: Lifecycle, now: Date): ClinicStatus | null {
+  const base: ClinicStatus = c.paidUntil ? "active" : "trial";
+  const next = lifecycleStatus({ ...c, status: base }, now);
+  return next === "suspended" ? null : next;
+}
+
+/**
  * The period a payment covers: from the day after the current coverage (or today, if that's later) for
  * `months` months. Dates are Amman calendar days; `paidUntil` becomes the end of the last day.
  */
