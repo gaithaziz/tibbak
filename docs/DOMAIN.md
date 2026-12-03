@@ -62,7 +62,7 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `invoices` / `invoice_items` | `number` (per-clinic sequence), `patient_id`, `status` (below), `subtotal_fils`, `discount_fils`, `total_fils`, `paid_fils`, `issued_at`; items: `service_id?`, `description`, `qty`, `unit_price_fils` |
 | `payments` | `invoice_id`, `amount_fils`, `method` (cash/card/cliq/insurance/bank), `received_by`, `received_at`, `cash_box_id` |
 | `cash_boxes` | `branch_id`, `date`, `expected_cash_fils`, `counted_cash_fils?`, `closed_by?`, `closed_at?` |
-| `expenses` | `category` (rent/salaries/materials/lab/utilities/other), `amount_fils`, `date`, `note?`, `receipt_file_id?` |
+| `expenses` | `category` (rent/salaries/materials/lab/utilities/other), `amount_fils` (what was paid, tax included), `tax_fils` (sales tax inside it, 0 when none, ≤ amount, can't be edited), `date`, `note?`, `receipt_file_id?` |
 | `practitioner_shares` | `member_id`, `share_bp` (basis points, 4000 = 40%), optional `service_id`, `effective_from` (first of a month). Insert-only: a new rate is a new row; UPDATE and DELETE are revoked. Share = the practitioner's collected money (each invoice line × paid ÷ subtotal, void invoices excluded) × the rate in force that month, per-service rate before the general one. A report, not a payout (every plan) |
 | `reminder_rules` | `offsets_min[]` (e.g. `[1440]` = 24h), `template_key`, `quiet_hours`, `enabled` |
 | `messages` | `appointment_id?`, `patient_id`, `template_key`, `channel` (api/manual), `status` (below), `meta_message_id?`, `error?` |

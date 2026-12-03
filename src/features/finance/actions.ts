@@ -27,6 +27,16 @@ const expense = z.object({
     if (fils === null) ctx.addIssue({ code: "custom", message: "invalid" });
     return fils ?? 0;
   }),
+  /** Sales tax included in the amount; empty = none. */
+  tax: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v?.trim()) return 0;
+      const fils = parseMoneyToFils(v);
+      if (fils === null) ctx.addIssue({ code: "custom", message: "invalid" });
+      return fils ?? 0;
+    }),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   note: z.string().max(300).nullable(),
 });
@@ -34,9 +44,9 @@ const expense = z.object({
 export async function addExpenseAction(raw: unknown) {
   const p = expense.safeParse(raw);
   if (!p.success) return { ok: false as const, error: "invalid" as const };
-  const { amount, ...rest } = p.data;
+  const { amount, tax, ...rest } = p.data;
   return runStaff("expenses", (a) =>
-    withTenant(a.clinicId, (tx) => addExpense(tx, a, { ...rest, amountFils: amount })),
+    withTenant(a.clinicId, (tx) => addExpense(tx, a, { ...rest, amountFils: amount, taxFils: tax })),
   );
 }
 

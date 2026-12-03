@@ -235,6 +235,8 @@ export const expenses = pgTable(
       .references(() => branches.id),
     category: text("category").$type<ExpenseCategory>().notNull(),
     amountFils: bigint("amount_fils", { mode: "number" }).notNull(),
+    /** Sales tax included in `amount_fils` (what the supplier's invoice shows), 0 when none. */
+    taxFils: bigint("tax_fils", { mode: "number" }).notNull().default(0),
     /** Local (Asia/Amman) calendar day the money was spent. */
     date: date("date").notNull(),
     note: text("note"),
@@ -250,6 +252,7 @@ export const expenses = pgTable(
   (t) => [
     index("expenses_clinic_date_idx").on(t.clinicId, t.date),
     check("expenses_positive", sql`${t.amountFils} > 0`),
+    check("expenses_tax", sql`${t.taxFils} >= 0 and ${t.taxFils} <= ${t.amountFils}`),
     tenantIsolation(),
   ],
 );

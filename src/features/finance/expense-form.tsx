@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
+import { parseMoneyToFils } from "@/lib/format";
 import { EXPENSE_CATEGORIES } from "@/server/db/schema/billing";
 import {
   addExpenseAction,
@@ -14,13 +15,24 @@ import {
 
 const field = "rounded-button border border-line-strong px-3 py-2.5 focus:border-brand";
 
-/** Record money spent: category, amount, day, optional note. */
+/** Jordan's general sales tax rate, for the quick-fill button. */
+const SALES_TAX_PCT = 16;
+
+/** The tax inside a tax-inclusive amount, as a JD string for the input ("6.897"), or "" when the amount is invalid. */
+function includedTax(amount: string): string {
+  const fils = parseMoneyToFils(amount);
+  if (fils === null) return "";
+  return (Math.round((fils * SALES_TAX_PCT) / (100 + SALES_TAX_PCT)) / 1000).toFixed(3);
+}
+
+/** Record money spent: category, amount, optional sales tax included in it, day, optional note. */
 export function ExpenseForm({ today }: { today: string }) {
   const t = useTranslations("Finance.expenses");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<(typeof EXPENSE_CATEGORIES)[number]>("rent");
   const [amount, setAmount] = useState("");
+  const [tax, setTax] = useState("");
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,10 +55,11 @@ export function ExpenseForm({ today }: { today: string }) {
         e.preventDefault();
         setError(null);
         start(async () => {
-          const res = await addExpenseAction({ category, amount, date, note: note.trim() || null });
+          const res = await addExpenseAction({ category, amount, tax, date, note: note.trim() || null });
           if (res.ok) {
             setOpen(false);
             setAmount("");
+            setTax("");
             setNote("");
             router.refresh();
           } else setError(t(`errors.${res.error}`));
@@ -78,6 +91,34 @@ export function ExpenseForm({ today }: { today: string }) {
           className={`num text-start ${field}`}
         />
       </label>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="expense-tax" className="text-[14px] font-medium">
+          {t("tax")}
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="expense-tax"
+            value={tax}
+            onChange={(e) => setTax(e.target.value)}
+            inputMode="decimal"
+            dir="ltr"
+            placeholder="0"
+            aria-describedby="expense-tax-hint"
+            className={`num min-w-0 flex-1 text-start ${field}`}
+          />
+          <button
+            type="button"
+            onClick={() => setTax(includedTax(amount))}
+            disabled={parseMoneyToFils(amount) === null}
+            className="rounded-button border border-line-strong px-3 text-[14px] hover:bg-surface-2 disabled:opacity-50"
+          >
+            {t("taxQuick", { pct: SALES_TAX_PCT })}
+          </button>
+        </div>
+        <span id="expense-tax-hint" className="text-[13px] text-muted">
+          {t("taxHint")}
+        </span>
+      </div>
       <label className="flex flex-col gap-1.5">
         <span className="text-[14px] font-medium">{t("date")}</span>
         <input
