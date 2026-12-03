@@ -47,10 +47,9 @@ describe("receptionist", () => {
 describe("doctor", () => {
   const d = as("doctor");
 
-  it("sees clinical records only for their own patients", () => {
-    expect(can(d, "clinical.view_edit", { ownedByMember: true })).toBe(true);
-    expect(can(d, "clinical.view_edit", { ownedByMember: false })).toBe(false);
-    expect(can(d, "clinical.view_edit")).toBe(false);
+  it("sees and writes every patient's clinical record in the clinic", () => {
+    expect(can(d, "clinical.view_edit")).toBe(true);
+    expect(can(d, "clinical.view_edit", { mode: "write" })).toBe(true);
   });
 
   it("sees only their own income", () => {

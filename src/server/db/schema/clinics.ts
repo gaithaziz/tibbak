@@ -192,6 +192,8 @@ export const patients = pgTable(
     source: text("source").$type<"staff" | "online">().notNull().default("staff"),
     /** Online patients are unverified until reception has checked the details (a call or a visit). */
     onlineVerifiedAt: timestamp("online_verified_at", { withTimezone: true }),
+    /** The treating doctor (الطبيب المعالج): a label and a list filter, not an access rule (PLAN decisions log). */
+    treatingMemberId: uuid("treating_member_id").references(() => members.id),
     createdBy: uuid("created_by"),
     ...timestamps,
     deletedAt: deletedAt(),
@@ -199,6 +201,7 @@ export const patients = pgTable(
   (t) => [
     unique("patients_clinic_file_no_uq").on(t.clinicId, t.fileNo),
     index("patients_clinic_phone_key_idx").on(t.clinicId, t.phoneKey),
+    index("patients_clinic_treating_idx").on(t.clinicId, t.treatingMemberId),
     tenantIsolation(),
     // Counts only: the platform role is granted clinic_id and deleted_at, no other column (grants migration).
     platformRead("patients_platform_count"),

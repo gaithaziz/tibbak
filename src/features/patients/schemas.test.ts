@@ -15,12 +15,6 @@ describe("createPatientSchema", () => {
       expect(Object.keys(fieldErrors(r.error)).sort()).toEqual(["dataConsent", "nameAr", "phone"]);
   });
 
-  it("validates the national id and normalises its digits", () => {
-    expect(createPatientSchema.parse({ ...base, nationalId: "٩٨٠١٢٣٤٥٦٧" }).nationalId).toBe("9801234567");
-    expect(createPatientSchema.parse({ ...base, nationalId: "" }).nationalId).toBeNull();
-    expect(createPatientSchema.safeParse({ ...base, nationalId: "بنسلين" }).success).toBe(false);
-  });
-
   it("rejects a future date of birth and dedupes tags", () => {
     expect(createPatientSchema.safeParse({ ...base, dob: "2999-01-01" }).success).toBe(false);
     expect(createPatientSchema.parse({ ...base, allergies: ["أ", "أ", " ب "] }).allergies).toEqual([

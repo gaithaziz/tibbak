@@ -25,7 +25,8 @@ export async function GET(req: Request) {
     headers: {
       ...noStore,
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="appointment.ics"',
+      // Inline, not attachment: iPhone Safari then shows its "Add to Calendar" sheet instead of a download.
+      "Content-Disposition": 'inline; filename="appointment.ics"',
     },
   });
 }

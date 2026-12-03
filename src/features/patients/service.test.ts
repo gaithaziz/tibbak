@@ -2,7 +2,17 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
-import { auditLog, clinics, patients } from "@/server/db/schema";
+import {
+  appointments,
+  auditLog,
+  branches,
+  clinics,
+  members,
+  patients,
+  services,
+  users,
+} from "@/server/db/schema";
+import { purgeClinics } from "@/server/db/test-cleanup";
 import { uuidv7 } from "@/server/db/uuid";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { createPatientSchema } from "./schemas";
@@ -10,6 +20,7 @@ import {
   createPatient,
   ForbiddenError,
   listPatients,
+  listPractitioners,
   openPatient,
   softDeletePatient,
   updatePatient,
@@ -51,9 +62,8 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
 
   afterAll(async () => {
     if (!owner) return;
-    await owner.delete(auditLog).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
-    await owner.delete(patients).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
-    await owner.delete(clinics).where(sql`id in (${clinicA}, ${clinicB})`);
+    await purgeClinics(owner, [clinicA, clinicB]);
+    await owner.delete(users).where(sql`email like ${`%@treat-${clinicA.slice(-8)}.test`}`);
     await owner.$client.end();
     await app.$client.end();
   });
@@ -216,5 +226,87 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
       const found = await as(clinicA, (tx) => listPatients(tx, a, { q }));
       expect(found.rows.map((r) => r.nameAr)).toContain("بحث جزئي");
     }
+  });
+
+  it("keeps a treating doctor, filters by it, and refuses one who isn't a doctor of this clinic", async () => {
+    const tag = `treat-${clinicA.slice(-8)}`;
+    const [u1, u2, u3] = await owner
+      .insert(users)
+      .values(
+        ["د. أ", "د. ب", "استقبال"].map((name, i) => ({ id: uuidv7(), name, email: `${i}@${tag}.test` })),
+      )
+      .returning({ id: users.id });
+    const [docA, docB, rec] = await owner
+      .insert(members)
+      .values([
+        { clinicId: clinicA, userId: u1.id, role: "doctor", status: "active", isPractitioner: true },
+        { clinicId: clinicA, userId: u2.id, role: "doctor", status: "active", isPractitioner: true },
+        { clinicId: clinicA, userId: u3.id, role: "receptionist", status: "active" },
+      ] as const)
+      .returning({ id: members.id });
+    const a = actor(clinicA, "receptionist");
+    expect((await as(clinicA, (tx) => listPractitioners(tx))).map((p) => p.memberId).sort()).toEqual(
+      [docA.id, docB.id].sort(),
+    );
+
+    const mine = await as(clinicA, (tx) =>
+      createPatient(tx, a, input({ phone: "0790000101", nameAr: "مريض أ", treatingMemberId: docA.id })),
+    );
+    const booked = await as(clinicA, (tx) =>
+      createPatient(tx, a, input({ phone: "0790000102", nameAr: "محجوز" })),
+    );
+    if (!mine.ok || !booked.ok) throw new Error("setup");
+    // No treating doctor yet, but booked with doctor A: counts as A's until someone sets the field.
+    const [branch] = await owner.insert(branches).values({ clinicId: clinicA, name: "الرئيسي" }).returning();
+    const [service] = await owner
+      .insert(services)
+      .values({ clinicId: clinicA, nameAr: "كشف", durationMin: 20, priceFils: 10_000 })
+      .returning();
+    await owner.insert(appointments).values({
+      clinicId: clinicA,
+      branchId: branch.id,
+      patientId: booked.id,
+      practitionerId: docA.id,
+      serviceId: service.id,
+      startsAt: new Date("2030-01-01T08:00:00Z"),
+      endsAt: new Date("2030-01-01T08:20:00Z"),
+    });
+    const ids = async (doctor: string) =>
+      (await as(clinicA, (tx) => listPatients(tx, a, { doctor }))).rows.map((r) => r.nameAr).sort();
+    expect(await ids(docA.id)).toEqual(["مريض أ", "محجوز"].sort());
+    expect(await ids(docB.id)).toEqual([]);
+
+    // Reassigning moves the patient; a booked patient given another doctor leaves A's list.
+    const edit = (id: string, over: Record<string, unknown>) =>
+      as(clinicA, (tx) => {
+        const rest: Omit<ReturnType<typeof input>, "dataConsent"> & { dataConsent?: true } = input(over);
+        delete rest.dataConsent;
+        return updatePatient(tx, a, id, rest);
+      });
+    expect(await edit(mine.id, { phone: "0790000101", nameAr: "مريض أ", treatingMemberId: docB.id })).toEqual(
+      { ok: true },
+    );
+    expect(
+      await edit(booked.id, { phone: "0790000102", nameAr: "محجوز", treatingMemberId: docB.id }),
+    ).toEqual({ ok: true });
+    expect(await ids(docA.id)).toEqual([]);
+    expect(await ids(docB.id)).toEqual(["مريض أ", "محجوز"].sort());
+    // Leaving the field out keeps it.
+    expect(await edit(mine.id, { phone: "0790000101", nameAr: "مريض أ" })).toEqual({ ok: true });
+    expect(await ids(docB.id)).toContain("مريض أ");
+
+    // A receptionist or another clinic's member can't be a treating doctor.
+    await expect(
+      as(clinicA, (tx) => createPatient(tx, a, input({ phone: "0790000103", treatingMemberId: rec.id }))),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      as(clinicB, (tx) =>
+        createPatient(
+          tx,
+          actor(clinicB, "receptionist"),
+          input({ phone: "0790000104", treatingMemberId: docA.id }),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

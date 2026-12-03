@@ -1,3 +1,4 @@
+import { Icon } from "@/components/ui/icons";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -132,9 +133,9 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                       <Link
                         href={link(shifted(-1))}
                         aria-label={t("prev")}
-                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
+                        className="inline-flex h-9 items-center rounded-control px-2 text-muted hover:bg-surface-2 hover:text-ink"
                       >
-                        {locale === "ar" ? "›" : "‹"}
+                        <Icon name="back" size={18} />
                       </Link>
                       <Link
                         href={link(todayKey)}
@@ -145,9 +146,9 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                       <Link
                         href={link(shifted(1))}
                         aria-label={t("next")}
-                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
+                        className="inline-flex h-9 items-center rounded-control px-2 text-muted hover:bg-surface-2 hover:text-ink"
                       >
-                        {locale === "ar" ? "‹" : "›"}
+                        <Icon name="forward" size={18} />
                       </Link>
                     </nav>
                     <div

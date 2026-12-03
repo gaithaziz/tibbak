@@ -46,7 +46,7 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `branches` | `name`, `address`, `map_url`, `phone`, `working_hours` (jsonb per weekday), `timezone` (default `Asia/Amman`) |
 | `users` | Better Auth user: `name`, `email?`, `phone?`, `locale`, `two_factor_enabled` |
 | `members` | `user_id`, `role` (key), `is_practitioner`, `branch_ids[]`, `discount_limit_pct?`, `status` (invited/active/disabled) |
-| `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?`, `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online), `online_verified_at?` |
+| `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?` (no longer asked or shown since 2026-12-03; the column is kept so old rows aren't lost), `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online), `online_verified_at?`, `treating_member_id?` (الطبيب المعالج: an active practitioner; a label and list filter, not an access rule) |
 | `services` | `name_ar`, `name_en`, `duration_min`, `price_fils`, `is_bookable_online`, `pack_key?` |
 | `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room_id?`, `series_id?` (weekly repeat), `pending_approval` + `manage_token_hash?` (online bookings), `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
 | `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `signed_at?` (`form_responses` is unused: forms live in `form_entries`) |
@@ -121,7 +121,7 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 | `appointments.view_book` | ✓ | own appointments | ✓ | — | ✓ |
 | `appointments.move_cancel` | ✓ | own appointments | ✓ | — | — |
 | `patients.manage` (register, edit details) | ✓ | ✓ | ✓ | — | ✓ |
-| `clinical.view_edit` (notes, record) | ✓ | own patients | — | — | read only |
+| `clinical.view_edit` (notes, record) | ✓ | ✓ (every patient; an owner can make a custom role limited to own patients) | — | — | read only |
 | `chart.view_edit` (specialty chart, treatment plan) | ✓ | ✓ | — | — | read only |
 | `orders.results` | ✓ | ✓ | upload only (can't view) | — | ✓ |
 | `payments.collect` | ✓ | — | ✓ | ✓ | — |

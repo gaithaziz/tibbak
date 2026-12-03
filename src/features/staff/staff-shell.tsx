@@ -1,4 +1,8 @@
 import { LanguageSwitch } from "@/components/language-switch";
+import { BookingLink } from "@/features/booking/booking-link";
+import { bookingSettings } from "@/features/booking/settings";
+import { clinicOrigin } from "@/lib/host";
+import { getEnv } from "@/server/env";
 import { BrandWordmark } from "@/components/brand";
 import { BranchSwitcher } from "@/features/branches/branch-switcher";
 import { branchChoices } from "@/features/branches/service";
@@ -86,6 +90,10 @@ export async function StaffShell({
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
   const canBook = can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true });
+  // Online booking on: everyone at the desk can copy the public link (it used to live only in owner settings).
+  const bookingLink = bookingSettings(ctx.clinic.settings).enabled
+    ? `${clinicOrigin(ctx.clinic.slug, getEnv().APP_BASE_DOMAIN)}/book`
+    : null;
   const mark = <ClinicMark slug={ctx.clinic.slug} logoKey={ctx.clinic.logoKey} nameAr={ctx.clinic.nameAr} />;
 
   return (
@@ -127,6 +135,7 @@ export async function StaffShell({
               {tNav(key)}
             </Link>
           ))}
+          {bookingLink && <BookingLink link={bookingLink} className="mx-1 mt-4" />}
         </nav>
         <div className="border-t border-line-soft p-4">
           <div className="flex items-center gap-3">
@@ -151,7 +160,10 @@ export async function StaffShell({
               icon={<Icon name="logout" size={16} />}
               className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
-            <LanguageSwitch className="flex h-9 items-center rounded-control pe-3 ps-10 text-[14px] text-muted hover:bg-surface-3 hover:text-ink" />
+            <LanguageSwitch
+              icon={<Icon name="language" size={16} />}
+              className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+            />
             <Pwa />
           </div>
           <div className="mt-3 flex justify-center border-t border-line-soft pt-3 opacity-80">
@@ -178,7 +190,10 @@ export async function StaffShell({
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium text-ink">{ctx.user.name}</span> · {roleLabel}
             </span>
-            <LanguageSwitch className="inline-flex h-9 items-center px-2 text-ink-2 hover:text-ink" />
+            <LanguageSwitch
+              icon={<Icon name="language" size={16} />}
+              className="inline-flex h-9 items-center gap-1.5 px-2 text-ink-2 hover:text-ink"
+            />
             <Link
               href="/account/security"
               aria-label={t("security")}

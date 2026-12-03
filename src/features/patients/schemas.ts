@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizePhone, toAsciiDigits } from "@/lib/format";
+import { normalizePhone } from "@/lib/format";
 
 /**
  * Patient input, validated at the server-action boundary. Error messages are translation keys
@@ -49,14 +49,12 @@ const patientFields = {
         message: "dobInvalid",
       },
     ),
-  /** National ID or passport number: letters and digits, Arabic-Indic digits accepted. */
-  nationalId: optionalText(20)
-    .transform((v) => (v === null ? null : toAsciiDigits(v).replace(/\s/g, "")))
-    .refine((v) => v === null || /^[A-Za-z0-9]{5,20}$/.test(v), { message: "nationalIdInvalid" }),
   allergies: tags.default([]),
   conditions: tags.default([]),
   medications: tags.default([]),
   whatsappOptIn: z.boolean().default(false),
+  /** The treating doctor; `undefined` leaves it as it is, `null` clears it. Checked to be a practitioner by the service. */
+  treatingMemberId: z.uuid().nullable().optional(),
 };
 
 export const createPatientSchema = z.object({

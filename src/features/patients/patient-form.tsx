@@ -14,12 +14,14 @@ export type EditablePatient = {
   phoneDisplay: string;
   sex: "male" | "female" | null;
   dob: string | null;
-  nationalId: string | null;
   allergies: string[];
   conditions: string[];
   medications: string[];
   whatsappOptIn: boolean;
+  treatingMemberId: string | null;
 };
+
+export type PractitionerChoice = { memberId: string; name: string };
 
 const input = "rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand";
 
@@ -29,11 +31,17 @@ export function PatientFormDialog({
   patient,
   triggerClassName,
   initialPhone,
+  practitioners = [],
+  defaultTreating,
 }: {
   mode: "create" | "edit";
   patient?: EditablePatient;
   triggerClassName: string;
   initialPhone?: string;
+  /** The clinic's doctors, for the treating-doctor field (hidden when there are none). */
+  practitioners?: PractitionerChoice[];
+  /** A new patient's treating doctor when the person adding them is a doctor. */
+  defaultTreating?: string;
 }) {
   const t = useTranslations("Patients");
   const router = useRouter();
@@ -77,11 +85,11 @@ export function PatientFormDialog({
       phone: text("phone"),
       sex: text("sex") || null,
       dob: text("dob"),
-      nationalId: text("nationalId"),
       allergies,
       conditions,
       medications,
       whatsappOptIn: form.get("whatsappOptIn") === "on",
+      ...(practitioners.length ? { treatingMemberId: text("treatingMemberId") || null } : {}),
       ...(creating ? { dataConsent: form.get("dataConsent") === "on" } : {}),
     };
     startTransition(async () => {
@@ -100,7 +108,7 @@ export function PatientFormDialog({
   const fieldError = (name: string) => {
     const code = fields[name];
     if (!code) return null;
-    const known = ["nameRequired", "phoneInvalid", "dobInvalid", "nationalIdInvalid", "consentRequired"];
+    const known = ["nameRequired", "phoneInvalid", "dobInvalid", "consentRequired"];
     return t(`errors.${known.includes(code) ? code : "invalid"}`);
   };
   const err = (name: string) => {
@@ -230,18 +238,23 @@ export function PatientFormDialog({
                 />
                 {err("dob")}
               </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-medium">{t("nationalId")}</span>
-                <input
-                  name="nationalId"
-                  dir="ltr"
-                  inputMode="numeric"
-                  defaultValue={patient?.nationalId ?? ""}
-                  autoComplete="off"
-                  className={`${input} num`}
-                />
-                {err("nationalId")}
-              </label>
+              {practitioners.length > 0 && (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[14px] font-medium">{t("treating")}</span>
+                  <select
+                    name="treatingMemberId"
+                    defaultValue={creating ? (defaultTreating ?? "") : (patient?.treatingMemberId ?? "")}
+                    className={input}
+                  >
+                    <option value="">{t("treatingNone")}</option>
+                    {practitioners.map((p) => (
+                      <option key={p.memberId} value={p.memberId}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
 
             <TagInput

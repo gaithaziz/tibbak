@@ -18,7 +18,13 @@ import { listPackages } from "@/features/packages/service";
 import { eq } from "drizzle-orm";
 import { services } from "@/server/db/schema";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
-import { listPatients, openPatient, ForbiddenError, type Actor } from "@/features/patients/service";
+import {
+  listPatients,
+  listPractitioners,
+  openPatient,
+  ForbiddenError,
+  type Actor,
+} from "@/features/patients/service";
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
 import { redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -44,6 +50,7 @@ const param = z.object({
   q: z.string().max(100).catch(""),
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
   p: z.uuid().optional().catch(undefined),
+  doctor: z.uuid().optional().catch(undefined),
 });
 
 async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/patients">["searchParams"] }) {
@@ -79,7 +86,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     );
   }
 
-  const { q, page, p } = param.parse(await searchParams);
+  const { q, page, p, doctor } = param.parse(await searchParams);
   const actor: Actor = {
     clinicId: ctx.clinic.id,
     userId: ctx.user.id,
@@ -103,7 +110,8 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   let data;
   try {
     data = await withTenant(ctx.clinic.id, async (tx) => ({
-      list: await listPatients(tx, actor, { q, page }),
+      list: await listPatients(tx, actor, { q, page, doctor }),
+      practitioners: await listPractitioners(tx),
       open: p ? await openPatient(tx, actor, p) : null,
       balance: p ? await patientBalance(tx, p) : 0,
       appointments:
@@ -146,11 +154,22 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
+  if (doctor) closeParams.set("doctor", doctor);
+  const me = data.practitioners.some((x) => x.memberId === ctx.member.id) ? ctx.member.id : undefined;
   const closeHref = closeParams.size ? `/patients?${closeParams}` : "/patients";
 
   return (
     <StaffShell ctx={ctx} locale={locale} active="patients">
-      <PatientList rows={list.rows} q={q} page={list.page} hasNext={list.hasNext} locale={locale} />
+      <PatientList
+        rows={list.rows}
+        q={q}
+        page={list.page}
+        hasNext={list.hasNext}
+        locale={locale}
+        practitioners={data.practitioners}
+        doctor={doctor}
+        me={me}
+      />
       {open && (
         <PatientPanel
           patient={open}
@@ -161,6 +180,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           openInvoices={openInvoices}
           pendingOrders={pending}
           closeHref={closeHref}
+          practitioners={data.practitioners}
           extra={
             open && data.measure ? (
               <MeasurementSummary measureKey={data.measure.key} trend={data.measure.trend} locale={locale} />
