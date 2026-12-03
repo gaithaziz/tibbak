@@ -1,0 +1,2 @@
+ALTER TABLE "expenses" ADD COLUMN "tax_fils" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "expenses" ADD CONSTRAINT "expenses_tax" CHECK ("expenses"."tax_fils" >= 0 and "expenses"."tax_fils" <= "expenses"."amount_fils");

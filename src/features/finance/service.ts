@@ -62,6 +62,8 @@ const instants = (month: string) => ({
 export type ExpenseInput = {
   category: ExpenseCategory;
   amountFils: number;
+  /** Sales tax included in the amount. Optional, 0 when none. */
+  taxFils?: number;
   date: string;
   note: string | null;
 };
@@ -80,6 +82,9 @@ export async function addExpense(
   if (!EXPENSE_CATEGORIES.includes(input.category)) return { ok: false, error: "invalid" };
   if (!Number.isInteger(input.amountFils) || input.amountFils < 1 || input.amountFils > 10_000_000_000)
     return { ok: false, error: "invalid" };
+  const taxFils = input.taxFils ?? 0;
+  if (!Number.isInteger(taxFils) || taxFils < 0 || taxFils > input.amountFils)
+    return { ok: false, error: "invalid" };
   if (!isDateKey(input.date) || new Date(`${input.date}T00:00:00Z`).toISOString().slice(0, 10) !== input.date)
     return { ok: false, error: "invalid" };
   if (input.date > dateKeyOf(now)) return { ok: false, error: "future_date" };
@@ -93,6 +98,7 @@ export async function addExpense(
       branchId: branch.id,
       category: input.category,
       amountFils: input.amountFils,
+      taxFils,
       date: input.date,
       note,
       recurringId,
@@ -188,6 +194,8 @@ export type FinanceMonth = {
   month: string;
   incomeFils: number;
   expensesFils: number;
+  /** Sales tax included in this month's (non-voided) expenses. */
+  expensesTaxFils: number;
   prevIncomeFils: number;
   prevExpensesFils: number;
   /** The 12 months ending with `month`, oldest first. */
@@ -201,6 +209,7 @@ export type FinanceMonth = {
     receiptFileId: string | null;
     category: ExpenseCategory;
     amountFils: number;
+    taxFils: number;
     date: string;
     note: string | null;
     voided: boolean;
@@ -226,7 +235,11 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to)))
     .groupBy(dayCol);
   const spentByDay = await tx
-    .select({ day: expenses.date, fils: sql<number>`sum(${expenses.amountFils})` })
+    .select({
+      day: expenses.date,
+      fils: sql<number>`sum(${expenses.amountFils})`,
+      tax: sql<number>`sum(${expenses.taxFils})`,
+    })
     .from(expenses)
     .where(
       and(
@@ -260,6 +273,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     month,
     incomeFils: cur.incomeFils,
     expensesFils: cur.expensesFils,
+    expensesTaxFils: spentByDay.reduce((s, r) => s + Number(r.tax), 0),
     prevIncomeFils: prev.incomeFils,
     prevExpensesFils: prev.expensesFils,
     series,
@@ -271,6 +285,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
       receiptFileId: receiptUploaded ? e.receiptFileId : null,
       category: e.category,
       amountFils: e.amountFils,
+      taxFils: e.taxFils,
       date: e.date,
       note: e.note,
       voided: Boolean(e.voidedAt),
@@ -618,10 +633,11 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
       ),
     )
     .orderBy(asc(expenses.date));
-  const lines = [["date", "type", "category_or_method", "amount_jd", "reference", "note"]];
+  const lines = [["date", "type", "category_or_method", "amount_jd", "tax_jd", "reference", "note"]];
   for (const r of incomeRows)
-    lines.push([dateKeyOf(r.at), "income", r.method, jd(r.fils), `INV-${r.invoice}`, ""]);
-  for (const e of spent) lines.push([e.date, "expense", e.category, jd(e.amountFils), "", e.note ?? ""]);
+    lines.push([dateKeyOf(r.at), "income", r.method, jd(r.fils), "", `INV-${r.invoice}`, ""]);
+  for (const e of spent)
+    lines.push([e.date, "expense", e.category, jd(e.amountFils), jd(e.taxFils), "", e.note ?? ""]);
   lines.sort((x, y) => (x[0] === "date" ? -1 : y[0] === "date" ? 1 : x[0].localeCompare(y[0])));
   await audit(tx, { ...base(a), action: "finance.export", entity: "finance", reason: month });
   return `﻿${lines.map((l) => l.map(csvCell).join(",")).join("\r\n")}\r\n`;

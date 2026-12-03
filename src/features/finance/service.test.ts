@@ -213,6 +213,41 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     expect(await bad({ date: "2030-03-11" })).toEqual({ ok: false, error: "future_date" });
   });
 
+  it("records the sales tax inside an expense, sums it for the month and exports it", async () => {
+    const add = (over: object) =>
+      as(clinicA, (tx) =>
+        addExpense(
+          tx,
+          actor("acc"),
+          {
+            category: "materials",
+            amountFils: 116_000,
+            taxFils: 16_000,
+            date: "2029-12-05",
+            note: null,
+            ...over,
+          },
+          NOW,
+        ),
+      );
+    expect(await add({ taxFils: -1 })).toEqual({ ok: false, error: "invalid" });
+    expect(await add({ taxFils: 116_001 })).toEqual({ ok: false, error: "invalid" });
+    expect(await add({ taxFils: 0.5 })).toEqual({ ok: false, error: "invalid" });
+    expect((await add({})).ok).toBe(true);
+    expect((await add({ amountFils: 50_000, taxFils: undefined })).ok).toBe(true);
+    const m = await as(clinicA, (tx) => financeMonth(tx, actor("own"), "2029-12", NOW));
+    expect(m.expensesFils).toBe(166_000);
+    expect(m.expensesTaxFils).toBe(16_000);
+    expect(m.recentExpenses.map((e) => e.taxFils).sort()).toEqual([0, 16_000]);
+    const csv = await as(clinicA, (tx) => exportMonthCsv(tx, actor("own"), "2029-12"));
+    expect(csv).toContain("tax_jd");
+    expect(csv).toContain("116.000,16.000");
+    const [row] = await owner.select().from(expenses).where(eq(expenses.taxFils, 16_000)).limit(1);
+    await expect(
+      as(clinicA, (tx) => tx.update(expenses).set({ taxFils: 0 }).where(eq(expenses.id, row.id))),
+    ).rejects.toThrow();
+  });
+
   it("voids with a reason, drops it from totals, keeps the row, audits without the note", async () => {
     const add = await as(clinicA, (tx) =>
       addExpense(
@@ -310,7 +345,7 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     );
     const csv = await as(clinicA, (tx) => exportMonthCsv(tx, actor("own"), "2030-02"));
     expect(csv.startsWith("﻿")).toBe(true);
-    expect(csv).toContain("income,cash,20.000,INV-1");
+    expect(csv).toContain("income,cash,20.000,,INV-1");
     expect(csv).toContain("expense,rent,300.000");
     expect(csv).not.toContain("مريض");
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);

@@ -378,6 +378,11 @@ export async function FinanceView({
                 <ExpenseForm today={today} />
               </div>
             </div>
+            {data.expensesTaxFils > 0 && (
+              <p className="mb-2 text-[14px] text-muted">
+                {te("monthTax", { amount: m(data.expensesTaxFils) })}
+              </p>
+            )}
             <Card>
               {data.recentExpenses.length === 0 ? (
                 <p className="px-6 py-8 text-center text-muted">{te("empty")}</p>
@@ -399,8 +404,15 @@ export async function FinanceView({
                       ) : (
                         <VoidExpenseButton id={e.id} />
                       )}
-                      <span className={`num font-medium ${e.voided ? "text-faint line-through" : ""}`}>
-                        {m(e.amountFils)}
+                      <span className="flex flex-col items-end">
+                        <span className={`num font-medium ${e.voided ? "text-faint line-through" : ""}`}>
+                          {m(e.amountFils)}
+                        </span>
+                        {e.taxFils > 0 && (
+                          <span className="num text-[12px] text-muted">
+                            {te("taxIncluded", { amount: m(e.taxFils) })}
+                          </span>
+                        )}
                       </span>
                     </li>
                   ))}
