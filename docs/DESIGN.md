@@ -152,6 +152,7 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Public booking + confirmation | `#artboard-BookingPick`, `#artboard-BookingDone` | patients |
 | Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
 | New clinic (super-admin): the plan is chosen from three plan cards (price, seats, branches, storage, features, "coming soon" on features not built yet), not a dropdown; the clinic page has a Plan and usage card | not on the canvas | platform owner |
+| App icon and installed app (`/icon`, `/apple-icon`, `/icons/*`, `/manifest.webmanifest`): on a clinic's address its logo (PNG or JPEG) on white and its name and colour; on the admin and root addresses, or without a usable logo, TebbDesk's mark (`src/server/app-icon.tsx`) | — | everyone |
 | Settings › Plan (`/settings/plan`, owner): the current plan card, usage bars for practitioners, branches and storage (amber at 90%), how to change plan (WhatsApp to TebbDesk), and the other plans | not on the canvas | owner |
 | Super-admin Settings, `/account` on `admin.<domain>` (account details, change password, two-step login status; linked from the console sidebar) | not on the canvas; follows Layout above | platform owner |
 | Sign-in (clinic and admin): form on the start side with TebbDesk's wordmark on top and the clinic's own mark and name above the fields; on wide screens a TebbDesk-coloured (`--tebb`) side panel with one sentence on what the product does and a sample day schedule; on phones only the form (`auth-layout.tsx`) | not on the canvas | all staff |

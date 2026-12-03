@@ -1,9 +1,9 @@
-import { brandIcon } from "@/lib/brand-icon";
+import { appIcon } from "@/server/app-icon";
 
 export const size = { width: 512, height: 512 };
 export const contentType = "image/png";
 
-/** The browser-tab icon (Next adds the <link rel="icon"> from this file). */
+/** The browser-tab icon: the clinic's logo on its address, TebbDesk's mark elsewhere (src/server/app-icon.tsx). */
 export default function Icon() {
-  return brandIcon(512, { rounded: true });
+  return appIcon(512, { rounded: true });
 }
