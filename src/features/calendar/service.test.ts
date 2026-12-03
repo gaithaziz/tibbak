@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   cancelSeriesFrom,
   createAppointment,
-  createSeries,
+  createSchedule,
+  previewSchedule,
   packageHint,
   createWalkIn,
   findSlots,
@@ -368,12 +369,13 @@ describe.skipIf(!appUrl || !ownerUrl)(
         }),
       );
       const res = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient,
           serviceId: service,
           practitionerId: ids.d1,
           startsAt: at("09:30", d),
-          weeks: 3,
+          days: [],
+          end: { kind: "weeks", weeks: 3 },
           overrideBlock: true,
         }),
       );
@@ -388,36 +390,102 @@ describe.skipIf(!appUrl || !ownerUrl)(
       expect(times).toContain(at("09:30", d).getTime());
       // Nothing placeable is a plain failure; a bad patient is too.
       const none = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient,
           serviceId: service,
           practitionerId: ids.d1,
           startsAt: at("09:30", next),
-          weeks: 1,
+          days: [],
+          end: { kind: "weeks", weeks: 1 },
         }),
       );
       expect(none).toMatchObject({ ok: false, error: "blocked" });
       const bad = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: uuidv7(),
           serviceId: service,
           practitionerId: ids.d1,
           startsAt: at("10:30", d),
-          weeks: 4,
+          days: [],
+          end: { kind: "weeks", weeks: 4 },
         }),
       );
       expect(bad).toMatchObject({ ok: false, error: "patient_not_found" });
-      // Capped at 12.
+      // Capped at 13 weeks.
       const big = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient2,
           serviceId: service,
           practitionerId: ids.d2,
           startsAt: at("12:00", d),
-          weeks: 99,
+          days: [],
+          end: { kind: "weeks", weeks: 99 },
         }),
       );
-      expect(big.ok && big.placed.length + big.failed.length).toBe(12);
+      expect(big.ok && big.placed.length + big.failed.length).toBe(13);
+    });
+
+    it("books several days a week, previews clashes and skips unticked days", async () => {
+      // Far from the other tests' Sundays: 2033-01-02 is a Sunday.
+      const d = "2033-01-02";
+      const tue = "2033-01-04";
+      await as(clinicA, (tx) =>
+        createAppointment(tx, actor("rec"), {
+          patientId: patient2,
+          serviceId: service,
+          practitionerId: ids.d1,
+          startsAt: at("17:00", tue),
+        }),
+      );
+      const rule = {
+        serviceId: service,
+        practitionerId: ids.d1,
+        startsAt: at("16:00", d),
+        days: [
+          { day: "tue" as const, minutes: 17 * 60 },
+          { day: "thu" as const, minutes: 16 * 60 },
+        ],
+        end: { kind: "weeks" as const, weeks: 2 },
+      };
+      const preview = await as(clinicA, (tx) => previewSchedule(tx, actor("rec"), rule));
+      expect(preview.ok).toBe(true);
+      if (!preview.ok) return;
+      expect(preview.visits).toHaveLength(6);
+      expect(preview.visits.filter((v) => v.problem).map((v) => [v.startsAt.getTime(), v.problem])).toEqual([
+        [at("17:00", tue).getTime(), "overlap"],
+      ]);
+      // Staff untick the clash and the last Thursday: four visits, one series.
+      const res = await as(clinicA, (tx) =>
+        createSchedule(tx, actor("rec"), { ...rule, patientId: patient, skip: [tue, "2033-01-13"] }),
+      );
+      expect(res.ok && res.placed.length).toBe(4);
+      expect(res.ok && res.failed).toEqual([]);
+      if (!res.ok) return;
+      const rows = await owner
+        .select()
+        .from(appointments)
+        .where(
+          inArray(
+            appointments.id,
+            res.placed.map((p) => p.id),
+          ),
+        );
+      expect(new Set(rows.map((r) => r.seriesId)).size).toBe(1);
+      expect(rows.map((r) => r.startsAt.getTime()).sort()).toEqual(
+        [at("16:00", d), at("16:00", "2033-01-06"), at("16:00", "2033-01-09"), at("17:00", "2033-01-11")]
+          .map((x) => x.getTime())
+          .sort(),
+      );
+      // Everything skipped: nothing to book.
+      const empty = await as(clinicA, (tx) =>
+        createSchedule(tx, actor("rec"), {
+          ...rule,
+          patientId: patient,
+          end: { kind: "sessions", sessions: 1 },
+          skip: [d],
+        }),
+      );
+      expect(empty).toMatchObject({ ok: false, error: "empty_schedule" });
     });
 
     it("registers a walk-in as arrived with the first free practitioner", async () => {
@@ -478,12 +546,13 @@ describe.skipIf(!appUrl || !ownerUrl)(
     it("tells each visit of a series where it sits, even when the rest is outside the viewed range", async () => {
       const d = sunday();
       const res = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient2,
           serviceId: service,
           practitionerId: ids.d2,
           startsAt: at("15:45", d),
-          weeks: 3,
+          days: [],
+          end: { kind: "weeks", weeks: 3 },
         }),
       );
       if (!res.ok) throw new Error("setup");
@@ -497,12 +566,13 @@ describe.skipIf(!appUrl || !ownerUrl)(
     it("links a series, and cancels this visit and the rest, leaving earlier and finished ones", async () => {
       const d = sunday();
       const res = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient,
           serviceId: service,
           practitionerId: ids.d1,
           startsAt: at("11:30", d),
-          weeks: 4,
+          days: [],
+          end: { kind: "weeks", weeks: 4 },
         }),
       );
       if (!res.ok) throw new Error("setup");
@@ -532,12 +602,13 @@ describe.skipIf(!appUrl || !ownerUrl)(
         error: "not_found",
       });
       const other = await as(clinicA, (tx) =>
-        createSeries(tx, actor("rec"), {
+        createSchedule(tx, actor("rec"), {
           patientId: patient2,
           serviceId: service,
           practitionerId: ids.d1,
           startsAt: at("10:30", d),
-          weeks: 2,
+          days: [],
+          end: { kind: "weeks", weeks: 2 },
         }),
       );
       if (!other.ok) throw new Error("setup");

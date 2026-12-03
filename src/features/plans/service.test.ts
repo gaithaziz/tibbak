@@ -101,22 +101,22 @@ describe.skipIf(!appUrl || !ownerUrl)("treatment plans (real Postgres)", () => {
     expect(await as(clinicA, (tx) => listPlans(tx, asst, patient))).toHaveLength(1);
   });
 
-  it("validates items (FDI tooth, price, phase) and totals ignore cancelled ones", async () => {
+  it("validates items (tooth text, price, phase) and totals ignore cancelled ones", async () => {
     expect(
       await as(clinicA, (tx) =>
-        addItem(tx, doc, planId, { phase: 1, description: "حشوة", tooth: 99, priceFils: 1000 }),
+        addItem(tx, doc, planId, { phase: 1, description: "حشوة", tooth: "x".repeat(41), priceFils: 1000 }),
       ),
     ).toEqual({ ok: false, error: "invalid" });
     expect(
       await as(clinicA, (tx) =>
-        addItem(tx, doc, planId, { phase: 0, description: "حشوة", tooth: 16, priceFils: 1000 }),
+        addItem(tx, doc, planId, { phase: 0, description: "حشوة", tooth: "16", priceFils: 1000 }),
       ),
     ).toEqual({ ok: false, error: "invalid" });
     const a = await as(clinicA, (tx) =>
-      addItem(tx, doc, planId, { phase: 1, description: "حشوة", tooth: 16, priceFils: 35_000 }),
+      addItem(tx, doc, planId, { phase: 1, description: "حشوة", tooth: "16", priceFils: 35_000 }),
     );
     const b = await as(clinicA, (tx) =>
-      addItem(tx, doc, planId, { phase: 2, description: "تاج", tooth: 46, priceFils: 150_000 }),
+      addItem(tx, doc, planId, { phase: 2, description: "تاج", tooth: "46", priceFils: 150_000 }),
     );
     const c = await as(clinicA, (tx) =>
       addItem(tx, doc, planId, { phase: 2, description: "تنظيف", tooth: null, priceFils: 25_000 }),

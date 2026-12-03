@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { isValidTooth } from "@/features/dental/fdi";
+import { cleanTooth } from "@/features/dental/service";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { appointments, patients, planItems, treatmentPlans, type PlanItemStatus } from "@/server/db/schema";
@@ -44,7 +44,7 @@ export async function createPlan(tx: Tx, a: Actor, patientId: string, title: str
   return { ok: true, id: row.id };
 }
 
-export type ItemInput = { phase: number; description: string; tooth: number | null; priceFils: number };
+export type ItemInput = { phase: number; description: string; tooth: string | null; priceFils: number };
 
 function validItem(i: ItemInput): boolean {
   return (
@@ -56,7 +56,7 @@ function validItem(i: ItemInput): boolean {
     Number.isInteger(i.priceFils) &&
     i.priceFils >= 0 &&
     i.priceFils <= 100_000_000 &&
-    (i.tooth === null || isValidTooth(i.tooth))
+    (i.tooth === null || !i.tooth.trim() || cleanTooth(i.tooth) !== null)
   );
 }
 
@@ -73,7 +73,7 @@ export async function addItem(tx: Tx, a: Actor, planId: string, input: ItemInput
       patientId: plan.patientId,
       phase: input.phase,
       description: input.description.trim(),
-      tooth: input.tooth === null ? null : String(input.tooth),
+      tooth: input.tooth?.trim() ? cleanTooth(input.tooth) : null,
       priceFils: input.priceFils,
       createdBy: a.memberId,
     })
@@ -142,7 +142,7 @@ export type PlanView = {
     id: string;
     phase: number;
     description: string;
-    tooth: number | null;
+    tooth: string | null;
     priceFils: number;
     status: PlanItemStatus;
     appointmentId: string | null;
@@ -181,7 +181,7 @@ export async function listPlans(tx: Tx, a: Actor, patientId: string): Promise<Pl
         id: i.id,
         phase: i.phase,
         description: i.description,
-        tooth: i.tooth ? Number(i.tooth) : null,
+        tooth: i.tooth,
         priceFils: i.priceFils,
         status: i.status,
         appointmentId: i.appointmentId,

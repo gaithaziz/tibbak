@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import {
   dentalChartEntries,
+  dentalConditions,
   files,
   orders,
   patients,
@@ -13,23 +14,101 @@ import { isDateKey } from "@/lib/tz";
 import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { isValidTooth, SURFACES } from "./fdi";
-import type { ChartEntry } from "./state";
+import { PRESETS, type ChartEntry } from "./state";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
-export const CONDITIONS: ToothCondition[] = [
-  "healthy",
-  "decay",
-  "filling",
-  "crown",
-  "root_canal",
-  "missing",
-  "implant",
-];
 export const STATUSES: ToothStatus[] = ["existing", "planned", "done"];
 
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
+const assertChart = (a: Actor, mode: "read" | "write") => {
+  if (!can(asMember(a), "chart.view_edit", { mode })) throw new ForbiddenError();
+};
+
+/** A tooth or area as written ("16", "upper right 6", "bridge 14–16"): trimmed, spaces collapsed, at most 40. */
+export function cleanTooth(input: string): string | null {
+  const v = input.trim().replace(/\s+/g, " ");
+  return v.length >= 1 && v.length <= 40 ? v : null;
+}
+
+// ───────────────────────── the clinic's tooth conditions ─────────────────────────
+
+export type Condition = { id: string; preset: ToothCondition | null; name: string | null; colour: string };
+export type ConditionResult = { ok: true; id: string } | { ok: false; error: "not_found" | "invalid" };
+
+const HEX = /^#[0-9A-F]{6}$/;
+
+/**
+ * The clinic's conditions, in their order. A clinic starts with the old fixed list (decay, filling…), written the
+ * first time anyone opens it; after that the list is the clinic's own.
+ */
+export async function listConditions(tx: Tx, a: Actor): Promise<Condition[]> {
+  assertChart(a, "read");
+  const any = await tx.select({ id: dentalConditions.id }).from(dentalConditions).limit(1);
+  if (any.length === 0)
+    await tx
+      .insert(dentalConditions)
+      .values(PRESETS.map((p, i) => ({ clinicId: a.clinicId, preset: p.preset, colour: p.colour, sort: i })))
+      .onConflictDoNothing();
+  const rows = await tx
+    .select()
+    .from(dentalConditions)
+    .where(isNull(dentalConditions.archivedAt))
+    .orderBy(asc(dentalConditions.sort), asc(dentalConditions.createdAt));
+  return rows.map((r) => ({ id: r.id, preset: r.preset, name: r.name, colour: r.colour }));
+}
+
+/** Adds a condition (no `id`) or renames and recolours one. Owner and doctors (anyone who writes the chart). */
+export async function saveCondition(
+  tx: Tx,
+  a: Actor,
+  input: { id?: string; name: string; colour: string },
+): Promise<ConditionResult> {
+  assertChart(a, "write");
+  const name = input.name.trim().replace(/\s+/g, " ");
+  const colour = input.colour.toUpperCase();
+  if (name.length < 1 || name.length > 40 || !HEX.test(colour)) return { ok: false, error: "invalid" };
+  let id = input.id;
+  if (id) {
+    const [row] = await tx
+      .update(dentalConditions)
+      .set({ name, colour, updatedAt: new Date() })
+      .where(and(eq(dentalConditions.id, id), isNull(dentalConditions.archivedAt)))
+      .returning({ id: dentalConditions.id });
+    if (!row) return { ok: false, error: "not_found" };
+  } else {
+    const [{ next }] = await tx
+      .select({ next: sql<number>`coalesce(max(${dentalConditions.sort}), -1) + 1` })
+      .from(dentalConditions);
+    const [row] = await tx
+      .insert(dentalConditions)
+      .values({ clinicId: a.clinicId, name, colour, sort: Number(next), createdBy: a.memberId })
+      .returning({ id: dentalConditions.id });
+    id = row.id;
+  }
+  await audit(tx, { ...base(a), action: "dental.condition.save", entity: "dental_condition", entityId: id });
+  return { ok: true, id };
+}
+
+/** Takes a condition off the list. Entries that used it keep its name and colour. */
+export async function archiveCondition(tx: Tx, a: Actor, id: string): Promise<ConditionResult> {
+  assertChart(a, "write");
+  const [row] = await tx
+    .update(dentalConditions)
+    .set({ archivedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(dentalConditions.id, id), isNull(dentalConditions.archivedAt)))
+    .returning({ id: dentalConditions.id });
+  if (!row) return { ok: false, error: "not_found" };
+  await audit(tx, {
+    ...base(a),
+    action: "dental.condition.archive",
+    entity: "dental_condition",
+    entityId: id,
+  });
+  return { ok: true, id };
+}
+
+// ───────────────────────── the record ─────────────────────────
 
 export type EntryResult = { ok: true; id: string } | { ok: false; error: "not_found" | "invalid" };
 
@@ -38,38 +117,41 @@ export async function addChartEntry(
   a: Actor,
   input: {
     patientId: string;
-    tooth: number;
-    surface: string | null;
-    condition: ToothCondition;
+    tooth: string;
+    conditionId: string;
     status: ToothStatus;
+    note?: string | null;
   },
 ): Promise<EntryResult> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "write" })) throw new ForbiddenError();
-  if (!isValidTooth(input.tooth) || !CONDITIONS.includes(input.condition) || !STATUSES.includes(input.status))
-    return { ok: false, error: "invalid" };
-  if (input.surface !== null && !(SURFACES as readonly string[]).includes(input.surface))
-    return { ok: false, error: "invalid" };
-  // A missing tooth or an implant is about the whole tooth, never a single surface.
-  if (input.surface !== null && ["missing", "implant", "crown", "root_canal"].includes(input.condition))
-    return { ok: false, error: "invalid" };
-  const [p] = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, input.patientId));
-  if (!p) return { ok: false, error: "not_found" };
+  assertChart(a, "write");
+  const tooth = cleanTooth(input.tooth);
+  const note = input.note?.trim().slice(0, 300) || null;
+  if (!tooth || !STATUSES.includes(input.status)) return { ok: false, error: "invalid" };
+  const [[p], [c]] = await Promise.all([
+    tx.select({ id: patients.id }).from(patients).where(eq(patients.id, input.patientId)),
+    tx
+      .select()
+      .from(dentalConditions)
+      .where(and(eq(dentalConditions.id, input.conditionId), isNull(dentalConditions.archivedAt))),
+  ]);
+  if (!p || !c) return { ok: false, error: "not_found" };
   const [row] = await tx
     .insert(dentalChartEntries)
     .values({
       clinicId: a.clinicId,
       patientId: input.patientId,
-      tooth: input.tooth,
-      surface: input.surface,
-      condition: input.condition,
+      tooth,
+      // The name and colour are copied, so renaming the condition later never rewrites this entry.
+      condition: c.preset ?? "custom",
+      conditionLabel: c.name,
+      colour: c.colour,
       status: input.status,
+      note,
       createdBy: a.memberId,
     })
     .returning({ id: dentalChartEntries.id });
   await audit(tx, {
-    clinicId: a.clinicId,
-    actorUserId: a.userId,
-    actorRole: a.role,
+    ...base(a),
     action: "chart.entry.add",
     entity: "dental_chart_entry",
     entityId: row.id,
@@ -80,7 +162,7 @@ export async function addChartEntry(
 
 /** The whole log for a patient, oldest first. Reading needs the chart permission (reception has none). */
 export async function listChartEntries(tx: Tx, a: Actor, patientId: string): Promise<ChartEntry[]> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "read" })) throw new ForbiddenError();
+  assertChart(a, "read");
   const rows = await tx
     .select()
     .from(dentalChartEntries)
@@ -91,7 +173,10 @@ export async function listChartEntries(tx: Tx, a: Actor, patientId: string): Pro
     tooth: r.tooth,
     surface: r.surface,
     condition: r.condition,
+    conditionLabel: r.conditionLabel,
+    colour: r.colour,
     status: r.status,
+    note: r.note,
     createdAt: r.createdAt,
   }));
 }
@@ -100,11 +185,11 @@ const base = (a: Actor) => ({ clinicId: a.clinicId, actorUserId: a.userId, actor
 
 // ───────────────────────── X-rays and photos per tooth ─────────────────────────
 
-export type ToothFile = { id: string; tooth: number; kind: string; name: string | null; createdAt: Date };
+export type ToothFile = { id: string; tooth: string; kind: string; name: string | null; createdAt: Date };
 
 /** Files attached to a tooth (X-rays mostly), newest first. Opening one is audited like any file. */
 export async function listToothFiles(tx: Tx, a: Actor, patientId: string): Promise<ToothFile[]> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "read" })) throw new ForbiddenError();
+  assertChart(a, "read");
   const rows = await tx
     .select()
     .from(files)
@@ -132,7 +217,7 @@ export type LabOrder = {
   id: string;
   name: string;
   labName: string | null;
-  tooth: number | null;
+  tooth: string | null;
   dueAt: Date | null;
   sentOn: string | null;
   receivedOn: string | null;
@@ -143,7 +228,7 @@ export type LabResult =
 
 /** Lab work for a patient (a crown, a denture, a retainer), newest first. */
 export async function listLabOrders(tx: Tx, a: Actor, patientId: string): Promise<LabOrder[]> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "read" })) throw new ForbiddenError();
+  assertChart(a, "read");
   const rows = await tx
     .select()
     .from(orders)
@@ -169,17 +254,14 @@ export async function createLabOrder(
     patientId: string;
     name: string;
     labName: string | null;
-    tooth: number | null;
+    tooth: string | null;
     dueOn: string | null;
   },
 ): Promise<LabResult> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "write" })) throw new ForbiddenError();
+  assertChart(a, "write");
   const name = input.name.trim().slice(0, 120);
-  if (
-    !name ||
-    (input.tooth !== null && !isValidTooth(input.tooth)) ||
-    (input.dueOn !== null && !isDateKey(input.dueOn))
-  )
+  const tooth = input.tooth?.trim() ? cleanTooth(input.tooth) : null;
+  if (!name || (input.tooth?.trim() && !tooth) || (input.dueOn !== null && !isDateKey(input.dueOn)))
     return { ok: false, error: "invalid" };
   const [patient] = await tx
     .select({ id: patients.id })
@@ -194,7 +276,7 @@ export async function createLabOrder(
       type: "lab",
       name,
       labName: input.labName?.trim().slice(0, 80) || null,
-      tooth: input.tooth,
+      tooth,
       dueAt: input.dueOn ? new Date(`${input.dueOn}T09:00:00Z`) : null,
       requestedBy: a.memberId,
     })
@@ -217,7 +299,7 @@ export async function setLabDate(
   which: "sent" | "received",
   dateKey: string,
 ): Promise<LabResult> {
-  if (!can(asMember(a), "chart.view_edit", { mode: "write" })) throw new ForbiddenError();
+  assertChart(a, "write");
   if (!isDateKey(dateKey)) return { ok: false, error: "invalid" };
   const [order] = await tx
     .select()

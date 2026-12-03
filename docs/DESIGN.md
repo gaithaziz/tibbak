@@ -80,7 +80,7 @@ The owner picks one colour (suggested from the logo in the wizard). The server d
 | Durations | words, rounded | منذ ٤٠ يومًا · ١٨ د |
 | Money | JD with «د.أ», fils only when non-zero, thousands separator «٬» | ٣٥ د.أ · ٤٬٢٥٠ · ٣٥٫٥٠٠ د.أ |
 | Phones | local format with `dir="ltr"` | 0791 234 567 |
-| Teeth | FDI numbering | ٣٦ · ٤٦ |
+| Teeth | Written as the doctor names them, never picked from a chart | 16 · العلوي الأيمن 6 |
 
 Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` / `en-JO` and timezone `Asia/Amman`. Never format inline.
 
@@ -117,7 +117,7 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 | `AllergyStrip` | Red tint, icon + text; appears in the same place on every patient view; visible to all roles |
 | `ChipSelect`, `SlotPicker` | Services, nearest slots, booking day/time grids |
 | `PaymentDialog` | Lines → discount (permission) → total → method segmented → received/change → partial → WhatsApp receipt |
-| `ToothChart` | FDI layout (patient's right on viewer's left), legend: healthy, filling, crown, decay, missing, planned |
+| `DentalRecord` | Teeth tab: an add form (tooth or area as text, the clinic's conditions as coloured chips, status, note) above one card per tooth, newest first, with its findings, X-rays and «add to plan». «Edit list» opens the clinic's conditions (name and colour) |
 | `HoverCard` (`components/ui/hover-card.tsx`) | Detail on demand: opens after 300ms of hover, on keyboard focus, or on tap where a tap does nothing else; closes on Escape, scroll or an outside tap. A portal, so nothing clips it; flips above and stays inside the screen (`place-card.ts`, tested). Used for: month day cells (every appointment of the day), Today schedule blocks and day-grid blocks (full appointment details). Information only; nothing essential lives only in the card |
 | `Tabs`, `DataTable`, `Dialog`, `Sheet`, `Toast`, `EmptyState` | shadcn based, restyled |
 
@@ -159,6 +159,8 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Finance › Shares (`/finance?tab=shares`, full finance access, every plan): month picker, a row per practitioner with collected money, rate and share, and a form to set a rate (general or per service) from a month; the doctor's own income page shows their own share. With Pro and more than one branch, Finance › month adds a per-branch table (collected, expenses, net) with a total | not on the canvas | owner, accountant |
 | Settings › Clinic logo and colour: picking a logo opens a square crop editor (drag or arrow keys to move, slider, wheel or +/− to zoom; the whole image fits at zoom 1) before upload. The colour block offers "From your logo" swatches (read in the browser, `logo-palette.ts`), the presets, a colour-code box, the system picker, an on-screen eyedropper (Chrome and Edge) and click-the-logo sampling. While the clinic still has the default colour, the logo's main colour is pre-selected (saved only on Save) | not on the canvas | owner |
 | Patients › treating doctor: a «الطبيب المعالج» field in the patient form (reception, doctors and owner set it; a doctor adding a patient defaults to themself), shown in the patient panel and the list, and filter chips «كل المرضى · مرضاي · each doctor» above the list. A label and filter, not access: every doctor opens every record unless the owner gives them a custom role with "own patients" | not on the canvas | reception, doctors, owner |
+| New appointment › repeat «on set days of the week»: tick weekdays (the first visit's day is fixed to its time; each other day has its own time), choose how it ends (weeks, visits or a date), then a preview lists every visit with its clash (doctor busy, room busy, blocked); clashes start unticked and staff can untick any visit. «Book N visits» books the ticked ones as one series | not on the canvas | receptionist, doctor, owner |
+| Patient › Teeth: no tooth chart. The doctor writes the tooth or area («16», «upper right 6», «bridge 14–16») and picks a condition from the clinic's own list (coloured chips; «Edit list» renames, recolours, removes or adds). Findings group by tooth, newest tooth first; the patient panel shows the last four teeth | not on the canvas (replaces the chart) | doctor, owner, assistant (read) |
 | Sidebar › online booking link: while online booking is on, every staff member sees the clinic's public booking address with Copy and Open under the menu. The patient's booking page offers "add to calendar" as two buttons: Google (Android) and iPhone and others (.ics, served inline) | not on the canvas | all staff, patients |
 | Settings › Plan (`/settings/plan`, owner): the current plan card, usage bars for practitioners, branches and storage (amber at 90%), how to change plan (WhatsApp to TebbDesk), and the other plans | not on the canvas | owner |
 | Super-admin Reports (`/reports`): four figures (monthly recurring revenue, collected this month, active, on trial), money collected per month (12 bars, current month in ink), lists of trials ending and renewals due in 30 days, clinics behind on payment and clinics quiet for 14 days, use across clinics in the last 30 days, CSV of the clinic list. Counts only. The clinic page adds Contact (owner, email, clinic phone) and Last 30 days | not on the canvas | platform owner |

@@ -20,10 +20,11 @@ import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/s
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
-import { addDays, dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
+import { dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
 import { addVisitToInvoice } from "@/features/billing/service";
 import { consumePackageSession } from "@/features/packages/service";
 import { syncItemsWithAppointment } from "@/features/plans/service";
+import { expandSchedule, type ScheduleDay, type ScheduleEnd } from "./schedule";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
 import { ACTIVE_STATUSES, canMove, nextStatus } from "./state";
 
@@ -134,7 +135,7 @@ export type AppointmentView = {
   practitionerId: string;
   roomId: string | null;
   seriesId: string | null;
-  /** Where this visit sits in its weekly series ("3 of 8"), counting every visit of the series that wasn't deleted. */
+  /** Where this visit sits in its series ("3 of 8"), counting every visit of the series that wasn't deleted. */
   seriesPosition: { n: number; total: number } | null;
   patient: { id: string; nameAr: string; nameEn: string | null; fileNo: number; allergies: string[] };
   service: { id: string; nameAr: string; nameEn: string | null };
@@ -234,7 +235,8 @@ export type BookError =
   | "patient_not_found"
   | "service_not_found"
   | "practitioner_not_found"
-  | "no_branch";
+  | "no_branch"
+  | "empty_schedule";
 /** `reason` is the block's reason when `error` is "blocked". */
 export type BookResult = { ok: true; id: string } | { ok: false; error: BookError; reason?: string };
 
@@ -737,29 +739,41 @@ export type SeriesResult =
   | { ok: false; error: BookError; reason?: string };
 
 /**
- * "Repeat weekly × N": the same time of day, every seven days, N visits in all. Every occurrence is checked for
- * overlaps, blocked time and the room; the ones that can't be placed are reported, never forced. The first one may
- * use the overrides (the staff saw its warning); the rest never do.
+ * A visit schedule (Sun, Tue and Thu for a month…): every visit of the schedule is checked for overlaps, blocked time
+ * and the room; the ones that can't be placed are reported, never forced. `skip` holds the days staff unticked in the
+ * preview. The first visit may use the overrides (staff saw its warning); the rest never do. All visits share one
+ * series, so the rest can be cancelled together.
  */
-export async function createSeries(
-  tx: Tx,
-  a: Actor,
-  input: Parameters<typeof createAppointment>[2] & { weeks: number },
-): Promise<SeriesResult> {
-  const weeks = Math.min(12, Math.max(1, Math.floor(input.weeks)));
-  const { weeks: _weeks, ...one } = input;
-  void _weeks;
-  const day = dateKeyOf(input.startsAt);
-  const minutes = minutesOfDay(input.startsAt);
+export type ScheduleInput = Parameters<typeof createAppointment>[2] & {
+  days: ScheduleDay[];
+  end: ScheduleEnd;
+  skip?: string[];
+};
+
+function occurrencesOf(input: Pick<ScheduleInput, "startsAt" | "days" | "end" | "skip">): Date[] {
+  const first = { date: dateKeyOf(input.startsAt), minutes: minutesOfDay(input.startsAt) };
+  const skip = new Set(input.skip ?? []);
+  return expandSchedule(first, input.days, input.end)
+    .filter((o) => !skip.has(o.date))
+    .map((o) => localToUtc(o.date, o.minutes));
+}
+
+export async function createSchedule(tx: Tx, a: Actor, input: ScheduleInput): Promise<SeriesResult> {
+  const { days: _days, end: _end, skip: _skip, ...one } = input;
+  void _days;
+  void _end;
+  void _skip;
+  const starts = occurrencesOf(input);
+  if (starts.length === 0) return { ok: false, error: "empty_schedule" };
   const seriesId = uuidv7();
   const placed: { startsAt: Date; id: string }[] = [];
   const failed: { startsAt: Date; error: BookError; reason?: string }[] = [];
-  for (let i = 0; i < weeks; i++) {
-    const startsAt = i === 0 ? input.startsAt : localToUtc(addDays(day, 7 * i), minutes);
+  for (const startsAt of starts) {
+    const first = startsAt.getTime() === input.startsAt.getTime();
     const res = await createAppointment(
       tx,
       a,
-      i === 0 ? { ...one, startsAt } : { ...one, startsAt, overrideBlock: false, overrideRoom: false },
+      first ? { ...one, startsAt } : { ...one, startsAt, overrideBlock: false, overrideRoom: false },
       { seriesId },
     );
     if (res.ok) placed.push({ startsAt, id: res.id });
@@ -769,6 +783,46 @@ export async function createSeries(
   // Nothing could be placed: that is a plain failure, not a series.
   if (placed.length === 0) return { ok: false, error: failed[0].error, reason: failed[0].reason };
   return { ok: true, placed, failed };
+}
+
+export type SchedulePreview =
+  | {
+      ok: true;
+      visits: { startsAt: Date; problem: "overlap" | "blocked" | "room_busy" | null; reason?: string }[];
+    }
+  | { ok: false; error: BookError };
+
+/** What `createSchedule` would book, with each visit's clash, before anything is saved. Reads only. */
+export async function previewSchedule(
+  tx: Tx,
+  a: Actor,
+  input: Omit<ScheduleInput, "skip" | "patientId">,
+): Promise<SchedulePreview> {
+  assertCanBook(a, input.practitionerId);
+  const [service] = await tx
+    .select({ durationMin: services.durationMin })
+    .from(services)
+    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  if (!service) return { ok: false, error: "service_not_found" };
+  const visits = [];
+  for (const startsAt of occurrencesOf(input)) {
+    const end = new Date(startsAt.getTime() + service.durationMin * 60_000);
+    if (await hasOverlap(tx, input.practitionerId, startsAt, end)) {
+      visits.push({ startsAt, problem: "overlap" as const });
+      continue;
+    }
+    const first = startsAt.getTime() === input.startsAt.getTime();
+    const clash = await conflicts(
+      tx,
+      first ? input : { ...input, overrideBlock: false, overrideRoom: false },
+      startsAt,
+      end,
+    );
+    if (clash && !clash.ok && (clash.error === "blocked" || clash.error === "room_busy"))
+      visits.push({ startsAt, problem: clash.error, reason: clash.reason });
+    else visits.push({ startsAt, problem: null });
+  }
+  return { ok: true, visits };
 }
 
 export type WalkInResult =
@@ -823,7 +877,7 @@ export type CancelSeriesResult =
   { ok: true; cancelled: number } | { ok: false; error: "not_found" | "not_series" };
 
 /**
- * Cancels this visit and every later visit of its weekly series that is still booked or confirmed (a visit that
+ * Cancels this visit and every later visit of its series that is still booked or confirmed (a visit that
  * already happened or was started is left alone). Each one needs the same right as cancelling it by hand.
  */
 export async function cancelSeriesFrom(

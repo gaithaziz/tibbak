@@ -6,13 +6,12 @@ import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
 import { createLabOrderAction, setLabDateAction } from "./actions";
-import { PERMANENT_LOWER, PERMANENT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER } from "./fdi";
 
 export type LabOrderDto = {
   id: string;
   name: string;
   labName: string | null;
-  tooth: number | null;
+  tooth: string | null;
   dueAt: string | null;
   sentOn: string | null;
   receivedOn: string | null;
@@ -40,7 +39,6 @@ export function LabOrders({
   const [f, setF] = useState({ name: "", labName: "", tooth: "", dueOn: "" });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const teeth = [...PERMANENT_UPPER, ...PERMANENT_LOWER, ...PRIMARY_UPPER, ...PRIMARY_LOWER];
   const stamp = (orderId: string, which: "sent" | "received") =>
     start(async () => {
       const res = await setLabDateAction({ orderId, which });
@@ -73,7 +71,7 @@ export function LabOrders({
                 patientId,
                 name: f.name,
                 labName: f.labName || null,
-                tooth: f.tooth ? Number(f.tooth) : null,
+                tooth: f.tooth.trim() || null,
                 dueOn: f.dueOn || null,
               });
               if (res.ok) {
@@ -106,14 +104,12 @@ export function LabOrders({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[13px] text-muted">{t("tooth")}</span>
-            <select value={f.tooth} onChange={(e) => setF({ ...f, tooth: e.target.value })} className={field}>
-              <option value="" />
-              {teeth.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <input
+              maxLength={40}
+              value={f.tooth}
+              onChange={(e) => setF({ ...f, tooth: e.target.value })}
+              className={field}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[13px] text-muted">{t("due")}</span>

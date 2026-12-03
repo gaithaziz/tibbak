@@ -111,12 +111,12 @@ describe.skipIf(!appUrl || !ownerUrl)(
           patientId: patient,
           name: "تاج خزفي",
           labName: "مختبر النور",
-          tooth: 36,
+          tooth: "36",
           dueOn: "2031-03-20",
         }),
       );
       expect(made.ok).toBe(true);
-      for (const bad of [{ name: " " }, { tooth: 99 }, { dueOn: "2031-02-31" }])
+      for (const bad of [{ name: " " }, { tooth: "x".repeat(41) }, { dueOn: "2031-02-31" }])
         expect(
           await as(clinicA, (tx) =>
             createLabOrder(tx, actor("doc"), {
@@ -157,7 +157,7 @@ describe.skipIf(!appUrl || !ownerUrl)(
       const list = await as(clinicA, (tx) => listLabOrders(tx, actor("doc"), patient));
       expect(list.find((o) => o.id === (made.ok ? made.id : ""))).toMatchObject({
         labName: "مختبر النور",
-        tooth: 36,
+        tooth: "36",
         sentOn: null,
         receivedOn: null,
       });
@@ -211,25 +211,29 @@ describe.skipIf(!appUrl || !ownerUrl)(
         uploadedBy: ids.doc,
       };
       await owner.insert(files).values([
-        { ...base, storageKey: `k/${uuidv7()}`, tooth: 36, uploadedAt: new Date(), originalName: "a.png" },
-        { ...base, storageKey: `k/${uuidv7()}`, tooth: 36, uploadedAt: null },
+        { ...base, storageKey: `k/${uuidv7()}`, tooth: "36", uploadedAt: new Date(), originalName: "a.png" },
+        { ...base, storageKey: `k/${uuidv7()}`, tooth: "36", uploadedAt: null },
         { ...base, storageKey: `k/${uuidv7()}`, tooth: null, uploadedAt: new Date() },
       ]);
       const list = await as(clinicA, (tx) => listToothFiles(tx, actor("doc"), patient));
       expect(list).toHaveLength(1);
-      expect(list[0]).toMatchObject({ tooth: 36, name: "a.png" });
+      expect(list[0]).toMatchObject({ tooth: "36", name: "a.png" });
       await expect(as(clinicA, (tx) => listToothFiles(tx, actor("rec"), patient))).rejects.toBeInstanceOf(
         ForbiddenError,
       );
     });
 
     it("adds a plan item from a tooth card, opening a plan only when there is none", async () => {
-      const item = { phase: 1, description: "تاج", tooth: 36, priceFils: 120_000 };
+      const item = { phase: 1, description: "تاج", tooth: "36", priceFils: 120_000 };
       expect((await as(clinicA, (tx) => addItemToLatestPlan(tx, actor("doc"), patient, item))).ok).toBe(true);
       expect(
         (
           await as(clinicA, (tx) =>
-            addItemToLatestPlan(tx, actor("doc"), patient, { ...item, description: "حشوة", tooth: 14 }),
+            addItemToLatestPlan(tx, actor("doc"), patient, {
+              ...item,
+              description: "حشوة",
+              tooth: "upper left 4",
+            }),
           )
         ).ok,
       ).toBe(true);

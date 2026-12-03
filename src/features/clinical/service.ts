@@ -302,7 +302,7 @@ export type UploadRequest = {
   originalName?: string | null;
   /** Attach as the result of this order. */
   orderId?: string | null;
-  tooth?: number | null;
+  tooth?: string | null;
   /** Body region of a progress photo (src/features/body/regions.ts). */
   region?: string | null;
 };

@@ -254,12 +254,41 @@ export const bodyFindings = pgTable(
   (t) => [index("body_findings_idx").on(t.clinicId, t.patientId, t.region), tenantIsolation()],
 );
 
+/** The starting conditions every clinic's list begins with (Settings › Tooth conditions); clinics rename or add more. */
 export type ToothCondition = "healthy" | "decay" | "filling" | "crown" | "root_canal" | "missing" | "implant";
 export type ToothStatus = "existing" | "planned" | "done";
 
 /**
- * The dental chart as a log of findings: a tooth (FDI) and optional surface get a condition and a status. The current
- * picture is the latest entry per tooth and surface; "healthy" clears one. Append-only, never edited or deleted.
+ * A clinic's own list of tooth conditions (name and colour), edited by the owner and doctors. A starting condition
+ * keeps its `preset` key and shows in the reader's language until someone names it; removing one archives it.
+ */
+export const dentalConditions = pgTable(
+  "dental_conditions",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    preset: text("preset").$type<ToothCondition>(),
+    name: text("name"),
+    /** #RRGGBB */
+    colour: text("colour").notNull(),
+    sort: integer("sort").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [
+    index("dental_conditions_clinic_idx").on(t.clinicId),
+    unique("dental_conditions_preset_uq").on(t.clinicId, t.preset),
+    tenantIsolation(),
+  ],
+);
+
+/**
+ * The dental record as a log of findings: a tooth or area written freely ("16", "upper right 6", "bridge 14–16"), a
+ * condition and a status. The condition's name and colour are copied onto the entry, so renaming a condition later
+ * never rewrites the record. Append-only, never edited or deleted.
  */
 export const dentalChartEntries = pgTable(
   "dental_chart_entries",
@@ -271,11 +300,16 @@ export const dentalChartEntries = pgTable(
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
-    tooth: integer("tooth").notNull(),
-    /** m, d, o, b or l; null means the whole tooth. */
+    tooth: text("tooth").notNull(),
+    /** Old entries only (m, d, o, b or l); new ones put a surface in the note. */
     surface: text("surface"),
-    condition: text("condition").$type<ToothCondition>().notNull(),
+    /** A starting condition's key, or "custom" with the name in `conditionLabel`. */
+    condition: text("condition").notNull(),
+    /** The condition's name when it was written (null: the starting condition's translated name). */
+    conditionLabel: text("condition_label"),
+    colour: text("colour"),
     status: text("status").$type<ToothStatus>().notNull(),
+    note: text("note"),
     visitId: uuid("visit_id").references(() => visits.id),
     createdBy: uuid("created_by"),
     ...timestamps,
@@ -285,7 +319,7 @@ export const dentalChartEntries = pgTable(
 
 export type PlanItemStatus = "planned" | "booked" | "done" | "cancelled";
 
-/** A patient's treatment plan: phases of priced items, optionally per tooth (FDI). Items are cancelled, never deleted. */
+/** A patient's treatment plan: phases of priced items, optionally per tooth or area (free text). Items are cancelled, never deleted. */
 export const treatmentPlans = pgTable(
   "treatment_plans",
   {
@@ -318,7 +352,7 @@ export const planItems = pgTable(
       .references(() => patients.id),
     phase: integer("phase").notNull().default(1),
     description: text("description").notNull(),
-    /** FDI number as text ("16"), or null for the whole mouth / non-dental items. */
+    /** The tooth or area as written ("16", "upper right 6"), or null for the whole mouth / non-dental items. */
     tooth: text("tooth"),
     priceFils: bigint("price_fils", { mode: "number" }).notNull(),
     status: text("status").$type<PlanItemStatus>().notNull().default("planned"),
@@ -347,7 +381,8 @@ export const files = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     /** Display name only (never part of the storage key). */
     originalName: text("original_name"),
-    tooth: integer("tooth"),
+    /** The tooth or area an X-ray is of, written freely like the dental record. */
+    tooth: text("tooth"),
     /** Body region of a photo (src/features/body/regions.ts), for photo series. */
     region: text("region"),
     uploadedBy: uuid("uploaded_by").references(() => members.id),
@@ -386,7 +421,7 @@ export const orders = pgTable(
     resultFileId: uuid("result_file_id").references(() => files.id),
     /** Dental lab work (a crown, a denture…): which lab, which tooth, and when it left and came back (Amman days). */
     labName: text("lab_name"),
-    tooth: integer("tooth"),
+    tooth: text("tooth"),
     sentOn: date("sent_on"),
     receivedOn: date("received_on"),
     requestedBy: uuid("requested_by").references(() => members.id),
