@@ -113,6 +113,20 @@ input[type="radio"] {
   }
 }
 
+/* Phones: keep taps clear of the system's home-swipe area at the bottom (iPhone home indicator, Android gesture bar).
+   --safe-bottom is that area, never less than 12px; --tabbar is the phone menu's full height above the screen edge. */
+:root {
+  --safe-bottom: max(env(safe-area-inset-bottom), 12px);
+  --tabbar: calc(4rem + var(--safe-bottom));
+}
+/* Bottom sheets (dialogs pinned to the bottom on phones): their buttons sit above the swipe area too.
+   Unlayered, so it wins over the p-0 utility on the dialog. */
+@media (max-width: 639px) {
+  dialog[open] {
+    padding-bottom: var(--safe-bottom);
+  }
+}
+
 /* Touch targets are at least 44px on phones and touch screens (docs/DESIGN.md › Accessibility).
    Dense controls opt out with data-compact (calendar blocks, tag remove buttons). */
 @media (max-width: 639px), (pointer: coarse) {

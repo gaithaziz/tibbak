@@ -31,7 +31,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "طبّ ديسك", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#10303f" };
+// viewport-fit=cover: phones report the home-swipe area (env(safe-area-inset-*)), so bars can stay clear of it.
+export const viewport: Viewport = { themeColor: "#10303f", viewportFit: "cover" };
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

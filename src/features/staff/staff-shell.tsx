@@ -174,7 +174,7 @@ export async function StaffShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
-        <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 py-2.5 md:hidden print:hidden">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 pt-[max(env(safe-area-inset-top),0.625rem)] pb-2.5 md:hidden print:hidden">
           <div className="flex items-center gap-3">
             {mark}
             <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{clinicName}</span>
@@ -233,12 +233,12 @@ export async function StaffShell({
             {t("readOnly")}
           </p>
         )}
-        <div className="flex-1 pb-20 md:pb-0">{children}</div>
+        <div className="flex-1 pb-[calc(var(--tabbar)+1rem)] md:pb-0">{children}</div>
 
         {/* Phone tab bar */}
         <nav
           aria-label={t("navLabel")}
-          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-2 pt-1 pb-[var(--safe-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,.06)] md:hidden print:hidden"
           style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
         >
           {nav.map((key) => (
@@ -246,9 +246,9 @@ export async function StaffShell({
               key={key}
               href={NAV_HREF[key]}
               aria-current={key === active ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] ${key === active ? "font-medium text-brand" : "text-muted"}`}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-[13px] ${key === active ? "bg-brand-tint font-medium text-brand" : "text-muted"}`}
             >
-              <Icon name={key} size={20} />
+              <Icon name={key} size={22} />
               {tNav(key)}
             </Link>
           ))}
