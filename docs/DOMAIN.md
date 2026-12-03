@@ -139,6 +139,8 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 
 ## Plans and limits
 
+Custom roles (every plan): `clinic_roles` (name, base role, grants per permission; archived not deleted) and `members.custom_role_id`. A member with a custom role uses its grants instead of the default matrix (`grantOf`, recorded per request by `getStaffContext` in `src/server/permissions/custom-grants.ts`); the owner role is never customised; a role with full team, settings or finance access requires two-step login; allowed levels per permission are `ALLOWED_LEVELS` in `matrix.ts`.
+
 Custom WhatsApp reminder text (Pro): stored in `clinics.settings.reminderText`, validated (`src/features/reminders/custom-text.ts`: only the placeholders patient, clinic, date, time, doctor; date and time required; no links; 600 characters), used by the manual reminders list; after a downgrade the default text applies and the saved text is kept.
 
 The numbers below live in code in one place, `src/features/subscription/catalog.ts` (prices, seats, branches, storage, features and which features are built yet); seats, storage and Pro features are enforced from there. Names on screen: Basic «الأساسية», Pro «المتقدمة», Custom «للمراكز الطبية» (same as the landing page).

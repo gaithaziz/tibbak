@@ -496,6 +496,10 @@
     "reminders": {
       "title": "WhatsApp reminder",
       "hint": "The text patients get the day before"
+    },
+    "roles": {
+      "title": "Roles",
+      "hint": "Your own roles and what each can do"
     }
   },
   "Appointments": {
@@ -1129,7 +1133,8 @@
     },
     "invite": "Send invitation",
     "invited": "Invitation sent to {email}. The link works for 72 hours and lets them choose their own password.",
-    "inviteNotSent": "The account for {email} was created, but the email could not be sent. Ask them to use “Forgot your password?” on the sign-in page."
+    "inviteNotSent": "The account for {email} was created, but the email could not be sent. Ask them to use “Forgot your password?” on the sign-in page.",
+    "customRoles": "Your roles"
   },
   "Packs": {
     "title": "Specialty",
@@ -1907,6 +1912,55 @@
       "plan_required": "This is part of the Pro plan.",
       "forbidden": "Only the clinic owner can change this.",
       "read_only": "The clinic is read-only right now.",
+      "unknown": "Couldn't save. Try again."
+    }
+  },
+  "RoleEditor": {
+    "title": "Roles",
+    "body": "Make a role for how your clinic works: start from a default role and change what it can do. The owner role can't be changed.",
+    "new": "New role",
+    "nameAr": "Name (Arabic)",
+    "nameEn": "Name (English, optional)",
+    "base": "Start from",
+    "create": "Create role",
+    "fromBase": "From {base}",
+    "members": "{n} people",
+    "permission": "Permission",
+    "access": "Access",
+    "save": "Save role",
+    "archive": "Archive role",
+    "saved": "Saved. It applies at each person's next page.",
+    "empty": "No roles yet. Create one above, then give it to people in Team.",
+    "twoStepNote": "A role with full access to the team, the settings or the finance needs two-step login, like the owner.",
+    "permissions": {
+      "appointments_view_book": "See and book appointments",
+      "appointments_move_cancel": "Move and cancel appointments",
+      "patients_manage": "Patients (register and edit)",
+      "clinical_view_edit": "Clinical notes",
+      "chart_view_edit": "Charts (dental, body, photos)",
+      "orders_results": "Tests and results",
+      "payments_collect": "Collect payments",
+      "payments_discount": "Give discounts",
+      "cashbox_manage": "Cash box",
+      "finance_view": "Finance and income",
+      "team_manage": "Team",
+      "settings_manage": "Clinic settings"
+    },
+    "levels": {
+      "none": "No access",
+      "full": "Full",
+      "own": "Own only",
+      "read": "View only",
+      "upload_only": "Upload only",
+      "limit": "Up to a percentage"
+    },
+    "errors": {
+      "in_use": "People still have this role. Give them another role first.",
+      "invalid_grant": "One of the choices isn't allowed for that permission.",
+      "not_found": "This role no longer exists.",
+      "forbidden": "Only the clinic owner can change roles.",
+      "read_only": "The clinic is read-only right now.",
+      "invalid": "Check the names.",
       "unknown": "Couldn't save. Try again."
     }
   }

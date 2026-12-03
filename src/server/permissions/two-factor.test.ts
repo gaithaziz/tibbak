@@ -4,7 +4,7 @@ import { requiresTwoFactor } from "./two-factor";
 
 describe("requiresTwoFactor", () => {
   it("requires two-step login for owners only", () => {
-    const required = ROLE_KEYS.filter(requiresTwoFactor);
+    const required = ROLE_KEYS.filter((r) => requiresTwoFactor(r));
     expect(required).toEqual(["owner"]);
   });
 });

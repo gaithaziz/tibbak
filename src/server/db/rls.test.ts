@@ -10,6 +10,7 @@ import {
   calendarBlocks,
   rooms,
   whatsappConnections,
+  clinicRoles,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -472,5 +473,20 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.execute(sql`delete from whatsapp_connections where clinic_id in (${clinicA}, ${clinicB})`);
+  });
+
+  it("keeps a clinic's own roles inside that clinic", async () => {
+    await owner.insert(clinicRoles).values([
+      { clinicId: clinicA, nameAr: "دور أ", baseRole: "receptionist" },
+      { clinicId: clinicB, nameAr: "دور ب", baseRole: "doctor" },
+    ]);
+    const seenByA = await runAsTenant(app, clinicA, (tx) => tx.select().from(clinicRoles));
+    expect(seenByA.map((r) => r.nameAr)).toEqual(["دور أ"]);
+    await expect(
+      runAsTenant(app, clinicA, (tx) =>
+        tx.insert(clinicRoles).values({ clinicId: clinicB, nameAr: "x", baseRole: "assistant" }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from clinic_roles where clinic_id in (${clinicA}, ${clinicB})`);
   });
 });
