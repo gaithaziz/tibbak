@@ -12,6 +12,7 @@ import {
   whatsappConnections,
   clinicRoles,
   practitionerShares,
+  dentalConditions,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -503,5 +504,17 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
     expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(practitionerShares))).toHaveLength(1);
     await expect(runAsTenant(app, clinicA, (tx) => tx.delete(practitionerShares))).rejects.toThrow();
     await owner.execute(sql`delete from practitioner_shares where clinic_id = ${clinicA}`);
+  });
+
+  it("keeps a clinic's tooth conditions to itself", async () => {
+    await owner.insert(dentalConditions).values({ clinicId: clinicA, name: "قشرة", colour: "#AA3366" });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(dentalConditions))).toHaveLength(0);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(dentalConditions))).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(dentalConditions).values({ clinicId: clinicA, name: "x", colour: "#000000" }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from dental_conditions where clinic_id = ${clinicA}`);
   });
 });

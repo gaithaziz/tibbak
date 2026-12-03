@@ -40,8 +40,8 @@ export function UploadButton({
   kind: Kind;
   /** Body region for a progress photo. */
   region?: string | null;
-  /** FDI tooth number for an X-ray of one tooth. */
-  tooth?: number | null;
+  /** The tooth or area an X-ray is of, as written in the dental record. */
+  tooth?: string | null;
   label: string;
   className: string;
 }) {

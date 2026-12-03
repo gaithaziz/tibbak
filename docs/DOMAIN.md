@@ -48,12 +48,13 @@ Key fields only. Every tenant table also has `id` (UUIDv7), `clinic_id`, `create
 | `members` | `user_id`, `role` (key), `is_practitioner`, `branch_ids[]`, `discount_limit_pct?`, `status` (invited/active/disabled) |
 | `patients` | `file_no` (per-clinic sequence), `name_ar`, `name_en?`, `phone` (E.164), `national_id?` (no longer asked or shown since 2026-12-03; the column is kept so old rows aren't lost), `dob?`, `sex?`, `emergency_contact?`, `insurance?`, `alerts` (allergies, conditions, medications), `whatsapp_opt_in`, `data_consent_at`, `source` (staff/online), `online_verified_at?`, `treating_member_id?` (الطبيب المعالج: an active practitioner; a label and list filter, not an access rule) |
 | `services` | `name_ar`, `name_en`, `duration_min`, `price_fils`, `is_bookable_online`, `pack_key?` |
-| `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room_id?`, `series_id?` (weekly repeat), `pending_approval` + `manage_token_hash?` (online bookings), `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
+| `appointments` | `patient_id`, `practitioner_id`, `service_id`, `room_id?`, `series_id?` (visits booked together from a schedule: set weekdays, each with its time, ending after N weeks, N visits or a date; at most 13 weeks or 40 visits, `src/features/appointments/schedule.ts`), `pending_approval` + `manage_token_hash?` (online bookings), `starts_at`, `ends_at`, `status` (below), `source` (staff/online/walk-in), `confirmed_at?`, `arrived_at?`, `started_at?`, `ended_at?`, `note?` |
 | `visits` | `appointment_id?`, `patient_id`, `practitioner_id`, `date`, `signed_at?` (`form_responses` is unused: forms live in `form_entries`) |
 | `form_entries` | `visit_id`, `patient_id`, `author_id`, `template_key`, `template_version`, `values` (jsonb, validated against the template), `signed_at?` (locked by trigger), `amends_entry_id?` |
 | `clinical_notes` | `visit_id`, `body`, `template_key?`, `signed_at?`, amendments as new rows linked to the original |
 | `tracked_measurements` | `patient_id`, `key` (e.g. `pain_vas`, `rom_knee_flex`, `weight`), `value`, `unit`, `measured_at` |
-| `dental_chart_entries` | `patient_id`, `tooth` (FDI 11–48), `surface?`, `condition` (healthy/decay/filling/crown/root_canal/missing/implant), `status` (existing/planned/done), `visit_id?` |
+| `dental_chart_entries` | `patient_id`, `tooth` (free text, at most 40 characters: «16», «upper right 6», «bridge 14–16»; entries before 2026-12-03 hold their FDI number as text), `condition` (a starting key, or `custom`), `condition_label?` and `colour?` (copied from the clinic's condition when written, so renaming it never rewrites the record), `status` (existing/planned/done), `note?`, `surface?` (old entries only), `visit_id?`. Append-only |
+| `dental_conditions` | The clinic's own tooth conditions: `preset?` (decay, filling, crown, root_canal, implant, missing, healthy: written the first time the list is opened, shown in the reader's language until renamed), `name?`, `colour` (#RRGGBB), `sort`, `archived_at?` (removing archives). Edited by anyone with `chart.view_edit` write (owner, doctors) |
 | `treatment_plans` / `plan_items` | phases → items: `description`, `tooth?`, `price_fils`, `status` (planned/booked/done/cancelled), `appointment_id?` |
 | `orders` | `patient_id`, `type` (lab/imaging/other), `name`, `status` (below), `due_at?`, `result_file_id?`, `reviewed_by?` |
 | `files` | `patient_id?`, `kind` (xray/photo/pdf/consent/other), `storage_key`, `mime`, `size_bytes`, `tooth?` |
@@ -165,7 +166,7 @@ A pack is **config + widgets**, chosen in the setup wizard and changeable later:
 
 - Config: services (name, duration, price), note/assessment templates (JSON schema), tracked measurements, enabled widgets, wording.
 - Generic widgets: form engine, tracked measurements chart, body/region chart, photo series, session packages, vitals/diagnoses/prescriptions, orders, treatment plan.
-- **Tier 1** (native work): Dental (tooth chart in FDI numbering, per-tooth plan, X-rays per tooth, lab work) and Physio (packages, assessments, progress charts, exercise sheets).
+- **Tier 1** (native work): Dental (findings per tooth or area written freely, the clinic's own condition list, per-tooth plan, X-rays per tooth, lab work) and Physio (packages, assessments, progress charts, exercise sheets).
 - **Tier 2** (config only): dermatology, aesthetics/laser, GP/family, pediatrics, internal medicine, OB/GYN, ENT, ophthalmology, orthopedics, cardiology, urology, nutrition, speech/occupational therapy, "Other" (general).
 - Psychiatry and psychology/counselling are out of scope.
 

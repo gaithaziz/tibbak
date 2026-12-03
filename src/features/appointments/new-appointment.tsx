@@ -10,7 +10,7 @@ import { formatDate, formatMoney, formatNumber, formatPhone, formatTime, normali
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
 import {
   createAppointmentAction,
-  createSeriesAction,
+  createScheduleAction,
   findSlotsAction,
   getBookingOptionsAction,
   packageHintAction,
@@ -18,6 +18,7 @@ import {
   type BookingOptions,
   type SlotDto,
 } from "./actions";
+import { ScheduleEditor, type ScheduleValue } from "./schedule-editor";
 import type { PatientHit } from "./service";
 
 export const OPEN_EVENT = "open-new-appointment";
@@ -65,7 +66,8 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [reminder, setReminder] = useState(true);
   const [hint, setHint] = useState<{ nth: number; total: number } | null>(null);
   const [roomId, setRoomId] = useState("");
-  const [weeks, setWeeks] = useState(1);
+  const [repeat, setRepeat] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleValue | null>(null);
   /** Blocked time or a busy room: staff may book anyway after seeing this. */
   const [warning, setWarning] = useState<{ error: "blocked" | "room_busy"; reason?: string } | null>(null);
   const [series, setSeries] = useState<{
@@ -92,7 +94,8 @@ export function NewAppointment({ className, children }: { className: string; chi
     setReminder(true);
     setRoomId("");
     setHint(null);
-    setWeeks(1);
+    setRepeat(false);
+    setSchedule(null);
     setWarning(null);
     setSeries(null);
     setError(null);
@@ -211,7 +214,7 @@ export function NewAppointment({ className, children }: { className: string; chi
       ? { practitionerId: manualDoc, start: localToUtc(manualDate, parseHm(manualTime)).toISOString() }
       : null;
   const pick = manual ? manualChoice : chosen;
-  const ready = Boolean(patient && service && pick);
+  const ready = Boolean(patient && service && pick && (!repeat || (schedule && schedule.count > 0)));
 
   async function createNewPatient() {
     setError(null);
@@ -245,6 +248,14 @@ export function NewAppointment({ className, children }: { className: string; chi
     } else setError(t("errors.unknown"));
   }
 
+  function failWith(res: { error: string; reason?: string }) {
+    if (res.error === "blocked" || res.error === "room_busy") {
+      setWarning({ error: res.error, reason: res.reason });
+      return;
+    }
+    setError(t(`errors.${res.error}` as "errors.unknown"));
+  }
+
   function submit(override = false) {
     if (!ready || !patient || !service || !pick) return;
     setError(null);
@@ -261,27 +272,35 @@ export function NewAppointment({ className, children }: { className: string; chi
         overrideBlock: override,
         overrideRoom: override,
       };
-      const res =
-        weeks > 1 ? await createSeriesAction({ ...common, weeks }) : await createAppointmentAction(common);
+      if (repeat && schedule) {
+        const res = await createScheduleAction({
+          ...common,
+          days: schedule.days,
+          end: schedule.end,
+          skip: schedule.skip,
+        });
+        if (res.ok && "placed" in res) {
+          if (preset.current?.planItemId)
+            await linkPlanItemAction({ itemId: preset.current.planItemId, appointmentId: res.id });
+          router.refresh();
+          // Some visits couldn't be placed (taken since the preview): show which, then let staff close.
+          if (res.failed.length > 0) setSeries({ placed: res.placed, failed: res.failed });
+          else dialog.current?.close();
+          return;
+        }
+        if (!res.ok) failWith(res);
+        return;
+      }
+      const res = await createAppointmentAction(common);
       if (res.ok) {
         // Booked for a plan item: link them (the item turns «booked»).
         if (preset.current?.planItemId && "id" in res)
           await linkPlanItemAction({ itemId: preset.current.planItemId, appointmentId: res.id });
-        if ("failed" in res && res.failed.length > 0) {
-          // Some weeks couldn't be placed: show which, then let staff close.
-          setSeries({ placed: res.placed, failed: res.failed });
-          router.refresh();
-          return;
-        }
         dialog.current?.close();
         router.refresh();
         return;
       }
-      if (res.error === "blocked" || res.error === "room_busy") {
-        setWarning({ error: res.error, reason: "reason" in res ? res.reason : undefined });
-        return;
-      }
-      setError(t(`errors.${res.error}`));
+      failWith(res);
     });
   }
 
@@ -563,17 +582,34 @@ export function NewAppointment({ className, children }: { className: string; chi
                 </select>
               </label>
             )}
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[14px] font-medium">{t("repeat")}</span>
-              <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className={field}>
-                <option value={1}>{t("repeatNone")}</option>
-                {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
-                  <option key={n} value={n}>
-                    {t("repeatWeeks", { n: formatNumber(n, locale) })}
-                  </option>
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[14px] font-medium">{t("repeat")}</span>
+                <select
+                  value={repeat ? "schedule" : "once"}
+                  onChange={(e) => {
+                    setRepeat(e.target.value === "schedule");
+                    setSchedule(null);
+                  }}
+                  className={field}
+                >
+                  <option value="once">{t("repeatNone")}</option>
+                  <option value="schedule">{t("repeatSchedule")}</option>
+                </select>
+              </label>
+              {repeat &&
+                (pick && service ? (
+                  <ScheduleEditor
+                    start={pick.start}
+                    serviceId={service.id}
+                    practitionerId={pick.practitionerId}
+                    roomId={roomId || null}
+                    onChange={setSchedule}
+                  />
+                ) : (
+                  <p className="text-[13px] text-muted">{t("schedule.pickFirst")}</p>
                 ))}
-              </select>
-            </label>
+            </div>
             <label className="flex flex-col gap-1.5">
               <span className="text-[14px] font-medium">{t("note")}</span>
               <textarea
@@ -661,8 +697,8 @@ export function NewAppointment({ className, children }: { className: string; chi
                 ? t("done")
                 : pending
                   ? t("booking")
-                  : weeks > 1
-                    ? t("bookSeries", { n: formatNumber(weeks, locale) })
+                  : repeat && schedule
+                    ? t("bookSeries", { n: formatNumber(schedule.count, locale) })
                     : t("book")}
             </button>
           </div>

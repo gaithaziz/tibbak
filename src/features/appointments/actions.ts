@@ -9,7 +9,7 @@ import {
   cancelSeriesFrom,
   confirmAppointment,
   createAppointment,
-  createSeries,
+  createSchedule,
   createWalkIn,
   findSlots,
   flowAppointment,
@@ -17,11 +17,13 @@ import {
   markNoShow,
   moveAppointment,
   packageHint,
+  previewSchedule,
   searchPatientsForBooking,
   type PatientHit,
   type PractitionerOption,
   type ServiceOption,
 } from "./service";
+import { SCHEDULE_MAX_SESSIONS, SCHEDULE_MAX_WEEKS } from "./schedule";
 
 export type BookingOptions = {
   services: ServiceOption[];
@@ -164,19 +166,57 @@ export async function confirmAppointmentAction(id: unknown) {
   return run((a) => withTenant(a.clinicId, (tx) => confirmAppointment(tx, a, parsed.data)));
 }
 
-const seriesInput = createInput.extend({ weeks: z.number().int().min(2).max(12) });
+const scheduleRule = {
+  days: z
+    .array(
+      z.object({
+        day: z.enum(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]),
+        minutes: z.number().int().min(0).max(1439),
+      }),
+    )
+    .max(7),
+  end: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("weeks"), weeks: z.number().int().min(1).max(SCHEDULE_MAX_WEEKS) }),
+    z.object({ kind: z.literal("sessions"), sessions: z.number().int().min(1).max(SCHEDULE_MAX_SESSIONS) }),
+    z.object({ kind: z.literal("until"), until: z.iso.date() }),
+  ]),
+};
+const scheduleInput = createInput.extend({
+  ...scheduleRule,
+  skip: z.array(z.iso.date()).max(SCHEDULE_MAX_SESSIONS).default([]),
+});
+const previewInput = createInput
+  .omit({ patientId: true, note: true, reminderOptIn: true })
+  .extend(scheduleRule);
 
-/** "Repeat weekly × N": returns what was placed and what couldn't be (as ISO times), never forcing the rest. */
-export async function createSeriesAction(input: unknown) {
-  const parsed = seriesInput.safeParse(input);
+/** The visits a schedule would book, each with its clash (as ISO times), before anything is saved. */
+export async function previewScheduleAction(input: unknown) {
+  const parsed = previewInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
-  return run(async (a) => {
+  return runRead(async (a) => {
     const res = await withTenant(a.clinicId, (tx) =>
-      createSeries(tx, a, { ...parsed.data, startsAt: new Date(parsed.data.startsAt) }),
+      previewSchedule(tx, a, { ...parsed.data, startsAt: new Date(parsed.data.startsAt) }),
     );
     if (!res.ok) return res;
     return {
       ok: true as const,
+      visits: res.visits.map((v) => ({ ...v, startsAt: v.startsAt.toISOString() })),
+    };
+  });
+}
+
+/** Books a schedule: returns what was placed and what couldn't be (as ISO times), never forcing the rest. */
+export async function createScheduleAction(input: unknown) {
+  const parsed = scheduleInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run(async (a) => {
+    const res = await withTenant(a.clinicId, (tx) =>
+      createSchedule(tx, a, { ...parsed.data, startsAt: new Date(parsed.data.startsAt) }),
+    );
+    if (!res.ok) return res;
+    return {
+      ok: true as const,
+      id: res.placed[0].id,
       placed: res.placed.length,
       failed: res.failed.map((f) => ({
         startsAt: f.startsAt.toISOString(),

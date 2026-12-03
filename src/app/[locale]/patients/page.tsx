@@ -185,7 +185,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
             open && data.measure ? (
               <MeasurementSummary measureKey={data.measure.key} trend={data.measure.trend} locale={locale} />
             ) : open && data.dental ? (
-              <DentalSummary entries={data.dental.entries} next={data.dental.next} locale={locale} />
+              <DentalSummary entries={data.dental.entries} next={data.dental.next} />
             ) : open && showPackages ? (
               <PackagesSection
                 patientId={open.id}

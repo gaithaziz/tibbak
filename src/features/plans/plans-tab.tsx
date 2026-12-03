@@ -62,7 +62,7 @@ export async function PlansTab({
                       <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                         {i.tooth !== null && (
                           <span className="num rounded-chip border border-line px-1.5 text-[13px]">
-                            {formatNumber(i.tooth, locale)}
+                            {i.tooth}
                           </span>
                         )}
                         <span className={i.status === "cancelled" ? "text-faint line-through" : ""}>

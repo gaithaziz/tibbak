@@ -21,7 +21,7 @@ export async function addItemAction(input: unknown) {
       planId: z.uuid(),
       phase: z.number().int().min(1).max(20),
       description: z.string().trim().min(1).max(200),
-      tooth: z.number().int().nullable(),
+      tooth: z.string().max(80).nullable(),
       price: z.string().transform((v, ctx) => {
         const fils = parseMoneyToFils(v);
         if (fils === null) ctx.addIssue({ code: "custom", message: "invalid" });
@@ -45,7 +45,7 @@ export async function addToPlanAction(input: unknown) {
     .object({
       patientId: z.uuid(),
       description: z.string().trim().min(1).max(200),
-      tooth: z.number().int().nullable(),
+      tooth: z.string().max(80).nullable(),
       price: z.string().transform((v, ctx) => {
         const fils = parseMoneyToFils(v);
         if (fils === null) ctx.addIssue({ code: "custom", message: "invalid" });

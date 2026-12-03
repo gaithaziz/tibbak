@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { PERMANENT_LOWER, PERMANENT_UPPER, PRIMARY_LOWER, PRIMARY_UPPER } from "@/features/dental/fdi";
 import { OPEN_EVENT, type OpenDetail } from "@/features/appointments/new-appointment";
 import type { PatientHit } from "@/features/appointments/service";
 import { useRouter } from "@/i18n/navigation";
@@ -78,7 +77,6 @@ export function AddItem({ planId, dental }: { planId: string; dental: boolean })
         {t("addItem")}
       </button>
     );
-  const teeth = [...PERMANENT_UPPER, ...PERMANENT_LOWER, ...PRIMARY_UPPER, ...PRIMARY_LOWER];
   return (
     <form
       className="grid gap-3 rounded-card border border-line p-3 sm:grid-cols-4"
@@ -90,7 +88,7 @@ export function AddItem({ planId, dental }: { planId: string; dental: boolean })
               planId,
               phase: Number(f.phase),
               description: f.description,
-              tooth: f.tooth ? Number(f.tooth) : null,
+              tooth: f.tooth.trim() || null,
               price: f.price,
             }),
           () => setF({ ...f, description: "", tooth: "", price: "" }),
@@ -133,14 +131,13 @@ export function AddItem({ planId, dental }: { planId: string; dental: boolean })
       {dental && (
         <label className="flex flex-col gap-1">
           <span className="text-[14px] font-medium">{t("tooth")}</span>
-          <select value={f.tooth} onChange={(e) => setF({ ...f, tooth: e.target.value })} className={input}>
-            <option value="" />
-            {teeth.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <input
+            maxLength={40}
+            value={f.tooth}
+            placeholder={t("toothExample")}
+            onChange={(e) => setF({ ...f, tooth: e.target.value })}
+            className={input}
+          />
         </label>
       )}
       {error && (

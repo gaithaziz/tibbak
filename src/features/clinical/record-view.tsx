@@ -13,7 +13,8 @@ import type { PrescriptionView } from "@/features/prescriptions/service";
 import { ExercisesTab } from "@/features/exercises/exercises-tab";
 import type { AssignmentView } from "@/features/exercises/service";
 import { LabOrders, type LabOrderDto } from "@/features/dental/lab-orders";
-import { ToothChart } from "@/features/dental/tooth-chart";
+import { DentalRecord } from "@/features/dental/dental-record";
+import type { ConditionDto } from "@/features/dental/condition-list";
 import type { ChartEntry } from "@/features/dental/state";
 import { getPack } from "@/features/packs";
 import { PlansTab } from "@/features/plans/plans-tab";
@@ -88,7 +89,8 @@ export async function RecordView({
   chart: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[] | null;
   /** X-rays per tooth and lab orders for the Teeth tab. */
   dentalExtra: {
-    files: { id: string; tooth: number; name: string | null; createdAt: string }[];
+    files: { id: string; tooth: string; name: string | null; createdAt: string }[];
+    conditions: ConditionDto[];
     labs: LabOrderDto[];
     today: string;
   } | null;
@@ -254,9 +256,10 @@ export async function RecordView({
 
           {tab === "dental" && chart && (
             <div className="flex flex-col gap-6">
-              <ToothChart
+              <DentalRecord
                 patientId={patient.id}
                 entries={chart}
+                conditions={dentalExtra?.conditions ?? []}
                 canWrite={canChart}
                 files={dentalExtra?.files}
               />
