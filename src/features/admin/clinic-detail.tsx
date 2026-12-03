@@ -5,7 +5,15 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { StatusBadge } from "./clinics-view";
-import { ContactForm, LimitsForm, MemberActions, PaymentForm, StatusForm, SupportControls } from "./controls";
+import {
+  ContactForm,
+  LifecycleControls,
+  LimitsForm,
+  MemberActions,
+  PaymentForm,
+  StatusForm,
+  SupportControls,
+} from "./controls";
 import type { ClinicUsage } from "./reports";
 import { formatPhone } from "@/lib/format";
 import { PlanCard } from "@/features/subscription/plan-card";
@@ -81,7 +89,8 @@ export async function ClinicDetail({
               <dd className="num mt-1">{formatDate(clinic.createdAt, locale)}</dd>
             </div>
           </dl>
-          <div className="mt-4 border-t border-line-soft pt-4">
+          <div className="mt-4 flex flex-col gap-3 border-t border-line-soft pt-4">
+            <LifecycleControls clinicId={clinic.id} status={clinic.status} />
             <StatusForm clinicId={clinic.id} status={clinic.status} />
           </div>
         </Card>

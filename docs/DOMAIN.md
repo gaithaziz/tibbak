@@ -110,7 +110,8 @@ trial (30 days) ─▶ active ─▶ past_due (7-day grace, banner) ─▶ read_
 
 - **read_only**: everyone can view and export, nobody can create or edit. Online booking is off and reminders are paused.
 - **suspended**: login is blocked. Data export is available on request (super-admin "export data").
-- **archived**: only after the legally required retention period (open question, PLAN §11). Never automatic deletion of medical records.
+- **archived**: no sign-in, hidden from the console's clinics list (under «المؤرشفة»). It deletes nothing; permanent deletion after the legally required retention period is still an open question (PLAN §11). Never automatic deletion of medical records.
+- **Pause, resume, archive (super-admin console, clinic page):** «إيقاف العيادة» sets `suspended`, «أرشفة العيادة» sets `archived`, «استئناف العيادة» returns a paused or archived clinic to the status its dates allow (`resumeStatus` in `src/features/admin/rules.ts`: trial or active, or past due / read-only if its period lapsed); it refuses when the dates would suspend it anyway, and a payment brings it back instead. Each needs a reason and is audited. There is no delete button. A recorded payment also reactivates a paused clinic (not an archived one).
 - A daily job moves clinics between states based on `paid_until` and `trial_ends_at`. Every transition is audited.
 
 ## Roles and permissions

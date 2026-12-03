@@ -13,6 +13,7 @@ import {
   issueOneTimePassword,
   recordPayment,
   resetTwoFactor,
+  resumeClinic,
   setContact,
   setLimits,
   setStatus,
@@ -118,6 +119,15 @@ export async function setStatusAction(input: unknown) {
   const parsed = statusInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
   return runAdmin("setStatus", (db, admin) => setStatus(db, admin, parsed.data));
+}
+
+const resumeInput = z.object({ clinicId: z.uuid(), reason: z.string().trim().max(200) });
+
+/** Pause and archive are plain status changes (setStatusAction); resume works out where the clinic goes back to. */
+export async function resumeClinicAction(input: unknown) {
+  const parsed = resumeInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("resumeClinic", (db, admin) => resumeClinic(db, admin, parsed.data));
 }
 
 const supportInput = z.object({ clinicId: z.uuid(), reason: z.string().trim().max(300) });

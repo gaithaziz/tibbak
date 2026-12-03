@@ -34,7 +34,11 @@ import { ClinicFinder } from "@/features/auth/clinic-finder";
 import { getEnv } from "@/server/env";
 import { getHostTarget } from "@/server/tenant";
 
-export default function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; show?: string }>;
+}) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Home searchParams={searchParams} />
@@ -42,12 +46,12 @@ export default function HomePage({ searchParams }: { searchParams: Promise<{ tab
   );
 }
 
-async function Home({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; show?: string }> }) {
   const sp = await searchParams;
   const target = await getHostTarget();
   // An unknown address (an IP, a mistyped domain) gets the same clinic finder, so "home" always leads somewhere.
   if (target.kind === "root" || target.kind === "unknown") return <Landing />;
-  if (target.kind === "admin") return <AdminHome />;
+  if (target.kind === "admin") return <AdminHome archived={sp.show === "archived"} />;
   if (target.kind !== "clinic") notFound();
 
   return (
@@ -183,11 +187,11 @@ async function Landing() {
 }
 
 /** The console's home: every clinic with its status, seats, storage and renewal. */
-async function AdminHome() {
+async function AdminHome({ archived }: { archived: boolean }) {
   const locale = (await getLocale()) as Locale;
   return (
     <AdminGate>
-      {async () => <ClinicsView rows={await listClinics(platformDb())} locale={locale} />}
+      {async () => <ClinicsView rows={await listClinics(platformDb())} locale={locale} archived={archived} />}
     </AdminGate>
   );
 }

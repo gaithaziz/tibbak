@@ -21,6 +21,7 @@ import {
   listClinics,
   recordPayment,
   resetTwoFactor,
+  resumeClinic,
   runLifecycle,
   setStatus,
   startSupport,
@@ -159,6 +160,39 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     expect((await setStatus(platform, admin, { clinicId, status: "read_only", reason: "test" })).ok).toBe(
       true,
     );
+  });
+
+  it("pause, archive and resume: reasons required, resume goes back by the dates, records stay", async () => {
+    await owner
+      .update(clinics)
+      .set({ status: "active", paidUntil: new Date("2027-01-01T00:00:00Z") })
+      .where(eq(clinics.id, clinicId));
+    const now = new Date("2026-12-10T00:00:00Z");
+    expect(await resumeClinic(platform, admin, { clinicId, reason: "x" }, now)).toEqual({
+      ok: false,
+      error: "not_paused",
+    });
+    expect((await setStatus(platform, admin, { clinicId, status: "suspended", reason: "abuse" })).ok).toBe(
+      true,
+    );
+    expect(await resumeClinic(platform, admin, { clinicId, reason: " " }, now)).toEqual({
+      ok: false,
+      error: "reason_required",
+    });
+    expect(await resumeClinic(platform, admin, { clinicId, reason: "sorted" }, now)).toEqual({
+      ok: true,
+      status: "active",
+    });
+    expect((await setStatus(platform, admin, { clinicId, status: "archived", reason: "closed" })).ok).toBe(
+      true,
+    );
+    // Archived long after the paid period: resuming would only suspend it, so a payment is needed instead.
+    expect(
+      await resumeClinic(platform, admin, { clinicId, reason: "back" }, new Date("2027-03-01T00:00:00Z")),
+    ).toEqual({ ok: false, error: "coverage_ended" });
+    const detail = await getClinic(platform, clinicId);
+    expect(detail?.clinic.status).toBe("archived");
+    expect(detail?.team.length).toBeGreaterThan(0);
   });
 
   it("the daily pass moves an unpaid clinic forward and leaves archived ones alone", async () => {

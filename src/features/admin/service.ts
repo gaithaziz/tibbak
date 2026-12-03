@@ -25,6 +25,7 @@ import {
   TRIAL_DAYS,
   generateOneTimePassword,
   lifecycleStatus,
+  resumeStatus,
   paymentPeriod,
   practitionerLimit,
   storageLimit,
@@ -339,6 +340,33 @@ export async function setStatus(
     reason: `${clinic.status} → ${input.status}: ${input.reason.trim().slice(0, 200)}`,
   });
   return { ok: true };
+}
+
+/**
+ * Resume a paused or archived clinic: back to the status its dates allow (rules.resumeStatus). Refused with
+ * `coverage_ended` when the clinic would be suspended by its dates anyway; record a payment instead.
+ */
+export async function resumeClinic(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; reason: string },
+  now = new Date(),
+): Promise<
+  | { ok: true; status: ClinicStatus }
+  | { ok: false; error: "not_found" | "reason_required" | "coverage_ended" | "not_paused" }
+> {
+  if (!input.reason.trim()) return { ok: false, error: "reason_required" };
+  const [clinic] = await db
+    .select({ status: clinics.status, trialEndsAt: clinics.trialEndsAt, paidUntil: clinics.paidUntil })
+    .from(clinics)
+    .where(eq(clinics.id, input.clinicId));
+  if (!clinic) return { ok: false, error: "not_found" };
+  if (clinic.status !== "suspended" && clinic.status !== "archived")
+    return { ok: false, error: "not_paused" };
+  const status = resumeStatus(clinic, now);
+  if (!status) return { ok: false, error: "coverage_ended" };
+  const res = await setStatus(db, admin, { clinicId: input.clinicId, status, reason: input.reason });
+  return res.ok ? { ok: true, status } : res;
 }
 
 /** The daily job: move every clinic to the status its dates call for. Returns how many changed. */

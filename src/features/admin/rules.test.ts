@@ -3,6 +3,7 @@ import {
   generateOneTimePassword,
   lifecycleStatus,
   paymentPeriod,
+  resumeStatus,
   practitionerLimit,
   storageLimit,
   suggestedAmountFils,
@@ -32,6 +33,20 @@ describe("lifecycleStatus", () => {
   });
   it("never archives on its own", () => {
     expect(lifecycleStatus({ ...base, status: "archived" }, d("2030-01-01T00:00:00Z"))).toBe("archived");
+  });
+});
+
+describe("resumeStatus", () => {
+  it("brings a paused clinic back to trial or active while its trial or paid period lasts", () => {
+    expect(resumeStatus({ ...base, status: "suspended" }, d("2026-11-20T00:00:00Z"))).toBe("trial");
+    const paid = { trialEndsAt: null, paidUntil: d("2027-01-01T00:00:00Z") };
+    expect(resumeStatus({ ...paid, status: "archived" }, d("2026-12-20T00:00:00Z"))).toBe("active");
+  });
+
+  it("lands where the dates say when the period has lapsed, and refuses once it would be suspended", () => {
+    expect(resumeStatus({ ...base, status: "suspended" }, d("2026-12-03T00:00:00Z"))).toBe("past_due");
+    expect(resumeStatus({ ...base, status: "suspended" }, d("2026-12-20T00:00:00Z"))).toBe("read_only");
+    expect(resumeStatus({ ...base, status: "suspended" }, d("2027-02-01T00:00:00Z"))).toBeNull();
   });
 });
 

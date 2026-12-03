@@ -985,7 +985,9 @@
       "reason_required": "Write the reason.",
       "not_found": "Clinic not found.",
       "invalid_amount": "Invalid amount.",
-      "phone_invalid": "Check the phone number: a Jordanian mobile or landline."
+      "phone_invalid": "Check the phone number: a Jordanian mobile or landline.",
+      "coverage_ended": "Its paid period has run out. Record a payment to bring it back.",
+      "not_paused": "This clinic isn’t paused or archived."
     },
     "status": {
       "trial": "Trial",
@@ -1132,6 +1134,25 @@
       "newPatients": "New patients",
       "activeStaff": "Active staff",
       "lastActivity": "Last activity"
+    },
+    "lifecycle": {
+      "now": {
+        "open": "Pause stops sign-in and online booking until you resume. Archive hides the clinic from the list. Records are never deleted.",
+        "suspended": "Paused: staff can’t sign in and online booking is off. Records are kept.",
+        "archived": "Archived: hidden from the clinics list, no sign-in. Records are kept."
+      },
+      "pause": "Pause clinic",
+      "pauseTitle": "Pause this clinic? Staff are signed out of it and online booking stops.",
+      "resume": "Resume clinic",
+      "resumeTitle": "Resume this clinic? It goes back to its trial or paid status.",
+      "archive": "Archive clinic",
+      "archiveTitle": "Archive this clinic? It leaves the clinics list and nobody can sign in. You can resume it later."
+    },
+    "filter": {
+      "label": "Which clinics",
+      "live": "Clinics",
+      "archived": "Archived",
+      "none": "No archived clinics."
     }
   },
   "Password": {
