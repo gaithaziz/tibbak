@@ -13,7 +13,7 @@ export async function AdminGate({
   active = "clinics",
 }: {
   children: (ctx: AdminOk) => Promise<ReactNode> | ReactNode;
-  active?: "clinics" | "settings";
+  active?: "clinics" | "reports" | "settings";
 }) {
   const locale = await getLocale();
   const ctx = await getAdminContext();

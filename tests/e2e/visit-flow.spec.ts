@@ -1,8 +1,21 @@
+import postgres from "postgres";
 import { expect, test } from "@playwright/test";
 import { localeOf, msg, url } from "./helpers";
 
 /** A phone number that is different on every run, so the new patient is unique. */
 const phone = () => `079${String(Date.now()).slice(-7)}`;
+
+// A walk-in needs a practitioner free *now*. The demo data and the other language's run of this test can fill every
+// doctor around the current time, which made this flow fail at some hours of the day. Clear the next two hours first.
+test.beforeEach(async () => {
+  const sql = postgres((process.env.DATABASE_URL_MIGRATOR ?? process.env.TEST_DATABASE_URL_MIGRATOR)!, {
+    max: 1,
+  });
+  await sql`update appointments set deleted_at = now()
+    where clinic_id = (select id from clinics where slug = 'smile') and deleted_at is null
+      and starts_at < now() + interval '2 hours' and ends_at > now() - interval '5 minutes'`;
+  await sql.end();
+});
 
 test("a walk-in is checked in, called in, finished and paid", async ({ page }, info) => {
   const locale = localeOf(info);

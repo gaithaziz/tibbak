@@ -11,7 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { deletedAt, id, platformRead, tenantIsolation, timestamps } from "./_helpers";
 import { branches, clinics, members, patients } from "./clinics";
 import { services } from "./services";
 
@@ -74,6 +74,8 @@ export const appointments = pgTable(
     index("appointments_manage_token_idx").on(t.manageTokenHash),
     check("appointments_time_order", sql`${t.endsAt} > ${t.startsAt}`),
     tenantIsolation(),
+    // Counts only for the super-admin reports: the platform role is granted a few non-personal columns (grants migration).
+    platformRead("appointments_platform_count"),
   ],
 );
 

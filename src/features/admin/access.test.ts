@@ -2,7 +2,18 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
-import { auditLog, clinics, members, patients, platformAdmins, users } from "@/server/db/schema";
+import {
+  appointments,
+  auditLog,
+  clinics,
+  members,
+  messages,
+  patients,
+  platformAdmins,
+  subscriptionPayments,
+  users,
+} from "@/server/db/schema";
+import { monthly, monthlyRecurringFils, usageByClinic } from "./reports";
 import { uuidv7 } from "@/server/db/uuid";
 import { adminAudit, isPlatformAdmin } from "./access";
 
@@ -69,6 +80,38 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("platform admin role (real
     expect(Number(counted[0].n)).toBe(1);
     // Members are readable (seat counts, the owner of a new clinic).
     expect(Array.isArray(await platform.select({ id: members.id }).from(members).limit(1))).toBe(true);
+  });
+
+  it("reports read counts of appointments and reminders, never who, what or which patient", async () => {
+    await expect(platform.select().from(appointments)).rejects.toThrow();
+    await expect(platform.select({ p: appointments.patientId }).from(appointments)).rejects.toThrow();
+    await expect(platform.select({ p: messages.patientId }).from(messages)).rejects.toThrow();
+    await expect(platform.select({ e: messages.error }).from(messages)).rejects.toThrow();
+    const usage = await usageByClinic(platform, new Date(Date.now() - 86_400_000), clinicId);
+    expect(usage.get(clinicId)?.newPatients).toBe(1);
+  });
+
+  it("monthly money and recurring revenue come from recorded payments", async () => {
+    const now = new Date();
+    await owner
+      .update(clinics)
+      .set({ status: "active", paidUntil: new Date(now.getTime() + 300 * 86_400_000) })
+      .where(sql`id = ${clinicId}`);
+    await owner.insert(subscriptionPayments).values({
+      clinicId,
+      amountFils: 200_000,
+      method: "cliq",
+      months: 12,
+      periodStart: "2026-01-01",
+      periodEnd: "2026-12-31",
+      recordedBy: adminUser,
+    });
+    const months = await monthly(platform, now);
+    expect(months).toHaveLength(12);
+    expect(months.at(-1)!.fils).toBeGreaterThanOrEqual(200_000);
+    // A yearly payment counts as a twelfth a month (rounded to the fils).
+    expect(await monthlyRecurringFils(platform, now)).toBeGreaterThanOrEqual(Math.round(200_000 / 12));
+    await owner.delete(subscriptionPayments).where(sql`clinic_id = ${clinicId}`);
   });
 
   it("writes platform events to the audit log, which clinics can't see and nobody can edit", async () => {

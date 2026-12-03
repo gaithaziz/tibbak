@@ -20,7 +20,7 @@ export async function AdminShell({
 }: {
   ctx: Ok;
   children: ReactNode;
-  active?: "clinics" | "settings";
+  active?: "clinics" | "reports" | "settings";
 }) {
   const t = await getTranslations("Admin");
   const tShell = await getTranslations("Shell");
@@ -41,6 +41,7 @@ export async function AdminShell({
           {(
             [
               { key: "clinics", href: "/", icon: "today", label: t("clinics") },
+              { key: "reports", href: "/reports", icon: "finance", label: t("reports.title") },
               { key: "settings", href: "/account", icon: "settings", label: t("settings") },
             ] as const
           ).map((item) => (

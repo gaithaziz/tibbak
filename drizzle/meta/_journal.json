@@ -344,6 +344,20 @@
       "when": 1796098933765,
       "tag": "0048_auth_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796281965484,
+      "tag": "0049_woozy_skin",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796281970453,
+      "tag": "0050_platform_report_grants",
+      "breakpoints": true
     }
   ]
 }
