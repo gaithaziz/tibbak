@@ -331,7 +331,7 @@ export function NewFormPicker({
             setError(null);
             const res = await createFormAction({ patientId, templateKey: key });
             if (res.ok) router.refresh();
-            else setError(t("errors.unknown"));
+            else setError(t.has(`errors.${res.error}`) ? t(`errors.${res.error}`) : t("errors.unknown"));
           })
         }
       >

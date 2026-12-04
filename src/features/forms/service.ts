@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { assertClinical, livePatient, todaysVisit, type Actor } from "@/features/clinical/service";
 import { recordFromForm } from "@/features/measurements/service";
 import { getPack } from "@/features/packs";
@@ -33,7 +33,10 @@ async function visitDate(tx: Tx, visitId: string): Promise<string> {
 }
 
 async function load(tx: Tx, id: string) {
-  const [e] = await tx.select().from(formEntries).where(eq(formEntries.id, id));
+  const [e] = await tx
+    .select()
+    .from(formEntries)
+    .where(and(eq(formEntries.id, id), isNull(formEntries.deletedAt)));
   return e ?? null;
 }
 
@@ -194,6 +197,6 @@ export async function listEntries(tx: Tx, a: Actor, patientId: string): Promise<
     .innerJoin(visits, eq(visits.id, formEntries.visitId))
     .innerJoin(members, eq(members.id, formEntries.authorId))
     .innerJoin(users, eq(users.id, members.userId))
-    .where(and(eq(formEntries.patientId, patientId)))
+    .where(and(eq(formEntries.patientId, patientId), isNull(formEntries.deletedAt)))
     .orderBy(desc(visits.date), asc(formEntries.createdAt));
 }

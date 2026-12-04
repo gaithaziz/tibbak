@@ -119,7 +119,10 @@ export async function stopExercise(
   now = new Date(),
 ): Promise<{ ok: boolean }> {
   assertChart(a, "write");
-  const [row] = await tx.select().from(exerciseAssignments).where(eq(exerciseAssignments.id, assignmentId));
+  const [row] = await tx
+    .select()
+    .from(exerciseAssignments)
+    .where(and(eq(exerciseAssignments.id, assignmentId), isNull(exerciseAssignments.deletedAt)));
   if (!row) return { ok: false };
   if (!row.stoppedOn) {
     await tx
@@ -160,7 +163,7 @@ export async function listAssignments(tx: Tx, a: Actor, patientId: string): Prom
   const rows = await tx
     .select()
     .from(exerciseAssignments)
-    .where(eq(exerciseAssignments.patientId, patientId))
+    .where(and(eq(exerciseAssignments.patientId, patientId), isNull(exerciseAssignments.deletedAt)))
     .orderBy(desc(exerciseAssignments.startedOn), asc(exerciseAssignments.createdAt));
   return rows.map((r) => ({
     id: r.id,

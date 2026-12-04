@@ -10,7 +10,7 @@ export const GENERAL: PackConfig = {
     { nameAr: "مراجعة", nameEn: "Follow-up", durationMin: 15, priceJd: 10 },
     { nameAr: "إجراء صغير", nameEn: "Minor procedure", durationMin: 30, priceJd: 25 },
   ],
-  widgets: ["forms", "measurements", "body_chart", "photo_series"],
+  widgets: ["forms", "body_chart", "photo_series"],
   forms: ["diagnosis", "vitals"],
   measurements: ["weight", "pulse", "bp_systolic"],
   summary: "measurement",
@@ -111,7 +111,7 @@ const tier2 = (t: Tier2): PackConfig => ({
     durationMin,
     priceJd,
   })),
-  widgets: t.widgets ?? ["forms", "measurements"],
+  widgets: t.widgets ?? ["forms"],
   forms: t.forms ?? ["diagnosis", "vitals"],
   measurements: t.measurements ?? ["weight", "pulse", "bp_systolic"],
   summary: t.summary === undefined ? "measurement" : t.summary,
@@ -198,7 +198,7 @@ export const TIER2: PackConfig[] = [
   }),
   tier2({
     key: "orthopedics",
-    widgets: ["forms", "measurements", "photo_series", "body_chart", "treatment_plan"],
+    widgets: ["forms", "photo_series", "body_chart", "treatment_plan"],
     measurements: ["pain_vas", "rom_flexion", "rom_extension"],
     summary: "measurement",
     services: [
@@ -232,7 +232,7 @@ export const TIER2: PackConfig[] = [
   }),
   tier2({
     key: "nutrition",
-    widgets: ["forms", "measurements", "packages"],
+    widgets: ["forms", "packages"],
     measurements: ["weight", "height"],
     summary: "measurement",
     services: [

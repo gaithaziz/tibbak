@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 import { AssignExercise, ShareButton, StopButton } from "./exercise-controls";
 import type { AssignmentView } from "./service";
 import { doseLine } from "./text";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 
 /** The record's Exercises tab (physio): the current home programme, stopped ones, assigning, printing and sharing. */
 export async function ExercisesTab({
@@ -14,6 +15,7 @@ export async function ExercisesTab({
   assignments,
   library,
   canWrite,
+  removable = [],
   locale,
 }: {
   patientId: string;
@@ -22,6 +24,8 @@ export async function ExercisesTab({
   assignments: AssignmentView[];
   library: { id: string; name: string }[];
   canWrite: boolean;
+  /** Assignments this person may remove (a wrong entry; stopping is for a finished one). */
+  removable?: string[];
   locale: Locale;
 }) {
   const t = await getTranslations("Exercises");
@@ -59,6 +63,11 @@ export async function ExercisesTab({
             {doseLine(x) && <p className="mt-1 text-[15px]">{doseLine(x)}</p>}
             <p className="mt-1 whitespace-pre-wrap text-[15px] text-ink-2">{x.instructions}</p>
             {x.note && <p className="mt-1 text-[14px] text-muted">{x.note}</p>}
+            {removable.includes(x.id) && (
+              <div className="mt-2 print:hidden">
+                <RemoveEntryButton kind="exercise" id={x.id} />
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -67,12 +76,15 @@ export async function ExercisesTab({
           <h3 className="text-[14px] font-semibold text-muted">{t("stopped")}</h3>
           <ul className="mt-1 text-[14px] text-muted">
             {stopped.map((x) => (
-              <li key={x.id}>
-                {x.name} ·{" "}
-                <span className="num">
-                  {formatDate(new Date(`${x.startedOn}T12:00:00Z`), locale)} →{" "}
-                  {formatDate(new Date(`${x.stoppedOn}T12:00:00Z`), locale)}
+              <li key={x.id} className="flex flex-wrap items-center gap-x-2">
+                <span>
+                  {x.name} ·{" "}
+                  <span className="num">
+                    {formatDate(new Date(`${x.startedOn}T12:00:00Z`), locale)} →{" "}
+                    {formatDate(new Date(`${x.stoppedOn}T12:00:00Z`), locale)}
+                  </span>
                 </span>
+                {removable.includes(x.id) && <RemoveEntryButton kind="exercise" id={x.id} />}
               </li>
             ))}
           </ul>

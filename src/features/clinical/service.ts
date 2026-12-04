@@ -143,7 +143,10 @@ export async function addNote(
 }
 
 async function loadNote(tx: Tx, id: string) {
-  const [n] = await tx.select().from(clinicalNotes).where(eq(clinicalNotes.id, id));
+  const [n] = await tx
+    .select()
+    .from(clinicalNotes)
+    .where(and(eq(clinicalNotes.id, id), isNull(clinicalNotes.deletedAt)));
   return n ?? null;
 }
 
@@ -257,7 +260,10 @@ export async function createOrder(
 
 /** Marks a result as reviewed by the practitioner (needs write access to the record). */
 export async function reviewOrder(tx: Tx, a: Actor, id: string, now = new Date()): Promise<OrderResult> {
-  const [order] = await tx.select().from(orders).where(eq(orders.id, id));
+  const [order] = await tx
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, id), isNull(orders.deletedAt)));
   if (!order) return { ok: false, error: "not_found" };
   await assertClinical(tx, a, order.patientId, "write");
   if (order.status !== "result_uploaded") return { ok: false, error: "invalid_state" };
@@ -290,7 +296,13 @@ export async function pendingOrdersForUpload(tx: Tx, a: Actor, patientId: string
       status: orders.status,
     })
     .from(orders)
-    .where(and(eq(orders.patientId, patientId), inArray(orders.status, ["requested", "scheduled"])))
+    .where(
+      and(
+        eq(orders.patientId, patientId),
+        isNull(orders.deletedAt),
+        inArray(orders.status, ["requested", "scheduled"]),
+      ),
+    )
     .orderBy(asc(orders.createdAt));
 }
 
@@ -357,7 +369,9 @@ export async function requestUpload(tx: Tx, a: Actor, request: UploadRequest): P
     const [order] = await tx
       .select()
       .from(orders)
-      .where(and(eq(orders.id, input.orderId), eq(orders.patientId, input.patientId)));
+      .where(
+        and(eq(orders.id, input.orderId), eq(orders.patientId, input.patientId), isNull(orders.deletedAt)),
+      );
     if (!order) return { ok: false, error: "not_found" };
     if (order.status !== "requested" && order.status !== "scheduled")
       return { ok: false, error: "invalid_state" };
@@ -486,12 +500,16 @@ export async function getRecord(tx: Tx, a: Actor, patientId: string) {
     .innerJoin(visits, eq(visits.id, clinicalNotes.visitId))
     .innerJoin(members, eq(members.id, clinicalNotes.authorId))
     .innerJoin(users, eq(users.id, members.userId))
-    .where(eq(clinicalNotes.patientId, patientId))
+    .where(and(eq(clinicalNotes.patientId, patientId), isNull(clinicalNotes.deletedAt)))
     .orderBy(desc(visits.date), asc(clinicalNotes.createdAt));
 
   const canSeeResults = can(asMember(a), "orders.results", { mode: "read" });
   const orderRows = canSeeResults
-    ? await tx.select().from(orders).where(eq(orders.patientId, patientId)).orderBy(desc(orders.createdAt))
+    ? await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.patientId, patientId), isNull(orders.deletedAt)))
+        .orderBy(desc(orders.createdAt))
     : [];
   const fileRows = await tx
     .select({

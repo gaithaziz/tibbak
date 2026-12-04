@@ -26,6 +26,7 @@ import {
   moveFolder,
 } from "@/features/files/folders";
 import { uuidv7 } from "@/server/db/uuid";
+import { listRemoved, removableIds, removeEntry, restoreEntry } from "@/features/records/removal";
 import { rememberGrants } from "@/server/permissions/custom-grants";
 import type { RoleKey } from "@/server/permissions/matrix";
 import {
@@ -588,5 +589,96 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     );
     if (!res.ok) throw new Error("setup");
     expect(res.storageKey).toBe(`clinics/${clinicA}/patients/${p1}/xray/${res.fileId}.png`);
+  });
+
+  describe("removing entries (soft, with a reason)", () => {
+    let signedId = "";
+    let amendId = "";
+    let otherId = "";
+    const reason = "أُدخلت للمريض الخطأ";
+
+    beforeAll(async () => {
+      const a = await as(clinicA, (tx) => addNote(tx, docA, p1, "للحذف"));
+      if (!a.ok) throw new Error("setup");
+      signedId = a.id;
+      await as(clinicA, (tx) => signNote(tx, docA, signedId));
+      const m = await as(clinicA, (tx) => amendNote(tx, docA, signedId, "تصحيح"));
+      if (!m.ok) throw new Error("setup");
+      amendId = m.id;
+      const b = await as(clinicA, (tx) => addNote(tx, docA, p1, "أخرى"));
+      if (!b.ok) throw new Error("setup");
+      otherId = b.id;
+    });
+
+    it("shows «حذف» only to the author and the owner", async () => {
+      expect(await as(clinicA, (tx) => removableIds(tx, docB, "note", [signedId, otherId], true))).toEqual(
+        [],
+      );
+      expect(await as(clinicA, (tx) => removableIds(tx, docA, "note", [signedId], true))).toEqual([signedId]);
+      expect(await as(clinicA, (tx) => removableIds(tx, own, "note", [signedId, otherId], true))).toEqual([
+        signedId,
+        otherId,
+      ]);
+      expect(await as(clinicA, (tx) => removableIds(tx, own, "note", [signedId], false))).toEqual([]);
+    });
+
+    it("refuses another doctor, and wants a reason", async () => {
+      await expect(
+        as(clinicA, (tx) => removeEntry(tx, docB, { kind: "note", id: signedId, reason })),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(
+        await as(clinicA, (tx) => removeEntry(tx, docA, { kind: "note", id: signedId, reason: "  " })),
+      ).toEqual({ ok: false, error: "reason_required" });
+    });
+
+    it("the author removes a signed note: it and its correction leave the record, the text stays locked", async () => {
+      expect(
+        await as(clinicA, (tx) => removeEntry(tx, docA, { kind: "note", id: signedId, reason })),
+      ).toEqual({
+        ok: true,
+      });
+      const record = await as(clinicA, (tx) => getRecord(tx, docA, p1));
+      expect(record?.notes.map((n) => n.id)).not.toContain(signedId);
+      expect(record?.notes.map((n) => n.id)).not.toContain(amendId);
+      await expect(
+        as(clinicA, (tx) => tx.execute(sql`update clinical_notes set body = 'x' where id = ${signedId}`)),
+      ).rejects.toThrow();
+      expect(await as(clinicA, (tx) => removeEntry(tx, own, { kind: "note", id: signedId, reason }))).toEqual(
+        {
+          ok: false,
+          error: "already_removed",
+        },
+      );
+      // The reason is on the row only, never in the audit log.
+      const [log] = await owner
+        .select()
+        .from(auditLog)
+        .where(sql`action = 'record.remove' and entity_id = ${signedId}`);
+      expect(log.reason).toBeNull();
+    });
+
+    it("only the owner sees removed entries and brings them back, with the correction", async () => {
+      expect(await as(clinicA, (tx) => listRemoved(tx, docA, p1, ["note"]))).toEqual([]);
+      const removed = await as(clinicA, (tx) => listRemoved(tx, own, p1, ["note"]));
+      expect(removed.map((r) => [r.id, r.reason])).toEqual([[signedId, reason]]);
+      await expect(
+        as(clinicA, (tx) => restoreEntry(tx, docA, { kind: "note", id: signedId })),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await as(clinicA, (tx) => restoreEntry(tx, own, { kind: "note", id: signedId }))).toEqual({
+        ok: true,
+      });
+      const record = await as(clinicA, (tx) => getRecord(tx, docA, p1));
+      expect(record?.notes.map((n) => n.id)).toEqual(expect.arrayContaining([signedId, amendId]));
+    });
+
+    it("the owner removes anyone's entry; another clinic can't reach it", async () => {
+      expect(await as(clinicA, (tx) => removeEntry(tx, own, { kind: "note", id: otherId, reason }))).toEqual({
+        ok: true,
+      });
+      const ownB = actor("own", "owner", clinicB);
+      expect(
+        await as(clinicB, (tx) => removeEntry(tx, ownB, { kind: "note", id: signedId, reason })),
+      ).toEqual({ ok: false, error: "not_found" });
+    });
   });
 });

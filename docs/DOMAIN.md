@@ -112,7 +112,7 @@ active ─▶ past_due (7-day grace, banner) ─▶ read_only ─▶ suspended �
 ```
 
 - **No trial (2026-12-04).** Every clinic is created `active`: they are registered, working clients. Its period starts with the first payment recorded; until then it has no `paid_until` and nothing lapses it (the console's «تجديدات خلال ١٤ يومًا» tile notes how many have no payment yet, and Reports lists them). Migration `0061_no_trial.sql` moved every trial clinic, and every clinic past due or read-only only because a trial ran out, to `active` (audited), and cleared `trial_ends_at`. `trial` stays a valid value for old rows only.
-- **read_only**: everyone can view and export, nobody can create or edit. Online booking is off and reminders are paused.
+- **read_only**: everyone can view and export, nobody can create or edit. Online booking is off and reminders are paused. In code this is one rule (`src/server/session.ts`): the member is `readOnly` (as in a view-only support visit), so `can()` refuses every write and no screen shows an add or edit control the server would refuse.
 - **suspended**: login is blocked. Data export is available on request (super-admin "export data").
 - **archived**: no sign-in, hidden from the console's clinics list (under «المؤرشفة»). It deletes nothing; permanent deletion after the legally required retention period is still an open question (PLAN §11). Never automatic deletion of medical records.
 - **Pause, resume, archive (super-admin console, clinic page):** «إيقاف العيادة» sets `suspended`, «أرشفة العيادة» sets `archived`, «استئناف العيادة» returns a paused or archived clinic to the status its dates allow (`resumeStatus` in `src/features/admin/rules.ts`: active, or past due / read-only if its period lapsed); it refuses when the dates would suspend it anyway, and a payment brings it back instead. Each needs a reason and is audited. There is no delete button. A recorded payment also reactivates a paused clinic (not an archived one).
@@ -192,6 +192,16 @@ Clinic settings: on/off; which services and practitioners are bookable; minimum 
 - **Time**: store `timestamptz` in UTC. Display and schedule in the branch timezone (`Asia/Amman`). Use the tz database, never fixed offsets. Working hours are local wall-clock times.
 - **Phones**: store E.164 (`+962791234567`), display local format (`0791 234 567`), search by the last 9 digits.
 
+## Removing record entries
+
+Anything on a patient's record can be removed except prescriptions, which keep their own void: notes, forms, tests and lab orders, files and progress photos, tooth findings, body findings, exercises, treatment plans and plan items (`src/features/records/removal.ts`).
+
+- **Who:** the owner (anyone with `settings.manage`) removes any entry; anyone else removes only what they wrote. Both need write access to that patient's record, so read-only sessions can't.
+- **A reason is required** (up to 200 characters). Signed notes and forms can be removed too; the database still refuses any other change to them (`0065_record_removal.sql`).
+- **Never a real delete:** the row gets `deleted_at`, `deleted_by` and `delete_reason` and disappears from every screen and list. A note's or form's corrections go with it, and so do the Progress readings a form wrote.
+- **Restoring:** only the owner sees «المحذوفة (n)» at the foot of a tab and can restore an entry; its corrections and readings come back with it.
+- **Audit:** `record.remove` and `record.restore` with the entry's kind and id. The reason stays on the row, never in the audit log, because it can describe the patient.
+
 ## Audit events (must be written)
 
-Viewing a patient's panel or record · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.
+Viewing a patient's panel or record · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · record entry removed or restored · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.

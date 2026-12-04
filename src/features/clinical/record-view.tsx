@@ -31,6 +31,10 @@ import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
 import { MoveFileSelect } from "@/features/files/move-file";
 import { folderOf, type Folder } from "@/features/files/folders";
+import { FoldedList } from "@/components/ui/folded-list";
+import type { RemovedEntry } from "@/features/records/removal";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
+import { RemovedEntries } from "@/features/records/removed-entries";
 
 type Record = NonNullable<Awaited<ReturnType<typeof getRecord>>>;
 const secondary =
@@ -42,6 +46,7 @@ export async function RecordView({
   locale,
   memberId,
   canWrite,
+  removal,
   folders,
   summary,
   canUpload,
@@ -76,6 +81,8 @@ export async function RecordView({
   locale: Locale;
   memberId: string;
   canWrite: boolean;
+  /** Entries on this tab the viewer may remove (owner: all; others: their own), and the owner's removed list. */
+  removal: { ids: string[]; removed: RemovedEntry[] };
   summary: {
     next: { at: Date; service: string } | null;
     last: { at: Date; service: string } | null;
@@ -123,7 +130,8 @@ export async function RecordView({
     ...(getPack(pack).widgets.includes("exercises") ? ([["exercises", t("tabs.exercises")]] as const) : []),
     ...(getPack(pack).widgets.includes("body_chart") ? ([["body", t("tabs.body")]] as const) : []),
     ...(getPack(pack).widgets.includes("photo_series") ? ([["photos", t("tabs.photos")]] as const) : []),
-    ["progress", t("tabs.progress")],
+    // Physiotherapy only (owner, 2026-12-04): the `measurements` widget.
+    ...(getPack(pack).widgets.includes("measurements") ? ([["progress", t("tabs.progress")]] as const) : []),
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
   ] as const;
@@ -132,9 +140,11 @@ export async function RecordView({
   ).length;
   const fileById = new Map(record.files.map((f) => [f.id, f]));
 
-  // Notes grouped by visit day; amendments sit under the note they correct.
-  const byDay = new Map<string, Record["notes"]>();
-  for (const n of record.notes) byDay.set(n.visitDate, [...(byDay.get(n.visitDate) ?? []), n]);
+  const removable = new Set(removal.ids);
+  const firstLine = (text: string) => {
+    const line = text.trim().split("\n")[0] ?? "";
+    return line.length > 70 ? `${line.slice(0, 70)}…` : line;
+  };
 
   return (
     <Page>
@@ -231,11 +241,22 @@ export async function RecordView({
           </nav>
 
           {tab === "body" && findings && (
-            <BodyChart patientId={patient.id} entries={findings} canWrite={canChart} />
+            <BodyChart
+              patientId={patient.id}
+              entries={findings}
+              canWrite={canChart}
+              removable={removal.ids}
+            />
           )}
 
           {tab === "photos" && photos && (
-            <PhotosTab patientId={patient.id} photos={photos} canUpload={canUpload} locale={locale} />
+            <PhotosTab
+              patientId={patient.id}
+              photos={photos}
+              canUpload={canUpload}
+              removable={removal.ids}
+              locale={locale}
+            />
           )}
 
           {tab === "prescriptions" && prescriptions && (
@@ -257,6 +278,7 @@ export async function RecordView({
               assignments={exercises.assignments}
               library={exercises.library}
               canWrite={canChart}
+              removable={removal.ids}
               locale={locale}
             />
           )}
@@ -268,6 +290,7 @@ export async function RecordView({
                 entries={chart}
                 conditions={dentalExtra?.conditions ?? []}
                 canWrite={canChart}
+                removable={removal.ids}
                 files={dentalExtra?.files}
               />
               {dentalExtra && (
@@ -275,6 +298,7 @@ export async function RecordView({
                   patientId={patient.id}
                   orders={dentalExtra.labs}
                   canWrite={canChart}
+                  removable={removal.ids}
                   today={dentalExtra.today}
                 />
               )}
@@ -286,6 +310,7 @@ export async function RecordView({
               patientId={patient.id}
               plans={plans}
               canWrite={canChart}
+              removable={removal.ids}
               dental={pack === "dental"}
               patient={{
                 id: patient.id,
@@ -315,31 +340,40 @@ export async function RecordView({
               forms={forms}
               memberId={memberId}
               canWrite={canWrite}
+              removable={removal.ids}
               locale={locale}
             />
           )}
 
           {tab === "notes" && (
-            <section className="mt-5 flex flex-col gap-6">
+            <section className="mt-5 flex flex-col gap-4">
               {canWrite && <NoteComposer patientId={patient.id} />}
-              {record.notes.length === 0 && <p className="text-muted">{t("notes.empty")}</p>}
-              {[...byDay.entries()].map(([day, notes]) => (
-                <div key={day}>
-                  <h2 className="num text-[14px] font-semibold text-muted">
-                    {formatDate(localToUtc(day, 12 * 60), locale, { weekday: true })}
-                  </h2>
-                  <ul className="mt-2 flex flex-col gap-3">
-                    {notes.map((n) => (
-                      <li
-                        key={n.id}
-                        className={`rounded-card border px-4 py-3 ${n.amendsNoteId ? "border-amber-line bg-amber-bg" : "border-line bg-surface"}`}
-                      >
-                        <p className="whitespace-pre-wrap text-[15px]">{n.body}</p>
-                        <p className="mt-2 text-[13px] text-muted">
-                          {n.authorName} · <span className="num">{formatTime(n.createdAt, locale)}</span> ·{" "}
-                          {n.signedAt ? t("notes.signed") : t("notes.draft")}
-                          {n.amendsNoteId && <> · {t("notes.amendment")}</>}
-                        </p>
+              <FoldedList
+                empty={<p className="text-muted">{t("notes.empty")}</p>}
+                items={record.notes.map((n, i) => ({
+                  id: n.id,
+                  type: "note",
+                  title: firstLine(n.body),
+                  meta: `${formatDate(localToUtc(n.visitDate, 12 * 60), locale)} · ${formatTime(n.createdAt, locale)} · ${n.authorName}`,
+                  badges: (
+                    <>
+                      {n.amendsNoteId && (
+                        <span className="rounded-chip bg-amber-bg px-2 text-[13px] text-amber-text">
+                          {t("notes.amendment")}
+                        </span>
+                      )}
+                      {!n.signedAt && (
+                        <span className="rounded-chip bg-surface-2 px-2 text-[13px] text-muted">
+                          {t("notes.draft")}
+                        </span>
+                      )}
+                    </>
+                  ),
+                  open: i === 0 || (!n.signedAt && n.authorId === memberId),
+                  body: (
+                    <>
+                      <p className="whitespace-pre-wrap text-[15px]">{n.body}</p>
+                      <div className="mt-2 flex flex-wrap items-start gap-2">
                         <NoteActions
                           id={n.id}
                           body={n.body}
@@ -347,11 +381,12 @@ export async function RecordView({
                           isAuthor={n.authorId === memberId}
                           canWrite={canWrite}
                         />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                        {removable.has(n.id) && <RemoveEntryButton kind="note" id={n.id} />}
+                      </div>
+                    </>
+                  ),
+                }))}
+              />
             </section>
           )}
 
@@ -363,46 +398,59 @@ export async function RecordView({
               ) : record.orders.length === 0 ? (
                 <p className="text-muted">{t("orders.empty")}</p>
               ) : (
-                <ul className="divide-y divide-line-soft border-y border-line">
-                  {record.orders.map((o) => {
+                <FoldedList
+                  types={[...new Set(record.orders.map((o) => o.type))].map((type) => ({
+                    key: type,
+                    label: t(`orders.types.${type}`),
+                  }))}
+                  items={record.orders.map((o) => {
                     const overdue = isOverdue(o, now);
-                    return (
-                      <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                        <span className="flex-1">
-                          <span className="block text-[16px] font-medium">{o.name}</span>
-                          <span className="block text-[13px] text-muted">
-                            {t(`orders.types.${o.type}`)}
-                            {o.dueAt && <> · {t("orders.dueOn", { date: formatDate(o.dueAt, locale) })}</>}
-                          </span>
-                        </span>
+                    const open = o.status === "requested" || o.status === "scheduled";
+                    return {
+                      id: o.id,
+                      type: o.type,
+                      title: o.name,
+                      open: open || o.status === "result_uploaded",
+                      badges: (
                         <span
-                          className={`text-[14px] ${overdue ? "font-medium text-amber-text" : "text-muted"}`}
+                          className={`rounded-chip px-2 text-[13px] ${overdue ? "bg-amber-bg font-medium text-amber-text" : "bg-surface-2 text-muted"}`}
                         >
                           {overdue ? t("orders.overdue") : t(`orders.status.${o.status}`)}
                         </span>
-                        {(o.status === "requested" || o.status === "scheduled") && canUpload && (
-                          <UploadButton
-                            patientId={patient.id}
-                            orderId={o.id}
-                            kind="pdf"
-                            label={t("orders.uploadResult")}
-                            className={secondary}
-                          />
-                        )}
-                        {o.resultFileId && fileById.has(o.resultFileId) && (
-                          <OpenFileButton
-                            fileId={o.resultFileId}
-                            label={t("orders.viewResult")}
-                            className={secondary}
-                          />
-                        )}
-                        {o.status === "result_uploaded" && canWrite && (
-                          <ReviewButton id={o.id}>{t("orders.markReviewed")}</ReviewButton>
-                        )}
-                      </li>
-                    );
+                      ),
+                      meta: [
+                        t(`orders.types.${o.type}`),
+                        o.dueAt ? t("orders.dueOn", { date: formatDate(o.dueAt, locale) }) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
+                      body: (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {open && canUpload && (
+                            <UploadButton
+                              patientId={patient.id}
+                              orderId={o.id}
+                              kind="pdf"
+                              label={t("orders.uploadResult")}
+                              className={secondary}
+                            />
+                          )}
+                          {o.resultFileId && fileById.has(o.resultFileId) && (
+                            <OpenFileButton
+                              fileId={o.resultFileId}
+                              label={t("orders.viewResult")}
+                              className={secondary}
+                            />
+                          )}
+                          {o.status === "result_uploaded" && canWrite && (
+                            <ReviewButton id={o.id}>{t("orders.markReviewed")}</ReviewButton>
+                          )}
+                          {removable.has(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
+                        </div>
+                      ),
+                    };
                   })}
-                </ul>
+                />
               )}
             </section>
           )}
@@ -464,6 +512,7 @@ export async function RecordView({
                               />
                             )}
                             <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
+                            {removable.has(f.id) && <RemoveEntryButton kind="file" id={f.id} />}
                           </li>
                         ))}
                       </ul>
@@ -473,6 +522,14 @@ export async function RecordView({
               )}
             </section>
           )}
+
+          <RemovedEntries
+            entries={removal.removed}
+            locale={locale}
+            labels={Object.fromEntries(
+              (forms?.templates ?? []).map((x) => [x.key, locale === "en" ? x.titleEn : x.titleAr]),
+            )}
+          />
         </div>
       </div>
     </Page>

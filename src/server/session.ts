@@ -101,7 +101,13 @@ export async function getStaffContext(): Promise<StaffContext> {
   const twoFactorEnabled = session.user.twoFactorEnabled === true;
   const data: StaffData = {
     clinic,
-    member: found.member,
+    // One read-only rule for every screen: a read-only clinic (lapsed) or a view-only support visit. `can()` then
+    // refuses every write and upload, so no screen shows a control that the server would refuse.
+    member: {
+      ...found.member,
+      readOnly:
+        ("readOnly" in found.member && found.member.readOnly === true) || clinic.status === "read_only",
+    },
     user: { id: session.user.id, name: session.user.name, email: session.user.email, twoFactorEnabled },
     ...(found.support ? { support: found.support } : {}),
   };

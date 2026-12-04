@@ -23,6 +23,7 @@ import {
   type Actor,
 } from "./service";
 import { groupByTooth } from "./state";
+import { removeEntry } from "@/features/records/removal";
 
 const appUrl = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
@@ -198,5 +199,20 @@ describe.skipIf(!appUrl || !ownerUrl)("dental chart (real Postgres)", () => {
     await expect(as(clinicA, (tx) => tx.update(dentalChartEntries).set({ tooth: "11" }))).rejects.toThrow();
     await expect(as(clinicA, (tx) => tx.delete(dentalChartEntries))).rejects.toThrow();
     expect(await as(clinicB, (tx) => tx.select().from(dentalChartEntries))).toEqual([]);
+  });
+
+  it("the author removes a finding with a reason; it leaves the chart and can't be edited", async () => {
+    const added = await as(clinicA, (tx) => addChartEntry(tx, doc, { ...base(), tooth: "٢٦" }));
+    if (!added.ok) throw new Error("setup");
+    const before = (await as(clinicA, (tx) => listChartEntries(tx, doc, patient))).length;
+    expect(
+      await as(clinicA, (tx) =>
+        removeEntry(tx, doc, { kind: "dental_finding", id: added.id, reason: "خطأ" }),
+      ),
+    ).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => listChartEntries(tx, doc, patient))).toHaveLength(before - 1);
+    await expect(
+      as(clinicA, (tx) => tx.execute(sql`update dental_chart_entries set note = 'x' where id = ${added.id}`)),
+    ).rejects.toThrow();
   });
 });

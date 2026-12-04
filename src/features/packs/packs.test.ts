@@ -25,6 +25,9 @@ describe("pack configs", () => {
       expect(p.status).toBe("draft");
     }
   });
+  it("shows the Progress tab (measurements widget) to physiotherapy only", () => {
+    expect(PACK_KEYS.filter((k) => getPack(k).widgets.includes("measurements"))).toEqual(["physio"]);
+  });
   it("falls back to the General pack for an unknown key", () => {
     expect(getPack("nonsense").key).toBe("general");
     expect(getPack(null).key).toBe("general");

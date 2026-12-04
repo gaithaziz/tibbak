@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { cleanTooth } from "@/features/dental/service";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -63,7 +63,10 @@ function validItem(i: ItemInput): boolean {
 export async function addItem(tx: Tx, a: Actor, planId: string, input: ItemInput): Promise<PlanResult> {
   assertChart(a, "write");
   if (!validItem(input)) return { ok: false, error: "invalid" };
-  const [plan] = await tx.select().from(treatmentPlans).where(eq(treatmentPlans.id, planId));
+  const [plan] = await tx
+    .select()
+    .from(treatmentPlans)
+    .where(and(eq(treatmentPlans.id, planId), isNull(treatmentPlans.deletedAt)));
   if (!plan) return { ok: false, error: "not_found" };
   const [row] = await tx
     .insert(planItems)
@@ -105,7 +108,10 @@ export async function setItemStatus(
   now = new Date(),
 ): Promise<PlanResult> {
   assertChart(a, "write");
-  const [item] = await tx.select().from(planItems).where(eq(planItems.id, itemId));
+  const [item] = await tx
+    .select()
+    .from(planItems)
+    .where(and(eq(planItems.id, itemId), isNull(planItems.deletedAt)));
   if (!item) return { ok: false, error: "not_found" };
   if (!NEXT[item.status].includes(status)) return { ok: false, error: "invalid_state" };
   let appointmentId: string | null = item.appointmentId;
@@ -159,13 +165,13 @@ export async function listPlans(tx: Tx, a: Actor, patientId: string): Promise<Pl
   const plans = await tx
     .select()
     .from(treatmentPlans)
-    .where(eq(treatmentPlans.patientId, patientId))
+    .where(and(eq(treatmentPlans.patientId, patientId), isNull(treatmentPlans.deletedAt)))
     .orderBy(desc(treatmentPlans.createdAt));
   const itemRows = await tx
     .select({ item: planItems, startsAt: appointments.startsAt })
     .from(planItems)
     .leftJoin(appointments, eq(appointments.id, planItems.appointmentId))
-    .where(and(eq(planItems.patientId, patientId)))
+    .where(and(eq(planItems.patientId, patientId), isNull(planItems.deletedAt)))
     .orderBy(asc(planItems.phase), asc(planItems.createdAt));
   const items = itemRows.map((r) => ({ ...r.item, startsAt: r.startsAt }));
   return plans.map((p) => {
@@ -200,7 +206,13 @@ export async function nextPlannedItem(tx: Tx, a: Actor, patientId: string) {
   const [row] = await tx
     .select({ description: planItems.description, tooth: planItems.tooth, status: planItems.status })
     .from(planItems)
-    .where(and(eq(planItems.patientId, patientId), inArray(planItems.status, ["planned", "booked"])))
+    .where(
+      and(
+        eq(planItems.patientId, patientId),
+        isNull(planItems.deletedAt),
+        inArray(planItems.status, ["planned", "booked"]),
+      ),
+    )
     .orderBy(asc(planItems.phase), asc(planItems.createdAt))
     .limit(1);
   return row ?? null;
@@ -221,7 +233,7 @@ export async function addItemToLatestPlan(
   const [latest] = await tx
     .select({ id: treatmentPlans.id })
     .from(treatmentPlans)
-    .where(eq(treatmentPlans.patientId, patientId))
+    .where(and(eq(treatmentPlans.patientId, patientId), isNull(treatmentPlans.deletedAt)))
     .orderBy(desc(treatmentPlans.createdAt))
     .limit(1);
   let planId = latest?.id;
@@ -247,7 +259,13 @@ export async function syncItemsWithAppointment(
   const rows = await tx
     .select()
     .from(planItems)
-    .where(and(eq(planItems.appointmentId, appointmentId), eq(planItems.status, "booked")));
+    .where(
+      and(
+        eq(planItems.appointmentId, appointmentId),
+        eq(planItems.status, "booked"),
+        isNull(planItems.deletedAt),
+      ),
+    );
   for (const item of rows) {
     await tx
       .update(planItems)

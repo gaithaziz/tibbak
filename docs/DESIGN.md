@@ -120,6 +120,7 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 | `PaymentDialog` | Lines → discount (permission) → total → method segmented → received/change → partial → WhatsApp receipt |
 | `DentalRecord` | Teeth tab: an add form (tooth or area as text, the clinic's conditions as coloured chips, status, note) above one card per tooth, newest first, with its findings, X-rays and «add to plan». «Edit list» opens the clinic's conditions (name and colour) |
 | `HoverCard` (`components/ui/hover-card.tsx`) | Detail on demand: opens after 300ms of hover, on keyboard focus, or on tap where a tap does nothing else; closes on Escape, scroll or an outside tap. A portal, so nothing clips it; flips above and stays inside the screen (`place-card.ts`, tested). Used for: month day cells (every appointment of the day), Today schedule blocks and day-grid blocks (full appointment details). Information only; nothing essential lives only in the card |
+| `FoldedList` (`components/ui/folded-list.tsx`) | Every long list on a patient's record (notes, tests, forms): one line per entry (title, status chips, date and author), the newest and my own drafts open, any line opens with a click or Enter (native `<details>`). With two or more types, chips filter by type with counts. Removal is «حذف» inside the entry, then an inline reason; the owner's removed entries sit folded at the foot of the tab with «استعادة» |
 | `Tabs`, `DataTable`, `Dialog`, `Sheet`, `Toast`, `EmptyState` | shadcn based, restyled |
 
 ## Interaction

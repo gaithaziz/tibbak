@@ -175,6 +175,7 @@ export function ShareButton({ patientId }: { patientId: string }) {
             setError(null);
             const res = await shareProgrammeAction(patientId);
             if (res.ok && "url" in res) window.open(res.url, "_blank", "noopener");
+            else if (!res.ok && t.has(`errors.${res.error}`)) setError(t(`errors.${res.error}`));
             else setError(t("errors.unknown"));
           })
         }

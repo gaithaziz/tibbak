@@ -5,6 +5,7 @@
 
 export type WidgetKey =
   | "forms"
+  /** The Progress tab (charts of tracked measurements): physiotherapy only (owner, 2026-12-04). */
   | "measurements"
   | "packages"
   | "body_chart"

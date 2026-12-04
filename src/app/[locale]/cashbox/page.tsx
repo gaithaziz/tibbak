@@ -17,7 +17,7 @@ export async function generateMetadata() {
 export default function CashboxPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <StaffGate active="cashbox" allowed={(ctx) => can(ctx.member, "cashbox.manage", { mode: "write" })}>
+      <StaffGate active="cashbox" allowed={(ctx) => can(ctx.member, "cashbox.manage")}>
         {async (ctx, locale) => {
           const t = await getTranslations("Cashbox");
           const tb = await getTranslations("Billing");
@@ -91,9 +91,14 @@ export default function CashboxPage() {
                     {t("expected")}:{" "}
                     <span className="num font-semibold text-ink">{m(box.expectedCashFils)}</span>
                   </p>
-                  <CloseCashBoxForm
-                    expectedLabel={formatMoney(box.expectedCashFils, "en", { unit: false }).replace(/,/g, "")}
-                  />
+                  {can(ctx.member, "cashbox.manage", { mode: "write" }) && (
+                    <CloseCashBoxForm
+                      expectedLabel={formatMoney(box.expectedCashFils, "en", { unit: false }).replace(
+                        /,/g,
+                        "",
+                      )}
+                    />
+                  )}
                 </section>
               )}
             </Page>

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgPolicy, pgRole, timestamp, uuid } from "drizzle-orm/pg-core";
+import { pgPolicy, pgRole, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { uuidv7 } from "../uuid";
 
 /**
@@ -49,3 +49,13 @@ export const timestamps = {
 };
 
 export const deletedAt = () => timestamp("deleted_at", { withTimezone: true });
+
+/**
+ * Removing an entry from a patient's record (docs/DOMAIN.md › Removing record entries): never a real delete. The row
+ * stays, hidden from every screen; who removed it and why are kept, and the owner can bring it back.
+ */
+export const removal = () => ({
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  deletedBy: uuid("deleted_by"),
+  deleteReason: text("delete_reason"),
+});

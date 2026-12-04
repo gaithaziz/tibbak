@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -81,10 +82,13 @@ export function BodyChart({
   patientId,
   entries,
   canWrite,
+  removable = [],
 }: {
   patientId: string;
   entries: (Omit<FindingEntry, "createdAt"> & { createdAt: string })[];
   canWrite: boolean;
+  /** Entries this person may remove. */
+  removable?: string[];
 }) {
   const t = useTranslations("Body");
   const locale = useLocale() as Locale;
@@ -204,10 +208,13 @@ export function BodyChart({
                 <h4 className="text-[13px] font-semibold text-muted">{t("history")}</h4>
                 <ul className="mt-1 flex flex-col gap-0.5 text-[14px] text-muted">
                   {history.map((e) => (
-                    <li key={e.id}>
-                      <span className="num">{formatDate(e.createdAt, locale)}</span> {t(`kinds.${e.kind}`)} ·{" "}
-                      {t(`statuses.${e.status}`)}
-                      {e.note ? ` · ${e.note}` : ""}
+                    <li key={e.id} className="flex flex-wrap items-center gap-x-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="num">{formatDate(e.createdAt, locale)}</span> {t(`kinds.${e.kind}`)}{" "}
+                        · {t(`statuses.${e.status}`)}
+                        {e.note ? ` · ${e.note}` : ""}
+                      </span>
+                      {removable.includes(e.id) && <RemoveEntryButton kind="body_finding" id={e.id} />}
                     </li>
                   ))}
                 </ul>

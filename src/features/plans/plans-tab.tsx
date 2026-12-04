@@ -5,6 +5,7 @@ import type { PatientHit } from "@/features/appointments/service";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { AddItem, ItemActions, NewPlan } from "./plan-controls";
 import type { PlanView } from "./service";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 
 const TONE: Record<string, string> = {
   planned: "bg-surface-2 text-muted",
@@ -18,6 +19,7 @@ export async function PlansTab({
   patientId,
   plans,
   canWrite,
+  removable = [],
   dental,
   patient,
   locale,
@@ -25,6 +27,8 @@ export async function PlansTab({
   patientId: string;
   plans: PlanView[];
   canWrite: boolean;
+  /** Plans and items this person may remove. */
+  removable?: string[];
   dental: boolean;
   patient?: PatientHit;
   locale: Locale;
@@ -49,6 +53,11 @@ export async function PlansTab({
                 label={t("print")}
                 className="ms-auto text-[14px] text-brand hover:underline print:hidden"
               />
+              {removable.includes(p.id) && (
+                <span className="print:hidden">
+                  <RemoveEntryButton kind="plan" id={p.id} />
+                </span>
+              )}
             </header>
             {phases.map((phase) => (
               <div key={phase} className="border-b border-line-soft px-5 py-3 last:border-0">
@@ -79,6 +88,11 @@ export async function PlansTab({
                           </span>
                         )}
                         {canWrite && <ItemActions itemId={i.id} status={i.status} patient={patient} />}
+                        {removable.includes(i.id) && (
+                          <span className="print:hidden">
+                            <RemoveEntryButton kind="plan_item" id={i.id} />
+                          </span>
+                        )}
                       </li>
                     ))}
                 </ul>
