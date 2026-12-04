@@ -763,10 +763,8 @@
     "close": "إغلاق",
     "loading": "جارٍ التحميل…",
     "nothingOwed": "لا مستحقات على هذا المريض.",
-    "invoiceNo": "فاتورة",
-    "previousBalance": "الرصيد السابق",
+    "previousBalance": "مستحقات سابقة",
     "discount": "خصم",
-    "discountPct": "خصم ٪ (حتى {max})",
     "discountReason": "سبب الخصم",
     "total": "المطلوب",
     "method": "طريقة الدفع",
@@ -776,13 +774,33 @@
       "cliq": "كليك",
       "insurance": "تأمين"
     },
-    "payNow": "المبلغ المدفوع الآن",
-    "received": "المبلغ المستلم",
-    "change": "الباقي للمريض",
-    "partial": "يُسجَّل الباقي ({amount}) دينًا على المريض.",
-    "done": "تم التحصيل",
-    "debtLeft": "المتبقي على المريض: {amount}",
+    "payNow": "يدفع الآن",
+    "received": "استلمت نقدًا",
+    "change": "يُرجَع للمريض",
     "balanceOwed": "مستحق على المريض",
+    "whatTitle": "ماذا يدفع؟",
+    "scope": {
+      "visit": "هذه الزيارة",
+      "all": "كل المستحق"
+    },
+    "partPaid": "السعر {price}، دُفع جزء منه سابقًا",
+    "forgiven": "مُسقَط",
+    "addDiscount": "إضافة خصم",
+    "discountLimit": "حتى {max}٪ ({amount})",
+    "discountUnit": "نوع الخصم",
+    "units": {
+      "jd": "د.أ",
+      "pct": "٪"
+    },
+    "removeDiscount": "إزالة",
+    "optional": "اختياري",
+    "forgive": "إسقاط الباقي ({amount})",
+    "forgiveHint": "لن يُطالَب به المريض، ويُسجَّل خصمًا.",
+    "reasonExample": "مثل: مريض دائم، ظرف خاص",
+    "leftAfter": "يبقى على المريض بعد الدفعة: {amount}",
+    "settled": "لن يبقى على المريض شيء.",
+    "collectAmount": "تحصيل {amount}",
+    "forgiveAll": "إسقاط المبلغ",
     "errors": {
       "forbidden": "لا تملك صلاحية لهذا الإجراء.",
       "signed_out": "انتهت الجلسة. سجّل الدخول مجددًا.",
@@ -794,7 +812,9 @@
       "discount_reason_required": "اكتب سبب الخصم.",
       "cash_box_closed": "أُغلق صندوق اليوم. لا يمكن التحصيل بعد الإغلاق.",
       "no_branch": "لا يوجد فرع.",
-      "read_only": "العيادة في وضع القراءة فقط. لا يمكن الإضافة أو التعديل حتى تجديد الاشتراك."
+      "read_only": "العيادة في وضع القراءة فقط. لا يمكن الإضافة أو التعديل حتى تجديد الاشتراك.",
+      "invalid_discount": "اكتب الخصم رقمًا.",
+      "discount_over_due": "الخصم أكبر من المطلوب."
     },
     "void": {
       "start": "إلغاء الفاتورة {n}",
@@ -986,7 +1006,8 @@
     "print": "طباعة الإيصال",
     "sendWhatsapp": "إرسال عبر واتساب",
     "done": "تم",
-    "whatsapp": "مرحبًا {patient}، استلمنا منك {amount} في {clinic} بتاريخ {date} (فاتورة رقم {invoice}). شكرًا لك."
+    "whatsapp": "مرحبًا {patient}، استلمنا منك {amount} في {clinic} بتاريخ {date} (فاتورة رقم {invoice}). شكرًا لك.",
+    "paidBefore": "دُفع سابقًا"
   },
   "QuickSearch": {
     "placeholder": "ابحث عن مريض",

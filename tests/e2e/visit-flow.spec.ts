@@ -50,9 +50,9 @@ test("a walk-in is checked in, called in, finished and paid", async ({ page }, i
 
   const collect = page.getByRole("dialog", { name: msg(locale, "Billing.title") });
   await expect(collect).toBeVisible();
-  await collect.getByRole("button", { name: msg(locale, "Billing.collect"), exact: true }).click();
-  // Paid: the dialog confirms or closes, and the patient leaves the "to pay" column.
-  await expect(collect)
-    .toBeHidden({ timeout: 15_000 })
-    .catch(() => expect(collect.getByText(msg(locale, "Billing.done"))).toBeVisible());
+  // The submit button reads "Collect <amount>".
+  await collect.locator('button[type="submit"]').click();
+  // Paid: the dialog closes and the receipt opens.
+  await expect(collect).toBeHidden({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/receipts\//);
 });

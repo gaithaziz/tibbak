@@ -45,7 +45,8 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
         const r = await withTenant(ctx.clinic.id, (tx) => getReceipt(tx, actor, id.data));
         if (!r) notFound();
         const m = (n: number) => formatMoney(n, locale);
-        const remaining = r.invoiceStatus === "void" ? 0 : r.invoiceTotalFils - r.invoicePaidFils;
+        const remaining = r.remainingFils;
+        const invoiceNos = r.invoiceNumbers.map((n) => formatFileNo(n, locale)).join("، ");
         const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
         const patientName = locale === "en" && r.patient.nameEn ? r.patient.nameEn : r.patient.nameAr;
         const message = ta("whatsapp", {
@@ -53,7 +54,7 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
           clinic: ctx.clinic.nameAr,
           amount: formatMoney(r.amountFils, "ar"),
           date: formatDate(r.receivedAt, "ar"),
-          invoice: formatFileNo(r.invoiceNumber, "ar"),
+          invoice: r.invoiceNumbers.map((n) => formatFileNo(n, "ar")).join("، "),
         });
         return (
           <Page>
@@ -76,7 +77,7 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
               </header>
               <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
                 <dt className="text-muted">{t("invoice")}</dt>
-                <dd className="num text-end">{formatFileNo(r.invoiceNumber, locale)}</dd>
+                <dd className="num text-end">{invoiceNos}</dd>
                 <dt className="text-muted">{t("date")}</dt>
                 <dd className="num text-end">
                   {formatDate(r.receivedAt, locale)} · {formatTime(r.receivedAt, locale)}
@@ -95,10 +96,16 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
                     <span className="num">{m(it.qty * it.unitPriceFils)}</span>
                   </li>
                 ))}
-                {r.invoiceDiscountFils > 0 && (
+                {r.discountFils > 0 && (
                   <li className="flex justify-between py-2 text-good-text">
                     <span>{t("discount")}</span>
-                    <span className="num">−{m(r.invoiceDiscountFils)}</span>
+                    <span className="num">−{m(r.discountFils)}</span>
+                  </li>
+                )}
+                {r.paidBeforeFils > 0 && (
+                  <li className="flex justify-between py-2 text-muted">
+                    <span>{t("paidBefore")}</span>
+                    <span className="num">−{m(r.paidBeforeFils)}</span>
                   </li>
                 )}
               </ul>

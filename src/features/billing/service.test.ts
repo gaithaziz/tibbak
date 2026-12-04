@@ -89,7 +89,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
   const input = (over: Partial<CollectInput> = {}): CollectInput => ({
     patientId,
     includePrevious: true,
-    discountPct: 0,
+    discountFils: 0,
     method: "cash",
     amountFils: 35_000,
     ...over,
@@ -209,11 +209,13 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
   it("refuses a discount over the member's limit on the server; allows one within it", async () => {
     await visit(patientId); // new open invoice of 35 000
     expect(discountLimitFor(rec)).toBe(10);
-    expect(await collect(rec, input({ discountPct: 11, discountReason: "x", amountFils: 1000 }))).toEqual({
-      ok: false,
-      error: "discount_over_limit",
-    });
-    expect(await collect(rec, input({ discountPct: 10, amountFils: 1000 }))).toEqual({
+    expect(await collect(rec, input({ discountFils: 3_501, discountReason: "x", amountFils: 1000 }))).toEqual(
+      {
+        ok: false,
+        error: "discount_over_limit",
+      },
+    );
+    expect(await collect(rec, input({ discountFils: 3_500, amountFils: 1000 }))).toEqual({
       ok: false,
       error: "discount_reason_required",
     });
@@ -225,7 +227,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     // 10% of 35 000 = 3 500 → 31 500 to pay.
     const ok = await collect(
       rec,
-      input({ discountPct: 10, discountReason: "عميل دائم", amountFils: 31_500 }),
+      input({ discountFils: 3_500, discountReason: "عميل دائم", amountFils: 31_500 }),
     );
     expect(ok).toMatchObject({ ok: true, paidFils: 31_500, remainingFils: 0 });
     const [inv] = await owner
@@ -245,7 +247,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     expect(discountLimitFor(own)).toBe(100);
     await visit(patientId);
     expect(
-      await collect(acc, input({ discountPct: 50, discountReason: "إعفاء", amountFils: 17_500 })),
+      await collect(acc, input({ discountFils: 17_500, discountReason: "إعفاء", amountFils: 17_500 })),
     ).toMatchObject({ ok: true });
     await expect(collect(actor("doc", "doctor"), input())).rejects.toBeInstanceOf(ForbiddenError);
     await expect(
@@ -258,15 +260,76 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     const c = await as(clinicA, (tx) => getCollection(tx, rec, patient2));
     expect(c?.current?.outstandingFils).toBe(70_000);
     expect(c?.previousOutstandingFils).toBe(35_000);
-    // 10% of this visit only (3 500), not of the whole 70 000.
+    // 10% of this visit only (3 500), not of the whole 70 000: 3 501 is over the receptionist's limit.
+    expect(
+      await collect(rec, {
+        ...input({ patientId: patient2 }),
+        includePrevious: false,
+        discountFils: 3_501,
+        discountReason: "x",
+        amountFils: 31_499,
+      }),
+    ).toEqual({ ok: false, error: "discount_over_limit" });
     const r = await collect(rec, {
       ...input({ patientId: patient2 }),
       includePrevious: false,
-      discountPct: 10,
+      discountFils: 3_500,
       discountReason: "x",
       amountFils: 31_500,
     });
     expect(r).toMatchObject({ ok: true, remainingFils: 35_000 });
+  });
+
+  it("the owner can take part and forgive the rest, or forgive it all with no payment", async () => {
+    // patient2 still owes 35 000 from the earlier visit.
+    expect(await as(clinicA, (tx) => patientBalance(tx, patient2))).toBe(35_000);
+    // A receptionist can't forgive 15 000 of 35 000 (over 10%).
+    expect(
+      await collect(
+        rec,
+        input({ patientId: patient2, discountFils: 15_000, discountReason: "x", amountFils: 20_000 }),
+      ),
+    ).toEqual({ ok: false, error: "discount_over_limit" });
+    const part = await collect(
+      own,
+      input({ patientId: patient2, discountFils: 15_000, discountReason: "ظرف خاص", amountFils: 20_000 }),
+    );
+    expect(part).toMatchObject({ ok: true, paidFils: 20_000, remainingFils: 0 });
+    expect(await as(clinicA, (tx) => patientBalance(tx, patient2))).toBe(0);
+
+    // A new visit forgiven in full: the bill closes and no payment is recorded.
+    await visit(patient2);
+    expect(await collect(rec, input({ patientId: patient2, amountFils: 0 }))).toEqual({
+      ok: false,
+      error: "invalid_amount",
+    });
+    const all = await collect(
+      own,
+      input({ patientId: patient2, discountFils: 35_000, discountReason: "مجانًا", amountFils: 0 }),
+    );
+    expect(all).toEqual({ ok: true, paidFils: 0, remainingFils: 0, receiptPaymentId: null });
+    const [inv] = await owner
+      .select()
+      .from(invoices)
+      .where(sql`patient_id = ${patient2}`)
+      .orderBy(sql`number desc`)
+      .limit(1);
+    expect(inv).toMatchObject({ status: "paid", totalFils: 0, discountFils: 35_000, paidFils: 0 });
+    expect(
+      await owner
+        .select()
+        .from(payments)
+        .where(sql`invoice_id = ${inv.id}`),
+    ).toHaveLength(0);
+    // A discount bigger than what's owed is refused.
+    await visit(patient2);
+    expect(
+      await collect(
+        own,
+        input({ patientId: patient2, discountFils: 35_001, discountReason: "x", amountFils: 0 }),
+      ),
+    ).toEqual({ ok: false, error: "invalid_amount" });
+    await collect(own, input({ patientId: patient2, amountFils: 35_000 }));
   });
 
   it("closes the cash box once, with the difference audited; no payments after closing", async () => {
@@ -369,24 +432,41 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
   it("builds a receipt for a payment (collectors only) and audits the view", async () => {
     await visit(patientId);
     const paid = await collect(rec, input({ amountFils: 12_000 }));
-    if (!paid.ok) throw new Error("setup");
-    const receipt = await as(clinicA, (tx) => getReceipt(tx, rec, paid.receiptPaymentId));
+    if (!paid.ok || !paid.receiptPaymentId) throw new Error("setup");
+    const paymentId: string = paid.receiptPaymentId;
+    const receipt = await as(clinicA, (tx) => getReceipt(tx, rec, paymentId));
     expect(receipt).toMatchObject({
       amountFils: 12_000,
       method: "cash",
     });
-    expect(receipt!.invoicePaidFils).toBeGreaterThanOrEqual(12_000);
+    expect(receipt!.invoiceNumbers.length).toBe(1);
     expect(receipt?.items.length).toBeGreaterThan(0);
     await expect(
-      as(clinicA, (tx) => getReceipt(tx, actor("doc", "doctor"), paid.receiptPaymentId)),
+      as(clinicA, (tx) => getReceipt(tx, actor("doc", "doctor"), paymentId)),
     ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(
-      await as(clinicB, (tx) => getReceipt(tx, actor("own", "owner", clinicB), paid.receiptPaymentId)),
-    ).toBeNull();
+    expect(await as(clinicB, (tx) => getReceipt(tx, actor("own", "owner", clinicB), paymentId))).toBeNull();
     const views = await owner
       .select()
       .from(auditLog)
       .where(sql`action = 'payment.receipt.view' and entity_id = ${paid.receiptPaymentId}`);
     expect(views).toHaveLength(1);
+
+    // One payment spread over two invoices gives one receipt for the whole amount.
+    await owner.insert(invoices).values({
+      clinicId: clinicA,
+      patientId,
+      number: 900,
+      subtotalFils: 5_000,
+      totalFils: 5_000,
+      issuedAt: new Date(Date.UTC(2020, 0, 1)),
+    });
+    const owed = await as(clinicA, (tx) => patientBalance(tx, patientId));
+    const both = await collect(rec, input({ amountFils: owed }));
+    if (!both.ok || !both.receiptPaymentId) throw new Error("setup");
+    const whole = both.receiptPaymentId;
+    const r2 = await as(clinicA, (tx) => getReceipt(tx, rec, whole));
+    expect(r2).toMatchObject({ amountFils: owed, remainingFils: 0 });
+    expect(r2!.invoiceNumbers).toHaveLength(2);
+    expect(r2!.invoiceNumbers).toContain(900);
   });
 });

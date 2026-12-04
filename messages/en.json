@@ -763,10 +763,8 @@
     "close": "Close",
     "loading": "Loading…",
     "nothingOwed": "This patient owes nothing.",
-    "invoiceNo": "Invoice",
-    "previousBalance": "Previous balance",
+    "previousBalance": "Earlier balance",
     "discount": "Discount",
-    "discountPct": "Discount % (up to {max})",
     "discountReason": "Reason for the discount",
     "total": "To pay",
     "method": "Payment method",
@@ -776,13 +774,33 @@
       "cliq": "CliQ",
       "insurance": "Insurance"
     },
-    "payNow": "Paid now",
-    "received": "Amount received",
+    "payNow": "Paying now",
+    "received": "Cash handed over",
     "change": "Change to give back",
-    "partial": "The remaining {amount} is recorded as the patient's debt.",
-    "done": "Payment collected",
-    "debtLeft": "Still owed: {amount}",
     "balanceOwed": "Owed by the patient",
+    "whatTitle": "What is being paid?",
+    "scope": {
+      "visit": "This visit",
+      "all": "Everything owed"
+    },
+    "partPaid": "Price {price}, part paid earlier",
+    "forgiven": "Forgiven",
+    "addDiscount": "Add a discount",
+    "discountLimit": "up to {max}% ({amount})",
+    "discountUnit": "Discount type",
+    "units": {
+      "jd": "JD",
+      "pct": "%"
+    },
+    "removeDiscount": "Remove",
+    "optional": "Optional",
+    "forgive": "Forgive the rest ({amount})",
+    "forgiveHint": "The patient won't owe it; it's recorded as a discount.",
+    "reasonExample": "e.g. regular patient, special case",
+    "leftAfter": "The patient will still owe {amount}",
+    "settled": "Nothing will be left to pay.",
+    "collectAmount": "Collect {amount}",
+    "forgiveAll": "Forgive it",
     "errors": {
       "forbidden": "You don't have permission for this action.",
       "signed_out": "Your session ended. Sign in again.",
@@ -794,7 +812,9 @@
       "discount_reason_required": "Enter the reason for the discount.",
       "cash_box_closed": "Today's cash box is closed. Payments can't be taken after closing.",
       "no_branch": "There is no branch.",
-      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "invalid_discount": "Enter the discount as a number.",
+      "discount_over_due": "The discount is more than what's due."
     },
     "void": {
       "start": "Void invoice {n}",
@@ -986,7 +1006,8 @@
     "print": "Print receipt",
     "sendWhatsapp": "Send on WhatsApp",
     "done": "Done",
-    "whatsapp": "Hello {patient}, we received {amount} at {clinic} on {date} (invoice {invoice}). Thank you."
+    "whatsapp": "Hello {patient}, we received {amount} at {clinic} on {date} (invoice {invoice}). Thank you.",
+    "paidBefore": "Paid earlier"
   },
   "QuickSearch": {
     "placeholder": "Find a patient",
