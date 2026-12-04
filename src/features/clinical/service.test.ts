@@ -17,6 +17,14 @@ import {
   visits,
 } from "@/server/db/schema";
 import { storageUsedBytes } from "@/features/subscription/storage-use";
+import {
+  folderOf,
+  listFolders,
+  moveFile,
+  saveFolder,
+  setFolderHidden,
+  moveFolder,
+} from "@/features/files/folders";
 import { uuidv7 } from "@/server/db/uuid";
 import { rememberGrants } from "@/server/permissions/custom-grants";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -133,6 +141,7 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     );
     await owner.execute(sql`delete from orders where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.execute(sql`delete from files where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from file_folders where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.execute(
       sql`delete from clinical_notes where clinic_id in (${clinicA}, ${clinicB}) and amends_note_id is not null`,
     );
@@ -449,6 +458,128 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     // Another clinic's files never count.
     expect(await as(clinicB, (tx) => storageUsedBytes(tx))).toBe(beforeB);
     await owner.execute(sql`delete from files where storage_key like ${`use-%-${clinicA}`}`);
+  });
+
+  it("gives each clinic its own folders, starting with one per kind; only the owner changes them", async () => {
+    const start = await as(clinicA, (tx) => listFolders(tx, own));
+    expect(start.map((f) => f.preset)).toEqual(["xray", "photo", "consent", "pdf", "other"]);
+    // The other clinic has its own, separate list.
+    const other = await as(clinicB, (tx) => listFolders(tx, { ...own, clinicId: clinicB }));
+    expect(other.map((f) => f.id).some((id) => start.some((s) => s.id === id))).toBe(false);
+
+    // A doctor may read the list (Files tab) but not change it.
+    expect(await as(clinicA, (tx) => listFolders(tx, docA))).toHaveLength(5);
+    await expect(as(clinicA, (tx) => saveFolder(tx, docA, { name: "تقارير" }))).rejects.toThrow(
+      ForbiddenError,
+    );
+    await expect(as(clinicA, (tx) => saveFolder(tx, rec, { name: "تقارير" }))).rejects.toThrow(
+      ForbiddenError,
+    );
+
+    const added = await as(clinicA, (tx) => saveFolder(tx, own, { name: "  تقارير   المختبر " }));
+    if (!added.ok) throw new Error("setup");
+    expect(await as(clinicA, (tx) => saveFolder(tx, own, { name: "   " }))).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    await as(clinicA, (tx) => saveFolder(tx, own, { id: start[0].id, name: "صور الأشعة" }));
+    await as(clinicA, (tx) => moveFolder(tx, own, added.id, "up"));
+    const now = await as(clinicA, (tx) => listFolders(tx, own));
+    expect(now.map((f) => f.name ?? f.preset)).toEqual([
+      "صور الأشعة",
+      "photo",
+      "consent",
+      "pdf",
+      "تقارير المختبر",
+      "other",
+    ]);
+  });
+
+  it("uploads into a chosen folder, moves files between shown folders, and keeps files when a folder is hidden", async () => {
+    const folders = await as(clinicA, (tx) => listFolders(tx, own));
+    const lab = folders.find((f) => f.name === "تقارير المختبر")!;
+    const photos = folders.find((f) => f.preset === "photo")!;
+    const up = await as(clinicA, (tx) =>
+      requestUpload(tx, own, {
+        patientId: p1,
+        kind: "xray",
+        folderId: lab.id,
+        mime: "image/png",
+        sizeBytes: 700,
+      }),
+    );
+    if (!up.ok) throw new Error("setup");
+    // The kind comes from the folder (a clinic folder is "other"), never from what the browser claimed.
+    expect(up.storageKey).toBe(`clinics/${clinicA}/patients/${p1}/other/${up.fileId}.png`);
+    const [row] = await owner
+      .select()
+      .from(files)
+      .where(sql`id = ${up.fileId}`);
+    expect(row.folderId).toBe(lab.id);
+    expect(folderOf(row, folders)).toBe(lab.id);
+    // An older file with no folder shows in its kind's starting folder.
+    expect(folderOf({ folderId: null, kind: "photo" }, folders)).toBe(photos.id);
+
+    // Moving: anyone who may write the record; a receptionist may not.
+    await expect(as(clinicA, (tx) => moveFile(tx, rec, up.fileId, photos.id))).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(await as(clinicA, (tx) => moveFile(tx, docA, up.fileId, photos.id))).toEqual({
+      ok: true,
+      id: up.fileId,
+    });
+
+    // Hidden: no uploads or moves into it, but files already there stay in it.
+    await as(clinicA, (tx) => moveFile(tx, own, up.fileId, lab.id));
+    await as(clinicA, (tx) => setFolderHidden(tx, own, lab.id, true));
+    expect(
+      await as(clinicA, (tx) =>
+        requestUpload(tx, own, {
+          patientId: p1,
+          kind: "pdf",
+          folderId: lab.id,
+          mime: "application/pdf",
+          sizeBytes: 5,
+        }),
+      ),
+    ).toEqual({ ok: false, error: "not_found" });
+    expect(await as(clinicA, (tx) => moveFile(tx, own, up.fileId, lab.id))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    const after = await as(clinicA, (tx) => listFolders(tx, own));
+    expect(after.find((f) => f.id === lab.id)?.hidden).toBe(true);
+    const [still] = await owner
+      .select()
+      .from(files)
+      .where(sql`id = ${up.fileId}`);
+    expect(folderOf(still, after)).toBe(lab.id);
+    await as(clinicA, (tx) => setFolderHidden(tx, own, lab.id, false));
+
+    // Another clinic's folder can never be used.
+    const otherFolder = (await as(clinicB, (tx) => listFolders(tx, { ...own, clinicId: clinicB })))[0];
+    expect(
+      await as(clinicA, (tx) =>
+        requestUpload(tx, own, {
+          patientId: p1,
+          kind: "photo",
+          folderId: otherFolder.id,
+          mime: "image/png",
+          sizeBytes: 5,
+        }),
+      ),
+    ).toEqual({ ok: false, error: "not_found" });
+    await owner.execute(sql`delete from files where id = ${up.fileId}`);
+  });
+
+  it("never hides the last shown folder", async () => {
+    const folders = await as(clinicB, (tx) => listFolders(tx, { ...own, clinicId: clinicB }));
+    const ownB = { ...own, clinicId: clinicB };
+    for (const f of folders.slice(1)) await as(clinicB, (tx) => setFolderHidden(tx, ownB, f.id, true));
+    await expect(as(clinicB, (tx) => setFolderHidden(tx, ownB, folders[0].id, true))).rejects.toThrow(
+      "last_folder",
+    );
+    expect((await as(clinicB, (tx) => listFolders(tx, ownB))).filter((f) => !f.hidden)).toHaveLength(1);
   });
 
   it("puts each new patient file in its clinic's, patient's and kind's folder", async () => {

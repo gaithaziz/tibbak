@@ -532,6 +532,28 @@
     "branches": {
       "title": "Branches",
       "hint": "Addresses, phones and more branches on Pro"
+    },
+    "files": {
+      "title": "File folders",
+      "hint": "The folders patient files are kept in, their names and order",
+      "back": "Settings",
+      "intro": "Each patient's files show in the Files tab sorted into these folders. Rename them, change their order or add one. Hiding a folder takes it off the upload buttons; its files stay in it.",
+      "shown": "Folders",
+      "name": "Folder name",
+      "save": "Save",
+      "hide": "Hide",
+      "show": "Show",
+      "up": "Move {name} up",
+      "down": "Move {name} down",
+      "newFolder": "New folder",
+      "example": "e.g. Lab reports",
+      "add": "Add",
+      "hiddenTitle": "Hidden folders",
+      "hiddenHint": "Not on the upload buttons; their files stay in them.",
+      "errors": {
+        "invalid": "Couldn't save. A name is 1 to 40 characters, and up to 40 folders.",
+        "lastFolder": "At least one folder must stay shown."
+      }
     }
   },
   "Appointments": {
@@ -878,7 +900,9 @@
         "consent": "Consents",
         "pdf": "PDF files",
         "other": "Other"
-      }
+      },
+      "moveTo": "Move to folder",
+      "moveFailed": "Couldn't move the file."
     },
     "upload": {
       "uploading": "Uploading…",
@@ -1840,6 +1864,12 @@
         "signed_out": "Your session ended. Sign in again.",
         "unknown": "Couldn't save. Try again."
       }
+    },
+    "monthNav": {
+      "label": "Move between months",
+      "prev": "Previous month",
+      "next": "Next month",
+      "current": "This month"
     }
   },
   "Book": {

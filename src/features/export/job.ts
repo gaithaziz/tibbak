@@ -23,6 +23,7 @@ export const EXPORT_TABLES = [
   "tracked_measurements",
   "dental_chart_entries",
   "dental_conditions",
+  "file_folders",
   "treatment_plans",
   "plan_items",
   "orders",

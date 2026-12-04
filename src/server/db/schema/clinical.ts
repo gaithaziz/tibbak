@@ -365,6 +365,34 @@ export const planItems = pgTable(
 );
 
 export type FileKind = "xray" | "photo" | "pdf" | "consent" | "other";
+export const FILE_KINDS: FileKind[] = ["xray", "photo", "consent", "pdf", "other"];
+
+/**
+ * A clinic's own folders for patient files, managed by the owner (Settings › File folders): rename, reorder, add,
+ * hide. A clinic starts with one folder per file kind (`preset`), written the first time the list is read; a preset
+ * folder shows in the reader's language until someone names it. Hiding a folder takes it off the upload buttons; its
+ * files stay in it. Folders are display only: storage keys never contain a folder or its name.
+ */
+export const fileFolders = pgTable(
+  "file_folders",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    preset: text("preset").$type<FileKind>(),
+    name: text("name"),
+    sort: integer("sort").notNull().default(0),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [
+    index("file_folders_clinic_idx").on(t.clinicId),
+    unique("file_folders_preset_uq").on(t.clinicId, t.preset),
+    tenantIsolation(),
+  ],
+);
 
 /** Metadata for a file in object storage. `uploadedAt` stays null until the upload is confirmed. */
 export const files = pgTable(
@@ -376,6 +404,9 @@ export const files = pgTable(
       .references(() => clinics.id),
     patientId: uuid("patient_id").references(() => patients.id),
     kind: text("kind").$type<FileKind>().notNull(),
+    /** The clinic's folder it is filed in; null = the preset folder of its `kind` (files from before folders, X-rays
+     * from the Teeth tab, order results, progress photos). */
+    folderId: uuid("folder_id").references(() => fileFolders.id),
     storageKey: text("storage_key").notNull(),
     mime: text("mime").notNull(),
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),

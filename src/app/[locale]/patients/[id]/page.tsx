@@ -16,6 +16,7 @@ import { listPrescriptions } from "@/features/prescriptions/service";
 import { listFindings } from "@/features/body/service";
 import { listPhotos } from "@/features/body/photos";
 import { RecordView } from "@/features/clinical/record-view";
+import { listFolders } from "@/features/files/folders";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
@@ -95,6 +96,7 @@ async function Record({
               : null,
             findings: tab === "body" ? await listFindings(tx, actor, patientId.data) : null,
             photos: tab === "photos" ? await listPhotos(tx, actor, patientId.data) : null,
+            folders: tab === "files" ? await listFolders(tx, actor) : null,
             prescriptions:
               tab === "prescriptions" ? await listPrescriptions(tx, actor, patientId.data) : null,
             exercises:
@@ -150,6 +152,7 @@ async function Record({
             forms={data.forms}
             findings={data.findings?.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) ?? null}
             photos={data.photos}
+            folders={data.folders}
             prescriptions={data.prescriptions}
             exercises={data.exercises}
             clinicName={locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr}

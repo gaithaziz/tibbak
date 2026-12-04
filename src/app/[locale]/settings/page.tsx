@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { can } from "@/server/permissions/can";
 
 const GROUPS = [
-  { group: "clinic", keys: ["clinic", "branches", "hours", "calendar"] },
+  { group: "clinic", keys: ["clinic", "branches", "hours", "calendar", "files"] },
   { group: "offer", keys: ["services", "booking", "reminders"] },
   { group: "people", keys: ["team", "roles", "plan", "export"] },
 ] as const;

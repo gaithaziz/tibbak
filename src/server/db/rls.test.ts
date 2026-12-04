@@ -13,6 +13,7 @@ import {
   clinicRoles,
   practitionerShares,
   dentalConditions,
+  fileFolders,
   branches,
   cashBoxes,
   clinicalNotes,
@@ -567,5 +568,15 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.execute(sql`delete from dental_conditions where clinic_id = ${clinicA}`);
+  });
+
+  it("keeps a clinic's file folders to itself", async () => {
+    await owner.insert(fileFolders).values({ clinicId: clinicA, name: "تقارير" });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(fileFolders))).toHaveLength(0);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(fileFolders))).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicB, (tx) => tx.insert(fileFolders).values({ clinicId: clinicA, name: "x" })),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from file_folders where clinic_id = ${clinicA}`);
   });
 });

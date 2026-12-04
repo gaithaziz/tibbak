@@ -87,6 +87,7 @@ const uploadInput = z.object({
   originalName: z.string().max(200).nullish(),
   region: z.string().max(40).nullish(),
   tooth: z.string().trim().min(1).max(40).nullish(),
+  folderId: z.uuid().nullish(),
 });
 
 /** Step 1: permission + limits, then a short-lived signed PUT URL. */

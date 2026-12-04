@@ -30,6 +30,7 @@ export function UploadButton({
   patientId,
   orderId,
   kind,
+  folderId,
   region,
   tooth,
   label,
@@ -38,6 +39,8 @@ export function UploadButton({
   patientId: string;
   orderId?: string;
   kind: Kind;
+  /** The clinic folder it goes in (Files tab); the server takes the kind from the folder. */
+  folderId?: string;
   /** Body region for a progress photo. */
   region?: string | null;
   /** The tooth or area an X-ray is of, as written in the dental record. */
@@ -67,6 +70,7 @@ export function UploadButton({
         originalName: picked.name,
         region: region ?? null,
         tooth: tooth ?? null,
+        folderId: folderId ?? null,
       });
       if (!req.ok || !("uploadUrl" in req)) return setError(t(`errors.${req.ok ? "unknown" : req.error}`));
       const put = await fetch(req.uploadUrl, {
