@@ -22,7 +22,8 @@ export async function getCollectionAction(patientId: unknown) {
 const collectInput = z.object({
   patientId: z.uuid(),
   includePrevious: z.boolean(),
-  discountPct: z.number().int().min(0).max(100),
+  /** Discount in fils, already worked out by the dialog (it may be typed as an amount or a percentage). */
+  discountFils: z.number().int().min(0),
   discountReason: z.string().trim().max(200).nullish(),
   method: z.enum(["cash", "card", "cliq", "insurance"]),
   /** JD typed by staff, e.g. "31.5" or "٣١٫٥". */

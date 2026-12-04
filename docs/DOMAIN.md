@@ -188,7 +188,8 @@ Clinic settings: on/off; which services and practitioners are bookable; minimum 
 ## Money and time
 
 - **Money**: integer **fils** (`bigint`), 1 JD = 1000 fils. Never floats. Shown as `٣٥ د.أ` (fils shown only when non-zero: `٣٥٫٥٠٠ د.أ`). Prices are **tax-inclusive**. Store the tax portion on the invoice once the accountant confirms the rule (PLAN §10–11, `TODO(legal)`).
-- **Discounts** need `payments.discount` and stay within the member's limit. Each one is audited with the amount and reason.
+- **Discounts** need `payments.discount` and stay within the member's limit, a percentage of what is being collected (this visit, or everything owed); staff may type them as an amount or a percentage, the server checks the amount. «Forgive the rest» is a discount equal to the unpaid part, so it follows the same limit (owner and accountant: no limit); with nothing paid it closes the bill with no payment. Discounts are spread over the open invoices oldest first, like payments. Each one is audited with the amount and reason.
+- **Receipts** cover one collection: a payment spread over several invoices is one receipt (its rows share the patient, the person and the time).
 - **Time**: store `timestamptz` in UTC. Display and schedule in the branch timezone (`Asia/Amman`). Use the tz database, never fixed offsets. Working hours are local wall-clock times.
 - **Phones**: store E.164 (`+962791234567`), display local format (`0791 234 567`), search by the last 9 digits.
 

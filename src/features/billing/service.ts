@@ -265,14 +265,16 @@ export async function getCollection(tx: Tx, a: Actor, patientId: string) {
 export type CollectInput = {
   patientId: string;
   includePrevious: boolean;
-  discountPct: number;
+  /** Discount in fils, off what is being collected (this visit, or the whole balance). 0 = none. */
+  discountFils: number;
   discountReason?: string | null;
   method: PaymentMethod;
+  /** May be 0 only with a discount: the whole amount forgiven, nothing paid. */
   amountFils: number;
 };
 
 export type CollectResult =
-  | { ok: true; paidFils: number; remainingFils: number; receiptPaymentId: string }
+  | { ok: true; paidFils: number; remainingFils: number; receiptPaymentId: string | null }
   | {
       ok: false;
       error:
@@ -298,7 +300,12 @@ export async function getOrCreateCashBox(tx: Tx, clinicId: string, dateKey: stri
   return box ?? null;
 }
 
-/** Takes a payment. Discounts are limited per member and audited with amount and reason. */
+/**
+ * Takes a payment, with an optional discount given as an amount (the dialog may type it as a percentage). The limit
+ * is checked here: a discount may not exceed the member's percentage of what is being collected. A discount can
+ * cover the whole rest ("forgive the rest"), and with nothing paid it closes the bill with no payment row. Discounts
+ * are spread over the open invoices oldest first, like payments, and audited with the amount and reason.
+ */
 export async function collectPayment(
   tx: Tx,
   a: Actor,
@@ -310,11 +317,21 @@ export async function collectPayment(
   const current = list.at(-1);
   if (!current) return { ok: false, error: "no_invoice" };
 
-  if (input.discountPct > 0) {
+  // "This visit only" touches the newest invoice alone; "everything" all open ones.
+  const scope = input.includePrevious ? list : [current];
+  const basis = input.includePrevious ? list.reduce((s, i) => s + i.outstandingFils, 0) : visitShare(current);
+  const owed = list.reduce((s, i) => s + i.outstandingFils, 0);
+  const discount = input.discountFils;
+  if (!Number.isInteger(discount) || discount < 0 || discount > basis)
+    return { ok: false, error: "invalid_amount" };
+  if (!Number.isInteger(input.amountFils) || input.amountFils < 0 || input.amountFils > owed - discount)
+    return { ok: false, error: "invalid_amount" };
+  if (input.amountFils === 0 && discount === 0) return { ok: false, error: "invalid_amount" };
+
+  if (discount > 0) {
     if (!grantOf(asMember(a), "payments.discount")) throw new ForbiddenError();
-    if (!can(asMember(a), "payments.discount", { mode: "write", percent: input.discountPct })) {
+    if (discount > discountFor(basis, discountLimitFor(a)))
       return { ok: false, error: "discount_over_limit" };
-    }
     if (!input.discountReason?.trim()) return { ok: false, error: "discount_reason_required" };
   }
 
@@ -322,73 +339,77 @@ export async function collectPayment(
   if (!box) return { ok: false, error: "no_branch" };
   if (box.closedAt) return { ok: false, error: "cash_box_closed" };
 
-  // The discount is a percentage of what is being collected: this visit, or the whole balance.
-  let discount = 0;
-  if (input.discountPct > 0) {
-    const basis = input.includePrevious ? current.outstandingFils : visitShare(current);
-    discount = discountFor(basis, input.discountPct);
-    if (discount > 0) {
-      const newDiscount = current.discountFils + discount;
+  if (discount > 0) {
+    // Within "this visit", the share is capped at the newest invoice's outstanding, so it always fits.
+    const spread = allocate(
+      scope.map((i) => ({ id: i.id, outstandingFils: i.outstandingFils })),
+      discount,
+    )!;
+    const why = input.discountReason!.trim().slice(0, 200);
+    for (const d of spread) {
+      const inv = list.find((i) => i.id === d.id)!;
+      inv.discountFils += d.amountFils;
+      inv.totalFils = invoiceTotal(inv.subtotalFils, inv.discountFils);
+      inv.outstandingFils -= d.amountFils;
       await tx
         .update(invoices)
-        .set({ discountFils: newDiscount, totalFils: invoiceTotal(current.subtotalFils, newDiscount) })
-        .where(eq(invoices.id, current.id));
-      current.outstandingFils -= discount;
-      current.totalFils -= discount;
-      current.discountFils = newDiscount;
+        .set({
+          discountFils: inv.discountFils,
+          totalFils: inv.totalFils,
+          status: statusAfterPayment(inv.totalFils, inv.paidFils),
+        })
+        .where(eq(invoices.id, inv.id));
       await audit(tx, {
         ...base(a),
         action: "payment.discount",
         entity: "invoice",
-        entityId: current.id,
+        entityId: inv.id,
         patientId: input.patientId,
-        reason: `${input.discountPct}% = ${discount} fils: ${input.discountReason!.trim().slice(0, 200)}`,
+        reason: `${d.amountFils} fils of ${basis}: ${why}`,
       });
     }
   }
 
-  const targets = list.map((i) => ({
-    id: i.id,
-    outstandingFils: i.outstandingFils,
-  }));
-  const allocations = allocate(targets, input.amountFils);
-  if (!allocations) return { ok: false, error: "invalid_amount" };
-
-  let lastPaymentId = "";
-  for (const al of allocations) {
-    const inv = list.find((i) => i.id === al.id)!;
-    const paid = inv.paidFils + al.amountFils;
-    const [p] = await tx
-      .insert(payments)
-      .values({
-        clinicId: a.clinicId,
-        invoiceId: al.id,
+  let lastPaymentId: string | null = null;
+  if (input.amountFils > 0) {
+    const allocations = allocate(
+      list.map((i) => ({ id: i.id, outstandingFils: i.outstandingFils })),
+      input.amountFils,
+    );
+    if (!allocations) return { ok: false, error: "invalid_amount" };
+    for (const al of allocations) {
+      const inv = list.find((i) => i.id === al.id)!;
+      const paid = inv.paidFils + al.amountFils;
+      const [p] = await tx
+        .insert(payments)
+        .values({
+          clinicId: a.clinicId,
+          invoiceId: al.id,
+          patientId: input.patientId,
+          amountFils: al.amountFils,
+          method: input.method,
+          receivedBy: a.memberId,
+          cashBoxId: box.id,
+        })
+        .returning({ id: payments.id });
+      lastPaymentId = p.id;
+      await tx
+        .update(invoices)
+        .set({ paidFils: paid, status: statusAfterPayment(inv.totalFils, paid) })
+        .where(eq(invoices.id, al.id));
+      await audit(tx, {
+        ...base(a),
+        action: "payment.collect",
+        entity: "payment",
+        entityId: p.id,
         patientId: input.patientId,
-        amountFils: al.amountFils,
-        method: input.method,
-        receivedBy: a.memberId,
-        cashBoxId: box.id,
-      })
-      .returning({ id: payments.id });
-    lastPaymentId = p.id;
-    await tx
-      .update(invoices)
-      .set({ paidFils: paid, status: statusAfterPayment(inv.totalFils, paid) })
-      .where(eq(invoices.id, al.id));
-    await audit(tx, {
-      ...base(a),
-      action: "payment.collect",
-      entity: "payment",
-      entityId: p.id,
-      patientId: input.patientId,
-    });
+      });
+    }
   }
-  const remaining = targets.reduce((s, t) => s + t.outstandingFils, 0) - input.amountFils;
-  const stillOwed = await patientBalance(tx, input.patientId);
   return {
     ok: true,
     paidFils: input.amountFils,
-    remainingFils: stillOwed || Math.max(0, remaining),
+    remainingFils: await patientBalance(tx, input.patientId),
     receiptPaymentId: lastPaymentId,
   };
 }
@@ -527,40 +548,59 @@ export async function listOpenInvoices(tx: Tx, a: Actor, patientId: string) {
 
 export type Receipt = {
   paymentId: string;
+  /** Everything taken in this one collection (it may have been spread over several invoices). */
   amountFils: number;
   method: PaymentMethod;
   receivedAt: Date;
-  invoiceNumber: number;
-  invoiceTotalFils: number;
-  invoiceDiscountFils: number;
-  invoicePaidFils: number;
-  invoiceStatus: (typeof invoices.$inferSelect)["status"];
+  invoiceNumbers: number[];
+  /** Discounts on those invoices, and what is still owed on them. */
+  discountFils: number;
+  /** Paid on those invoices before this collection, so the receipt's lines add up. */
+  paidBeforeFils: number;
+  remainingFils: number;
   patient: { id: string; nameAr: string; nameEn: string | null; phone: string; whatsappOptIn: boolean };
   receivedByName: string;
   items: { description: string; qty: number; unitPriceFils: number }[];
 };
 
-/** What the printed or WhatsApp receipt shows for one payment. Needs `payments.collect`; the view is audited. */
+/**
+ * What the printed or WhatsApp receipt shows for one collection. Needs `payments.collect`; the view is audited. A
+ * collection spread over several invoices writes one payment per invoice in one transaction, so they share the
+ * patient, the person and `received_at` (the transaction's time): the receipt gathers them all.
+ */
 export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<Receipt | null> {
   if (!can(asMember(a), "payments.collect", { mode: "read" })) throw new ForbiddenError();
   const [row] = await tx
-    .select({
-      payment: payments,
-      invoice: invoices,
-      patient: patients,
-      receivedByName: users.name,
-    })
+    .select({ payment: payments, patient: patients, receivedByName: users.name })
     .from(payments)
-    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
     .innerJoin(patients, eq(patients.id, payments.patientId))
     .innerJoin(members, eq(members.id, payments.receivedBy))
     .innerJoin(users, eq(users.id, members.userId))
     .where(eq(payments.id, paymentId));
   if (!row) return null;
+  const group = await tx
+    .select({ payment: payments, invoice: invoices })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .where(
+      and(
+        eq(payments.patientId, row.payment.patientId),
+        eq(payments.receivedBy, row.payment.receivedBy),
+        // Compared in SQL: a JS Date would drop the microseconds Postgres keeps.
+        sql`${payments.receivedAt} = (select received_at from payments where id = ${paymentId})`,
+      ),
+    )
+    .orderBy(asc(invoices.number));
+  const invs = [...new Map(group.map((g) => [g.invoice.id, g.invoice])).values()];
   const items = await tx
     .select()
     .from(invoiceItems)
-    .where(eq(invoiceItems.invoiceId, row.invoice.id))
+    .where(
+      inArray(
+        invoiceItems.invoiceId,
+        invs.map((i) => i.id),
+      ),
+    )
     .orderBy(asc(invoiceItems.createdAt));
   await audit(tx, {
     ...base(a),
@@ -569,16 +609,17 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     entityId: paymentId,
     patientId: row.patient.id,
   });
+  const amountFils = group.reduce((s, g) => s + g.payment.amountFils, 0);
   return {
     paymentId,
-    amountFils: row.payment.amountFils,
+    amountFils,
     method: row.payment.method,
     receivedAt: row.payment.receivedAt,
-    invoiceNumber: row.invoice.number,
-    invoiceTotalFils: row.invoice.totalFils,
-    invoiceDiscountFils: row.invoice.discountFils,
-    invoicePaidFils: row.invoice.paidFils,
-    invoiceStatus: row.invoice.status,
+    invoiceNumbers: invs.map((i) => i.number),
+    discountFils: invs.reduce((s, i) => s + i.discountFils, 0),
+    // Payments made after this one count here too; a receipt is normally opened right after collecting.
+    paidBeforeFils: invs.reduce((s, i) => s + i.paidFils, 0) - amountFils,
+    remainingFils: invs.reduce((s, i) => s + (i.status === "void" ? 0 : i.totalFils - i.paidFils), 0),
     patient: {
       id: row.patient.id,
       nameAr: row.patient.nameAr,
