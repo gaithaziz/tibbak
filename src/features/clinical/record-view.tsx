@@ -29,8 +29,8 @@ import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-con
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
-
-const FILE_KIND_ORDER = ["xray", "photo", "consent", "pdf", "other"] as const;
+import { MoveFileSelect } from "@/features/files/move-file";
+import { folderOf, type Folder } from "@/features/files/folders";
 
 type Record = NonNullable<Awaited<ReturnType<typeof getRecord>>>;
 const secondary =
@@ -42,6 +42,7 @@ export async function RecordView({
   locale,
   memberId,
   canWrite,
+  folders,
   summary,
   canUpload,
   canSeeResults,
@@ -85,6 +86,8 @@ export async function RecordView({
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
   findings: (Omit<FindingEntry, "createdAt"> & { createdAt: string })[] | null;
   photos: PhotoRow[] | null;
+  /** The clinic's file folders, in order (Files tab). */
+  folders: Folder[] | null;
   prescriptions: PrescriptionView[] | null;
   exercises: { assignments: AssignmentView[]; library: { id: string; name: string }[] } | null;
   clinicName: string;
@@ -103,6 +106,8 @@ export async function RecordView({
   now: Date;
 }) {
   const t = await getTranslations("Clinical");
+  const folderName = (f: Pick<Folder, "preset" | "name">) =>
+    f.name ?? t(`files.groups.${f.preset ?? "other"}`);
   const tp = await getTranslations("Patients");
   const { patient } = record;
   const alerts = patient.alerts;
@@ -405,37 +410,34 @@ export async function RecordView({
           {tab === "files" && (
             <section className="mt-5 flex flex-col gap-5">
               {canWrite && (
+                // One button per shown folder, in the clinic's order (Settings › File folders).
                 <div className="flex flex-wrap gap-2">
-                  <UploadButton
-                    patientId={patient.id}
-                    kind="xray"
-                    label={t("files.addXray")}
-                    className={secondary}
-                  />
-                  <UploadButton
-                    patientId={patient.id}
-                    kind="photo"
-                    label={t("files.addPhoto")}
-                    className={secondary}
-                  />
-                  <UploadButton
-                    patientId={patient.id}
-                    kind="consent"
-                    label={t("files.addConsent")}
-                    className={secondary}
-                  />
+                  {(folders ?? [])
+                    .filter((f) => !f.hidden)
+                    .map((f) => (
+                      <UploadButton
+                        key={f.id}
+                        patientId={patient.id}
+                        folderId={f.id}
+                        kind={f.preset ?? "other"}
+                        label={`+ ${folderName(f)}`}
+                        className={secondary}
+                      />
+                    ))}
                 </div>
               )}
               {record.files.length === 0 ? (
                 <p className="text-muted">{t("files.empty")}</p>
               ) : (
-                // One group per kind (X-rays, photos, consents…), newest first inside each, so a long record stays easy to search.
-                FILE_KIND_ORDER.filter((k) => record.files.some((f) => f.kind === k)).map((k) => {
-                  const group = record.files.filter((f) => f.kind === k);
+                // One group per folder, in the clinic's order, newest first inside each. A hidden folder still shows the
+                // files already in it.
+                (folders ?? []).map((folder) => {
+                  const group = record.files.filter((f) => folderOf(f, folders ?? []) === folder.id);
+                  if (group.length === 0) return null;
                   return (
-                    <div key={k}>
+                    <div key={folder.id}>
                       <h3 className="mb-2 text-[15px] font-semibold">
-                        {t(`files.groups.${k}`)}{" "}
+                        {folderName(folder)}{" "}
                         <span className="num font-normal text-muted">
                           ({formatNumber(group.length, locale)})
                         </span>
@@ -452,6 +454,15 @@ export async function RecordView({
                                 {Math.max(1, Math.round(f.sizeBytes / 1024))} KB
                               </span>
                             </span>
+                            {canWrite && (
+                              <MoveFileSelect
+                                fileId={f.id}
+                                current={folder.id}
+                                folders={(folders ?? [])
+                                  .filter((x) => !x.hidden || x.id === folder.id)
+                                  .map((x) => ({ id: x.id, name: folderName(x), hidden: x.hidden }))}
+                              />
+                            )}
                             <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
                           </li>
                         ))}

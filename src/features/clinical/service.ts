@@ -5,6 +5,7 @@ import {
   appointments,
   clinicalNotes,
   clinics,
+  fileFolders,
   files,
   members,
   orders,
@@ -306,6 +307,8 @@ export type UploadRequest = {
   tooth?: string | null;
   /** Body region of a progress photo (src/features/body/regions.ts). */
   region?: string | null;
+  /** The clinic folder it goes in (Files tab). Its kind then comes from the folder, not from `kind`. */
+  folderId?: string | null;
 };
 
 export type UploadResult =
@@ -313,7 +316,30 @@ export type UploadResult =
   | { ok: false; error: "unsupported_type" | "too_large" | "quota_exceeded" | "not_found" | "invalid_state" };
 
 /** Creates the file record (pending until confirmed) and its storage key. Checks the permission first. */
-export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Promise<UploadResult> {
+/** A shown (not hidden) folder of the clinic, for an upload or a move (src/features/files/folders.ts). */
+export async function shownFolder(tx: Tx, id: string) {
+  const [row] = await tx
+    .select({ id: fileFolders.id, preset: fileFolders.preset })
+    .from(fileFolders)
+    .where(and(eq(fileFolders.id, id), isNull(fileFolders.hiddenAt)));
+  return row ?? null;
+}
+
+/** The kind a file uploaded into a folder gets: the folder's own kind; a PDF elsewhere is a PDF; else "other". */
+export function kindForFolder(preset: FileKind | null, mime: string): FileKind {
+  if (mime === "application/pdf" && preset !== "xray" && preset !== "consent") return "pdf";
+  return preset ?? "other";
+}
+
+export async function requestUpload(tx: Tx, a: Actor, request: UploadRequest): Promise<UploadResult> {
+  let input = request;
+  if (request.folderId) {
+    // Order results and progress photos never come with a folder; their own tabs file them by kind.
+    if (request.orderId) return { ok: false, error: "not_found" };
+    const folder = await shownFolder(tx, request.folderId);
+    if (!folder) return { ok: false, error: "not_found" };
+    input = { ...request, kind: kindForFolder(folder.preset, request.mime), region: null };
+  }
   if (!ALLOWED_MIME.includes(input.mime)) return { ok: false, error: "unsupported_type" };
   if (
     !Number.isInteger(input.sizeBytes) ||
@@ -356,6 +382,7 @@ export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Pro
     clinicId: a.clinicId,
     patientId: input.patientId,
     kind: input.kind,
+    folderId: input.folderId ?? null,
     storageKey,
     mime: input.mime,
     sizeBytes: input.sizeBytes,
@@ -470,6 +497,7 @@ export async function getRecord(tx: Tx, a: Actor, patientId: string) {
     .select({
       id: files.id,
       kind: files.kind,
+      folderId: files.folderId,
       mime: files.mime,
       sizeBytes: files.sizeBytes,
       originalName: files.originalName,

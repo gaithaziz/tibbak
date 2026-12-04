@@ -1,11 +1,12 @@
 import type React from "react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
+import { PeriodNav } from "@/components/ui/period-nav";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatMonth, formatNumber } from "@/lib/format";
-import { addMonths } from "@/lib/tz";
+import { addMonths, dateKeyOf } from "@/lib/tz";
 import { ExpenseForm, ReceiptControl, VoidExpenseButton } from "./expense-form";
 import { AddRecurringForm, RecurringActions } from "./recurring";
 import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from "./service";
@@ -16,30 +17,23 @@ const h2 = "text-[17px] font-semibold";
 export const FINANCE_TABS = ["overview", "expenses", "debts", "reports", "shares"] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number];
 
-function MonthNav({ month, locale, tab }: { month: string; locale: Locale; tab?: FinanceTab }) {
+async function MonthNav({ month, tab }: { month: string; locale?: Locale; tab?: FinanceTab }) {
+  const t = await getTranslations("Finance.monthNav");
   const at = (k: string) => new Date(`${k}-15T12:00:00Z`);
-  const label = formatMonth(at(month), locale);
+  const thisMonth = dateKeyOf(new Date()).slice(0, 7);
   const prev = addMonths(`${month}-01`, -1).slice(0, 7);
   const next = addMonths(`${month}-01`, 1).slice(0, 7);
   const suffix = tab && tab !== "overview" ? `&tab=${tab}` : "";
+  const href = (m: string) => `/finance?month=${m}${suffix}`;
   return (
-    <nav className="flex items-center gap-2" aria-label={label}>
-      <Link
-        href={`/finance?month=${prev}${suffix}`}
-        className="rounded-button border border-line px-3 py-1.5 hover:bg-surface-2"
-        aria-label="‹"
-      >
-        <span aria-hidden>{locale === "ar" ? "›" : "‹"}</span>
-      </Link>
-      <span className="num min-w-[5rem] text-center font-medium">{label}</span>
-      <Link
-        href={`/finance?month=${next}${suffix}`}
-        className="rounded-button border border-line px-3 py-1.5 hover:bg-surface-2"
-        aria-label="›"
-      >
-        <span aria-hidden>{locale === "ar" ? "‹" : "›"}</span>
-      </Link>
-    </nav>
+    <PeriodNav
+      navLabel={t("label")}
+      label={formatMonth(at(month), (await getLocale()) as Locale)}
+      prev={{ href: href(prev), label: t("prev") }}
+      // Money has no future: stop at this month.
+      next={month < thisMonth ? { href: href(next), label: t("next") } : null}
+      current={month !== thisMonth ? { href: href(thisMonth), label: t("current") } : null}
+    />
   );
 }
 

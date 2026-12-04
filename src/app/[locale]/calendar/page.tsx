@@ -1,4 +1,4 @@
-import { Icon } from "@/components/ui/icons";
+import { PeriodNav } from "@/components/ui/period-nav";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -129,28 +129,12 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                 title={title}
                 actions={
                   <>
-                    <nav aria-label={t("navLabel")} className="flex items-center gap-1 text-[15px]">
-                      <Link
-                        href={link(shifted(-1))}
-                        aria-label={t("prev")}
-                        className="inline-flex h-9 items-center rounded-control px-2 text-muted hover:bg-surface-2 hover:text-ink"
-                      >
-                        <Icon name="back" size={18} />
-                      </Link>
-                      <Link
-                        href={link(todayKey)}
-                        className="rounded-control px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-ink"
-                      >
-                        {t("today")}
-                      </Link>
-                      <Link
-                        href={link(shifted(1))}
-                        aria-label={t("next")}
-                        className="inline-flex h-9 items-center rounded-control px-2 text-muted hover:bg-surface-2 hover:text-ink"
-                      >
-                        <Icon name="forward" size={18} />
-                      </Link>
-                    </nav>
+                    <PeriodNav
+                      navLabel={t("navLabel")}
+                      prev={{ href: link(shifted(-1)), label: t("prev") }}
+                      next={{ href: link(shifted(1)), label: t("next") }}
+                      current={{ href: link(todayKey), label: t("today") }}
+                    />
                     <div
                       role="group"
                       aria-label={t("viewLabel")}
