@@ -70,7 +70,7 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     await Promise.all([owner.$client.end(), app.$client.end(), platform.$client.end()]);
   });
 
-  it("creates a clinic on a 30-day trial with an owner who must change a one-time password", async () => {
+  it("creates an active clinic (no trial) with an owner who must change a one-time password", async () => {
     const now = new Date("2026-12-01T09:00:00Z");
     const res = await createClinic(
       platform,
@@ -93,8 +93,9 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     ownerUserId = user.id;
     expect(user.mustChangePassword).toBe(true);
     const [clinic] = await owner.select().from(clinics).where(eq(clinics.id, clinicId));
-    expect(clinic.status).toBe("trial");
-    expect(clinic.trialEndsAt?.toISOString()).toBe("2026-12-31T09:00:00.000Z");
+    expect(clinic.status).toBe("active");
+    expect(clinic.trialEndsAt).toBeNull();
+    expect(clinic.paidUntil).toBeNull();
     const [member] = await owner.select().from(members).where(eq(members.clinicId, clinicId));
     expect(member.role).toBe("owner");
   });

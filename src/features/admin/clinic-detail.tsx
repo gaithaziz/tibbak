@@ -80,9 +80,7 @@ export async function ClinicDetail({
               <dd className="mt-1">{t(`create.plans.${clinic.plan}`)}</dd>
             </div>
             <div>
-              <dt className="text-[13px] text-muted">
-                {clinic.paidUntil ? t("detail.paidUntil") : t("detail.trialEnds")}
-              </dt>
+              <dt className="text-[13px] text-muted">{t("detail.paidUntil")}</dt>
               <dd className="num mt-1">{end ? formatDate(end, locale) : "—"}</dd>
             </div>
             <div>

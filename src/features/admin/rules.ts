@@ -42,7 +42,7 @@ export function lifecycleStatus(c: Lifecycle, now: Date): ClinicStatus {
  * then a payment, not a resume, is what brings it back.
  */
 export function resumeStatus(c: Lifecycle, now: Date): ClinicStatus | null {
-  const base: ClinicStatus = c.paidUntil ? "active" : "trial";
+  const base: ClinicStatus = "active";
   const next = lifecycleStatus({ ...c, status: base }, now);
   return next === "suspended" ? null : next;
 }

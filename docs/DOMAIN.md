@@ -105,16 +105,17 @@ booked|confirmed ──(not arrived N min after start, staff marks it)──▶ 
 ### Clinic lifecycle (subscription)
 
 ```
-trial (30 days) ─▶ active ─▶ past_due (7-day grace, banner) ─▶ read_only ─▶ suspended ─▶ archived
-                      ▲            │                              │              │
-                      └────────── payment recorded ◀──────────────┴──────────────┘
+active ─▶ past_due (7-day grace, banner) ─▶ read_only ─▶ suspended ─▶ archived
+  ▲            │                              │              │
+  └────────── payment recorded ◀──────────────┴──────────────┘
 ```
 
+- **No trial (2026-12-04).** Every clinic is created `active`: they are registered, working clients. Its period starts with the first payment recorded; until then it has no `paid_until` and nothing lapses it (the console's «تجديدات خلال ١٤ يومًا» tile notes how many have no payment yet, and Reports lists them). Migration `0061_no_trial.sql` moved every trial clinic, and every clinic past due or read-only only because a trial ran out, to `active` (audited), and cleared `trial_ends_at`. `trial` stays a valid value for old rows only.
 - **read_only**: everyone can view and export, nobody can create or edit. Online booking is off and reminders are paused.
 - **suspended**: login is blocked. Data export is available on request (super-admin "export data").
 - **archived**: no sign-in, hidden from the console's clinics list (under «المؤرشفة»). It deletes nothing; permanent deletion after the legally required retention period is still an open question (PLAN §11). Never automatic deletion of medical records.
-- **Pause, resume, archive (super-admin console, clinic page):** «إيقاف العيادة» sets `suspended`, «أرشفة العيادة» sets `archived`, «استئناف العيادة» returns a paused or archived clinic to the status its dates allow (`resumeStatus` in `src/features/admin/rules.ts`: trial or active, or past due / read-only if its period lapsed); it refuses when the dates would suspend it anyway, and a payment brings it back instead. Each needs a reason and is audited. There is no delete button. A recorded payment also reactivates a paused clinic (not an archived one).
-- A daily job moves clinics between states based on `paid_until` and `trial_ends_at`. Every transition is audited.
+- **Pause, resume, archive (super-admin console, clinic page):** «إيقاف العيادة» sets `suspended`, «أرشفة العيادة» sets `archived`, «استئناف العيادة» returns a paused or archived clinic to the status its dates allow (`resumeStatus` in `src/features/admin/rules.ts`: active, or past due / read-only if its period lapsed); it refuses when the dates would suspend it anyway, and a payment brings it back instead. Each needs a reason and is audited. There is no delete button. A recorded payment also reactivates a paused clinic (not an archived one).
+- A daily job moves clinics between states based on `paid_until`. Every transition is audited.
 
 ## Roles and permissions
 
@@ -161,7 +162,9 @@ The numbers below live in code in one place, `src/features/subscription/catalog.
 | Custom roles, doctor shares | ✓ | ✓ | ✓ |
 | Cross-branch reports, custom WhatsApp templates | — | ✓ | ✓ |
 
-All clinical features, specialty packs, online booking, WhatsApp reminders, finance and reports are in every plan. Limits are enforced on invite (practitioner seats), branch creation and upload (storage). Exceeding a limit shows the upgrade path; it never deletes data.
+All clinical features, specialty packs, online booking, WhatsApp reminders, finance and reports are in every plan. Limits are enforced on invite (practitioner seats), branch creation and upload (storage).
+
+**Storage use** (`src/features/subscription/storage-use.ts`, the one rule for the upload check, the clinic's plan page and the super-admin console): the sum of `size_bytes` of every file that is in storage: uploaded files, **including deleted ones** (deleting hides a file but medical files are never removed from storage), plus uploads started in the last 10 minutes (so two uploads at once can't both slip under the limit); an upload abandoned longer than that doesn't count. Receipts and patient files count; the logo and data exports don't. Objects live at `clinics/{clinic}/patients/{patient}/{kind}/{file}` (receipts `clinics/{clinic}/receipts/`), one folder per clinic, patient and kind; files uploaded before 2026-12-04 sit directly in the patient's folder. The patient's Files tab groups them by kind (X-rays, photos, consents, PDFs, other), newest first. Exceeding a limit shows the upgrade path; it never deletes data.
 
 ## Specialty packs
 
