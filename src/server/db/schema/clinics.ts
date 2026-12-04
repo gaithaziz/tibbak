@@ -42,7 +42,8 @@ export const clinics = pgTable(
     brandColor: text("brand_color").notNull().default("#0F5E58"),
     logoKey: text("logo_key"),
     plan: text("plan").$type<Plan>().notNull().default("basic"),
-    status: text("status").$type<ClinicStatus>().notNull().default("trial"),
+    status: text("status").$type<ClinicStatus>().notNull().default("active"),
+    /** Unused since 2026-12-04 (no trial; migration 0061 cleared it). Kept so old exports and rows still read. */
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
     paidUntil: timestamp("paid_until", { withTimezone: true }),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),

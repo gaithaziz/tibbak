@@ -871,6 +871,13 @@
         "pdf": "PDF",
         "consent": "Consent",
         "other": "Other"
+      },
+      "groups": {
+        "xray": "X-rays",
+        "photo": "Photos",
+        "consent": "Consents",
+        "pdf": "PDF files",
+        "other": "Other"
       }
     },
     "upload": {
@@ -960,9 +967,10 @@
     "requiredBody": "This account manages every clinic, so a code from your phone is required at every sign-in.",
     "tiles": {
       "active": "Active",
-      "trial": "On trial",
       "overdue": "Behind on payment",
-      "suspended": "Suspended"
+      "suspended": "Suspended",
+      "renewals": "Renewals in 14 days",
+      "unpaidNote": "{count} with no payment recorded"
     },
     "cols": {
       "clinic": "Clinic",
@@ -1042,7 +1050,6 @@
     "detail": {
       "subscription": "Subscription",
       "paidUntil": "Paid until",
-      "trialEnds": "Trial ends",
       "created": "Created"
     },
     "payment": {
@@ -1116,10 +1123,10 @@
       "collectedThisMonth": "Collected this month",
       "payments": "{n} payments",
       "activeClinics": "Active clinics",
-      "onTrial": "On trial",
+      "unpaid": "No payment recorded",
       "byMonth": "Collected per month",
       "newClinics": "{n} new clinics in the last 12 months",
-      "trialsEnding": "Trials ending in 30 days",
+      "unpaidList": "Clinics with no payment recorded yet",
       "renewals": "Renewals due in 30 days",
       "behind": "Behind on payment or stopped",
       "quiet": "No activity for 14 days",
@@ -1157,7 +1164,7 @@
       "pause": "Pause clinic",
       "pauseTitle": "Pause this clinic? Staff are signed out of it and online booking stops.",
       "resume": "Resume clinic",
-      "resumeTitle": "Resume this clinic? It goes back to its trial or paid status.",
+      "resumeTitle": "Resume this clinic? It goes back to the status its paid period allows.",
       "archive": "Archive clinic",
       "archiveTitle": "Archive this clinic? It leaves the clinics list and nobody can sign in. You can resume it later."
     },

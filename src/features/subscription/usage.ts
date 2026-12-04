@@ -2,6 +2,7 @@ import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { branches, files, members, type Plan } from "@/server/db/schema";
 import { branchLimit, practitionerLimit, storageLimitBytes } from "./catalog";
+import { storedFile } from "./storage-use";
 
 export type Usage = { used: number; limit: number | null };
 export type PlanUsage = { practitioners: Usage; branches: Usage; storage: Usage };
@@ -30,7 +31,7 @@ export async function planUsage(tx: Tx, clinic: ClinicPlanFields): Promise<PlanU
     tx
       .select({ n: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
       .from(files)
-      .where(and(eq(files.clinicId, clinic.id), isNull(files.deletedAt))),
+      .where(and(eq(files.clinicId, clinic.id), storedFile)),
   ]);
   return {
     practitioners: {

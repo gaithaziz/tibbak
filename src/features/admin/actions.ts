@@ -114,7 +114,8 @@ export async function recordPaymentAction(input: unknown) {
 
 const statusInput = z.object({
   clinicId: z.uuid(),
-  status: z.enum(["trial", "active", "past_due", "read_only", "suspended", "archived"]),
+  // No trial: clinics are registered as working clients (2026-12-04).
+  status: z.enum(["active", "past_due", "read_only", "suspended", "archived"]),
   reason: z.string().trim().max(200),
 });
 

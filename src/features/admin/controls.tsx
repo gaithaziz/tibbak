@@ -548,7 +548,7 @@ export function StatusForm({ clinicId, status }: { clinicId: string; status: str
       confirm={t("status.confirm")}
       extra={
         <select value={next} onChange={(e) => setNext(e.target.value)} className={input}>
-          {["trial", "active", "past_due", "read_only", "suspended", "archived"].map((s) => (
+          {["active", "past_due", "read_only", "suspended", "archived"].map((s) => (
             <option key={s} value={s}>
               {t(`status.${s}`)}
             </option>

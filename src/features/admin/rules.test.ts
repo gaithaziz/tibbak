@@ -37,8 +37,10 @@ describe("lifecycleStatus", () => {
 });
 
 describe("resumeStatus", () => {
-  it("brings a paused clinic back to trial or active while its trial or paid period lasts", () => {
-    expect(resumeStatus({ ...base, status: "suspended" }, d("2026-11-20T00:00:00Z"))).toBe("trial");
+  it("brings a paused clinic back to active while its period lasts, or when nothing has been paid yet", () => {
+    expect(resumeStatus({ ...base, status: "suspended" }, d("2026-11-20T00:00:00Z"))).toBe("active");
+    const never = { trialEndsAt: null, paidUntil: null };
+    expect(resumeStatus({ ...never, status: "suspended" }, d("2027-06-01T00:00:00Z"))).toBe("active");
     const paid = { trialEndsAt: null, paidUntil: d("2027-01-01T00:00:00Z") };
     expect(resumeStatus({ ...paid, status: "archived" }, d("2026-12-20T00:00:00Z"))).toBe("active");
   });

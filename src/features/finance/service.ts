@@ -22,6 +22,7 @@ import {
 } from "@/server/db/schema";
 import { csvCell } from "@/lib/csv";
 import { exceedsQuota } from "@/features/clinical/quota";
+import { storageUsedBytes } from "@/features/subscription/storage-use";
 import { grantOf } from "@/server/permissions/can";
 import { ALLOWED_MIME, receiptKey } from "@/server/storage";
 import { uuidv7 } from "@/server/db/uuid";
@@ -677,11 +678,8 @@ export async function requestReceipt(
     .select({ plan: clinics.plan, storageLimitGb: clinics.storageLimitGb })
     .from(clinics)
     .where(eq(clinics.id, a.clinicId));
-  const [{ used }] = await tx
-    .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
-    .from(files)
-    .where(isNull(files.deletedAt));
-  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, Number(used), input.sizeBytes))
+  const used = await storageUsedBytes(tx);
+  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, used, input.sizeBytes))
     return { ok: false, error: "quota_exceeded" };
   const fileId = uuidv7();
   const storageKey = receiptKey(a.clinicId, fileId, input.mime);

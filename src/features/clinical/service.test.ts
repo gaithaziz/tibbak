@@ -16,6 +16,7 @@ import {
   users,
   visits,
 } from "@/server/db/schema";
+import { storageUsedBytes } from "@/features/subscription/storage-use";
 import { uuidv7 } from "@/server/db/uuid";
 import { rememberGrants } from "@/server/permissions/custom-grants";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -288,7 +289,7 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     );
     if (!up.ok) throw new Error("upload refused");
     resultFileId = up.fileId;
-    expect(up.storageKey).toBe(`clinics/${clinicA}/patients/${p1}/${up.fileId}.pdf`);
+    expect(up.storageKey).toBe(`clinics/${clinicA}/patients/${p1}/pdf/${up.fileId}.pdf`);
     // Not downloadable until confirmed, and the size must match what storage holds.
     await expect(as(clinicA, (tx) => authorizeDownload(tx, docA, up.fileId))).resolves.toEqual({
       ok: false,
@@ -420,5 +421,41 @@ describe.skipIf(!appUrl || !ownerUrl)("clinical record (real Postgres)", () => {
     );
     expect(over).toEqual({ ok: false, error: "quota_exceeded" });
     await owner.execute(sql`delete from files where storage_key = ${`quota-${clinicA}`}`);
+  });
+
+  it("counts what is really in storage: deleted files yes, abandoned uploads no, uploads in progress yes", async () => {
+    const used = () => as(clinicA, (tx) => storageUsedBytes(tx));
+    const before = await used();
+    const beforeB = await as(clinicB, (tx) => storageUsedBytes(tx));
+    const row = (tag: string, sizeBytes: number, extra: Partial<typeof files.$inferInsert>) => ({
+      clinicId: clinicA,
+      patientId: p1,
+      kind: "photo" as const,
+      storageKey: `use-${tag}-${clinicA}`,
+      mime: "image/jpeg",
+      sizeBytes,
+      uploadedBy: ids.own,
+      ...extra,
+    });
+    const long = new Date(Date.now() - 3_600_000);
+    await owner
+      .insert(files)
+      .values([
+        row("deleted", 1_000, { uploadedAt: long, deletedAt: new Date() }),
+        row("abandoned", 20_000, { createdAt: long }),
+        row("pending", 300, {}),
+      ]);
+    expect((await used()) - before).toBe(1_300);
+    // Another clinic's files never count.
+    expect(await as(clinicB, (tx) => storageUsedBytes(tx))).toBe(beforeB);
+    await owner.execute(sql`delete from files where storage_key like ${`use-%-${clinicA}`}`);
+  });
+
+  it("puts each new patient file in its clinic's, patient's and kind's folder", async () => {
+    const res = await as(clinicA, (tx) =>
+      requestUpload(tx, own, { patientId: p1, kind: "xray", mime: "image/png", sizeBytes: 500 }),
+    );
+    if (!res.ok) throw new Error("setup");
+    expect(res.storageKey).toBe(`clinics/${clinicA}/patients/${p1}/xray/${res.fileId}.png`);
   });
 });

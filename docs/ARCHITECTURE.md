@@ -81,7 +81,7 @@ Built (2026-11-29):
 - **Better Auth** (`src/server/auth.ts`, lazily created): email + password, **no self sign-up** (`disableSignUp`; staff are created by the owner or the platform), passwords ≥ 10 characters (scrypt). Tables `users`, `sessions`, `accounts`, `verifications`, `rate_limits` (`schema/auth.ts`, platform-level, no RLS). No SMS/WhatsApp login codes (they cost money).
 - **Per-subdomain sessions:** the cookie (`tebbak.session_token`) stays on the clinic's own subdomain; no cross-subdomain cookies. `baseURL.allowedHosts` = `APP_BASE_DOMAIN` and `*.APP_BASE_DOMAIN`. Sessions last 12 hours (reception computers are shared), refreshed hourly.
 - **Sign-in goes through `/api/auth/sign-in/email` from the browser** (`features/auth/login-form.tsx`, Better Auth client), so Better Auth's rate limit applies: 5 attempts per minute per IP, stored in Postgres. Server-side `auth.api.*` calls skip rate limiting, so never build sign-in as a server action.
-- **Gates:** `src/proxy.ts` sends visitors without a session cookie on a clinic subdomain to `/login` (fast, no DB). The real check is `getStaffContext()` (`src/server/session.ts`): clinic from Host → session → clinic status (trial/active/past_due/read_only may sign in) → **active** membership via `withTenant()` (RLS). Results: `ok`, `signed_out`, `no_clinic`, `clinic_closed`, `not_member`.
+- **Gates:** `src/proxy.ts` sends visitors without a session cookie on a clinic subdomain to `/login` (fast, no DB). The real check is `getStaffContext()` (`src/server/session.ts`): clinic from Host → session → clinic status (active/past_due/read_only may sign in; `trial` too, for old rows) → **active** membership via `withTenant()` (RLS). Results: `ok`, `signed_out`, `no_clinic`, `clinic_closed`, `not_member`.
 - **Membership** is our own `members` table (no Better Auth organization plugin): `user_id`, `role`, `is_practitioner`, `status` (invited/active/disabled).
 - `server/permissions`: permission keys and the default matrix from `docs/DOMAIN.md`, plus `can(member, key, ctx)` with scopes ("own") and limits (discount %), and `navFor(member)` for the role-based menu.
 - **Every staff page and server action:** `getStaffContext()` → continue only on `kind: "ok"` → Zod input validation → `can()` → `withTenant()` → `audit()` where DOMAIN › Audit requires it.
@@ -120,7 +120,7 @@ Built: pg-boss 10 (v12 needs Node ≥ 22.12) starts from `src/instrumentation.ts
 |---|---|---|
 | `reminder.send` | Scheduled when an appointment is booked or changed (one job per offset in `reminder_rules`) | Sends the template if the appointment is still active and the clinic is connected; otherwise creates a `pending_manual` row |
 | `reminder.reschedule` | Appointment moved or cancelled | Cancels or replaces pending reminder jobs |
-| `clinic.lifecycle` | Daily cron (03:00 Amman) | Moves clinics between trial/active/past_due/read_only/suspended; notifies owners |
+| `clinic.lifecycle` | Daily cron (03:00 Amman) | Moves clinics between active/past_due/read_only/suspended (no trial); notifies owners |
 | `export.clinic` | Owner or super-admin request | Builds a CSV + files ZIP and emails a signed link |
 | `report.monthly` | Monthly cron | Pre-computes finance summaries (optional, only if queries get slow) |
 

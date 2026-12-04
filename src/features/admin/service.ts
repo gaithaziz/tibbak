@@ -21,9 +21,9 @@ import {
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { isValidClinicSlug } from "@/lib/host";
+import { storedFile } from "@/features/subscription/storage-use";
 import { adminAudit } from "./access";
 import {
-  TRIAL_DAYS,
   generateOneTimePassword,
   lifecycleStatus,
   resumeStatus,
@@ -68,8 +68,8 @@ export async function listClinics(db: Db): Promise<ClinicRow[]> {
       practitioners: sql<number>`(select count(*) from ${members} m where m.clinic_id = "clinics"."id" and m.status = 'active' and m.is_practitioner)`,
       staff: sql<number>`(select count(*) from ${members} m where m.clinic_id = "clinics"."id" and m.status = 'active')`,
       patients: sql<number>`(select count(*) from ${patients} p where p.clinic_id = "clinics"."id" and p.deleted_at is null)`,
-      storageBytes: sql<number>`(select coalesce(sum(f.size_bytes), 0) from ${files} f where f.clinic_id = "clinics"."id" and f.deleted_at is null)`,
-      lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = "clinics"."id" and a.actor_role <> 'platform_admin')`,
+      storageBytes: sql<number>`(select coalesce(sum(${files.sizeBytes}), 0) from ${files} where ${files.clinicId} = "clinics"."id" and ${storedFile})`,
+      lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = "clinics"."id" and a.actor_role not in ('platform_admin', 'platform_support'))`,
     })
     .from(clinics)
     .orderBy(desc(clinics.createdAt));
@@ -127,9 +127,9 @@ export async function getClinic(db: Db, id: string) {
       .limit(10),
     db
       .select({
-        storageBytes: sql<number>`(select coalesce(sum(f.size_bytes), 0) from ${files} f where f.clinic_id = ${id} and f.deleted_at is null)`,
+        storageBytes: sql<number>`(select coalesce(sum(${files.sizeBytes}), 0) from ${files} where ${files.clinicId} = ${id} and ${storedFile})`,
         branches: sql<number>`(select count(*) from ${branches} b where b.clinic_id = ${id} and b.deleted_at is null)`,
-        lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = ${id} and a.actor_role <> 'platform_admin')`,
+        lastActivity: sql<Date | null>`(select max(a.at) from ${auditLog} a where a.clinic_id = ${id} and a.actor_role not in ('platform_admin', 'platform_support'))`,
       })
       .from(clinics)
       .where(eq(clinics.id, id)),
@@ -159,7 +159,8 @@ export type CreateClinicResult =
   | { ok: false; error: "slug_invalid" | "slug_taken" };
 
 /**
- * A new clinic on a 30-day trial, its first branch and its owner. A new owner account gets a one-time
+ * A new clinic, active from the start (there is no trial: clinics are registered as working clients; its paid
+ * period starts with the first recorded payment), its first branch and its owner. A new owner account gets a one-time
  * password (shown once, must be changed at first sign-in; two-step login is then required for owners).
  * An email that already has an account (someone running two clinics) keeps its password.
  */
@@ -184,8 +185,9 @@ export async function createClinic(
       specialtyPack: input.specialtyPack,
       plan: input.plan,
       contactPhone: input.contactPhone ?? null,
-      status: "trial",
-      trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 86_400_000),
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
     });
     await tx.insert(branches).values({ clinicId, name: input.branchName.trim() });
 

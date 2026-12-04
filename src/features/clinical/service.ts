@@ -20,6 +20,7 @@ import { ALLOWED_MIME, patientFileKey } from "@/server/storage";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { uuidv7 } from "@/server/db/uuid";
+import { storageUsedBytes } from "@/features/subscription/storage-use";
 import { exceedsQuota } from "./quota";
 import { maxBytesFor } from "./rules";
 
@@ -344,15 +345,12 @@ export async function requestUpload(tx: Tx, a: Actor, input: UploadRequest): Pro
     .select({ plan: clinics.plan, storageLimitGb: clinics.storageLimitGb })
     .from(clinics)
     .where(eq(clinics.id, a.clinicId));
-  const [{ used }] = await tx
-    .select({ used: sql<number>`coalesce(sum(${files.sizeBytes}), 0)` })
-    .from(files)
-    .where(isNull(files.deletedAt));
-  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, Number(used), input.sizeBytes))
+  const used = await storageUsedBytes(tx);
+  if (clinic && exceedsQuota(clinic.plan, clinic.storageLimitGb, used, input.sizeBytes))
     return { ok: false, error: "quota_exceeded" };
 
   const fileId = uuidv7();
-  const storageKey = patientFileKey(a.clinicId, input.patientId, fileId, input.mime);
+  const storageKey = patientFileKey(a.clinicId, input.patientId, input.kind, fileId, input.mime);
   await tx.insert(files).values({
     id: fileId,
     clinicId: a.clinicId,

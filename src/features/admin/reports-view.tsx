@@ -29,9 +29,10 @@ export async function ReportsView({ rows, months, mrrFils, usage, locale, now }:
   const in30 = now.getTime() + 30 * DAY;
   const live = rows.filter((r) => r.status !== "archived");
 
-  const trialsEnding = live
-    .filter((r) => r.status === "trial" && r.trialEndsAt && r.trialEndsAt.getTime() <= in30)
-    .sort((a, b) => a.trialEndsAt!.getTime() - b.trialEndsAt!.getTime());
+  // Clinics start active (no trial); these have no payment recorded yet, so nothing will lapse them.
+  const unpaid = live
+    .filter((r) => r.status === "active" && !r.paidUntil)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const renewals = live
     .filter((r) => r.status === "active" && r.paidUntil && r.paidUntil.getTime() <= in30)
     .sort((a, b) => a.paidUntil!.getTime() - b.paidUntil!.getTime());
@@ -40,7 +41,7 @@ export async function ReportsView({ rows, months, mrrFils, usage, locale, now }:
   );
   const quiet = live.filter(
     (r) =>
-      (r.status === "active" || r.status === "trial") &&
+      r.status === "active" &&
       now.getTime() - r.createdAt.getTime() > 14 * DAY &&
       (!r.lastActivity || now.getTime() - r.lastActivity.getTime() > 14 * DAY),
   );
@@ -68,7 +69,7 @@ export async function ReportsView({ rows, months, mrrFils, usage, locale, now }:
       hint: t("payments", { n: n(thisMonth.payments) }),
     },
     { label: t("activeClinics"), value: n(live.filter((r) => r.status === "active").length) },
-    { label: t("onTrial"), value: n(live.filter((r) => r.status === "trial").length) },
+    { label: t("unpaid"), value: n(unpaid.length) },
   ];
 
   const list = (items: ClinicRow[], date: (r: ClinicRow) => Date | null, empty: string) =>
@@ -144,8 +145,8 @@ export async function ReportsView({ rows, months, mrrFils, usage, locale, now }:
       </Card>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card title={t("trialsEnding")} count={n(trialsEnding.length)}>
-          {list(trialsEnding, (r) => r.trialEndsAt, t("none"))}
+        <Card title={t("unpaidList")} count={n(unpaid.length)}>
+          {list(unpaid, (r) => r.createdAt, t("none"))}
         </Card>
         <Card title={t("renewals")} count={n(renewals.length)}>
           {list(renewals, (r) => r.paidUntil, t("none"))}

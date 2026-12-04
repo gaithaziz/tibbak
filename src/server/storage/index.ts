@@ -18,9 +18,20 @@ import { getEnv } from "@/server/env";
 export const UPLOAD_URL_TTL_S = 300;
 export const DOWNLOAD_URL_TTL_S = 300;
 
-/** `clinics/{clinicId}/patients/{patientId}/{fileId}.{ext}` — ids and a safe extension only, never a name. */
-export function patientFileKey(clinicId: string, patientId: string, fileId: string, mime: string): string {
-  return `clinics/${clinicId}/patients/${patientId}/${fileId}.${extensionFor(mime)}`;
+/**
+ * `clinics/{clinicId}/patients/{patientId}/{kind}/{fileId}.{ext}`: each clinic in its own folder, each patient in
+ * theirs, one folder per kind (xray, photo, consent, pdf, other). Ids and a safe extension only, never a name.
+ * Files uploaded before 2026-12-04 sit directly in the patient's folder; the key is stored per file, so both work.
+ */
+export function patientFileKey(
+  clinicId: string,
+  patientId: string,
+  kind: string,
+  fileId: string,
+  mime: string,
+): string {
+  const folder = /^[a-z]+$/.test(kind) ? kind : "other";
+  return `clinics/${clinicId}/patients/${patientId}/${folder}/${fileId}.${extensionFor(mime)}`;
 }
 
 /** `clinics/{clinicId}/receipts/{fileId}.{ext}`: an expense's receipt. */

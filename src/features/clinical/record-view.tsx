@@ -2,7 +2,7 @@ import { Page } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatAge, formatDate, formatMoney, formatPhone, formatTime } from "@/lib/format";
+import { formatAge, formatDate, formatMoney, formatNumber, formatPhone, formatTime } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
 import { BodyChart } from "@/features/body/body-chart";
 import { PhotosTab } from "@/features/body/photos-tab";
@@ -29,6 +29,8 @@ import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-con
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
+
+const FILE_KIND_ORDER = ["xray", "photo", "consent", "pdf", "other"] as const;
 
 type Record = NonNullable<Awaited<ReturnType<typeof getRecord>>>;
 const secondary =
@@ -427,23 +429,36 @@ export async function RecordView({
               {record.files.length === 0 ? (
                 <p className="text-muted">{t("files.empty")}</p>
               ) : (
-                <ul className="divide-y divide-line-soft border-y border-line">
-                  {record.files.map((f) => (
-                    <li key={f.id} className="flex flex-wrap items-center gap-4 py-3">
-                      <span className="flex-1">
-                        <span className="block text-[15px] font-medium">
-                          {f.originalName ?? t(`files.kinds.${f.kind}`)}
+                // One group per kind (X-rays, photos, consents…), newest first inside each, so a long record stays easy to search.
+                FILE_KIND_ORDER.filter((k) => record.files.some((f) => f.kind === k)).map((k) => {
+                  const group = record.files.filter((f) => f.kind === k);
+                  return (
+                    <div key={k}>
+                      <h3 className="mb-2 text-[15px] font-semibold">
+                        {t(`files.groups.${k}`)}{" "}
+                        <span className="num font-normal text-muted">
+                          ({formatNumber(group.length, locale)})
                         </span>
-                        <span className="num block text-[13px] text-muted">
-                          {t(`files.kinds.${f.kind}`)} ·{" "}
-                          {f.uploadedAt ? formatDate(f.uploadedAt, locale) : ""} ·{" "}
-                          {Math.max(1, Math.round(f.sizeBytes / 1024))} KB
-                        </span>
-                      </span>
-                      <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
-                    </li>
-                  ))}
-                </ul>
+                      </h3>
+                      <ul className="divide-y divide-line-soft border-y border-line">
+                        {group.map((f) => (
+                          <li key={f.id} className="flex flex-wrap items-center gap-4 py-3">
+                            <span className="flex-1">
+                              <span className="block text-[15px] font-medium">
+                                {f.originalName ?? t(`files.kinds.${f.kind}`)}
+                              </span>
+                              <span className="num block text-[13px] text-muted">
+                                {f.uploadedAt ? formatDate(f.uploadedAt, locale) : ""} ·{" "}
+                                {Math.max(1, Math.round(f.sizeBytes / 1024))} KB
+                              </span>
+                            </span>
+                            <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })
               )}
             </section>
           )}

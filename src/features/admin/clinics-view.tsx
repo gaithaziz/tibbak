@@ -28,6 +28,9 @@ export async function StatusBadge({ status }: { status: ClinicStatus }) {
 
 const GB = 1024 ** 3;
 
+/** The dashboard tile counts paid periods ending within this many days. */
+const RENEWAL_WINDOW_DAYS = 14;
+
 export async function ClinicsView({
   rows: all,
   locale,
@@ -43,9 +46,18 @@ export async function ClinicsView({
   const archivedCount = all.length - live.length;
   const rows = showArchived ? all.filter((r) => r.status === "archived") : live;
   const count = (s: ClinicStatus[]) => live.filter((r) => s.includes(r.status)).length;
-  const tiles = [
+  const now = new Date();
+  const soon = new Date(now.getTime() + RENEWAL_WINDOW_DAYS * 86_400_000);
+  const tiles: { label: string; value: number; warn?: boolean; note?: string }[] = [
     { label: t("tiles.active"), value: count(["active"]) },
-    { label: t("tiles.trial"), value: count(["trial"]) },
+    {
+      // Who the owner has to collect from soon; clinics with no payment yet are noted under it.
+      label: t("tiles.renewals"),
+      value: live.filter((r) => r.paidUntil && r.paidUntil >= now && r.paidUntil <= soon).length,
+      note: t("tiles.unpaidNote", {
+        count: formatNumber(live.filter((r) => r.status === "active" && !r.paidUntil).length, locale),
+      }),
+    },
     { label: t("tiles.overdue"), value: count(["past_due", "read_only"]), warn: true },
     { label: t("tiles.suspended"), value: count(["suspended"]), warn: true },
   ];
@@ -70,6 +82,7 @@ export async function ClinicsView({
             <p className={`mt-1 text-[28px] font-semibold ${x.warn && x.value > 0 ? "text-amber-text" : ""}`}>
               <span className="num">{formatNumber(x.value, locale)}</span>
             </p>
+            {x.note && <p className="num text-[13px] text-muted">{x.note}</p>}
           </div>
         ))}
       </div>
