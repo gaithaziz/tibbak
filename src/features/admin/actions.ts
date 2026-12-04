@@ -6,7 +6,9 @@ import { normalizePhone, parseMoneyToFils } from "@/lib/format";
 import { getAdminContext } from "@/server/admin-session";
 import { captureError } from "@/server/monitoring";
 import { platformDb } from "@/server/db/platform";
-import type { Db } from "@/server/db";
+import { db as appDb, type Db } from "@/server/db";
+import { getEnv } from "@/server/env";
+import { issueSupportTicket } from "./support-entry";
 import {
   createClinic,
   endSupport,
@@ -139,6 +141,15 @@ export async function startSupportAction(input: unknown) {
     const res = await startSupport(db, admin, parsed.data);
     return res.ok ? { ok: true as const } : res;
   });
+}
+
+/** A one-use, one-minute link into the clinic for an admin with an open support grant there (no password). */
+export async function supportLinkAction(clinicId: unknown) {
+  const id = z.uuid().safeParse(clinicId);
+  if (!id.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("supportLink", (db, admin) =>
+    issueSupportTicket(db, appDb(), admin, id.data, getEnv().APP_BASE_DOMAIN),
+  );
 }
 
 export async function endSupportAction(clinicId: unknown) {

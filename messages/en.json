@@ -987,7 +987,8 @@
       "invalid_amount": "Invalid amount.",
       "phone_invalid": "Check the phone number: a Jordanian mobile or landline.",
       "coverage_ended": "Its paid period has run out. Record a payment to bring it back.",
-      "not_paused": "This clinic isn’t paused or archived."
+      "not_paused": "This clinic isn’t paused or archived.",
+      "no_grant": "Start support access first, or it has ended."
     },
     "status": {
       "trial": "Trial",
@@ -1623,6 +1624,7 @@
     "tabs": {
       "overview": "Overview",
       "expenses": "Expenses and bills",
+      "debts": "Debts",
       "reports": "Reports",
       "tabsLabel": "Finance sections",
       "shares": "Doctor shares"
@@ -1756,6 +1758,69 @@
     "branches": {
       "title": "By branch",
       "line": "{visits} visits · {billed} billed"
+    },
+    "otherDebts": {
+      "title": {
+        "payable": "The clinic owes",
+        "receivable": "Owed to the clinic (not patients)"
+      },
+      "total": {
+        "payable": "The clinic owes",
+        "receivable": "Owed to the clinic, not by patients"
+      },
+      "overdueTotal": "{amount} overdue",
+      "empty": {
+        "payable": "The clinic owes nothing. Record money owed to a lab, a supplier or a loan here.",
+        "receivable": "Nobody owes the clinic. Record money owed by an insurer, a company or a staff member here."
+      },
+      "add": {
+        "payable": "Add a debt the clinic owes",
+        "receivable": "Add money owed to the clinic"
+      },
+      "party": {
+        "payable": "Owed to (lab, supplier…)",
+        "receivable": "Owed by (insurer, company…)"
+      },
+      "dueDate": "Due date (optional)",
+      "payableHint": "Each payment you make is recorded as an expense in this category.",
+      "pay": {
+        "payable": "Record a payment",
+        "receivable": "Record money received"
+      },
+      "payAmount": "Amount (JD)",
+      "payDate": "Date",
+      "payConfirm": "Record",
+      "close": "Close",
+      "reason": "Reason",
+      "cancelDebt": {
+        "button": "Cancel debt",
+        "confirm": "Confirm cancel"
+      },
+      "voidPayment": {
+        "button": "Void payment",
+        "confirm": "Confirm"
+      },
+      "leftOf": "left of {amount}",
+      "settled": "Paid in full ({amount})",
+      "cancelled": "Cancelled",
+      "due": "Due {date}",
+      "overdueSince": "Overdue since {date}",
+      "note": "Money received from non-patients is tracked here only and isn't added to the month's income. Payments on what the clinic owes are added to expenses.",
+      "errors": {
+        "invalid": "Check the fields and try again.",
+        "too_much": "That's more than what's left.",
+        "future_date": "The date can't be in the future.",
+        "cancelled": "This debt is cancelled.",
+        "not_found": "Debt not found.",
+        "reason_required": "Write a reason.",
+        "already_cancelled": "This debt is already cancelled.",
+        "already_void": "This payment is already voided.",
+        "no_branch": "There is no branch.",
+        "forbidden": "You don't have permission for this.",
+        "read_only": "The clinic is read-only.",
+        "signed_out": "Your session ended. Sign in again.",
+        "unknown": "Couldn't save. Try again."
+      }
     }
   },
   "Book": {
@@ -2145,5 +2210,10 @@
       "invalid": "Check the details.",
       "unknown": "Couldn't save. Try again."
     }
+  },
+  "SupportEnter": {
+    "title": "Support access",
+    "entering": "Opening the clinic for support (read-only)…",
+    "expired": "This support link has expired or was already used. Go back to the admin console and press \"Open the clinic\" again."
   }
 }

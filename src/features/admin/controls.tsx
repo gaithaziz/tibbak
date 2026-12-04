@@ -17,6 +17,7 @@ import {
   setStatusAction,
   resumeClinicAction,
   startSupportAction,
+  supportLinkAction,
 } from "./actions";
 
 const input = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
@@ -580,6 +581,45 @@ export function SupportControls({ clinicId, active }: { clinicId: string; active
       confirm={t("startConfirm")}
       onSubmit={(reason) => startSupportAction({ clinicId, reason })}
     />
+  );
+}
+
+/**
+ * Opens the clinic in a new tab, signed in under the open support grant (no password). The tab is opened before the
+ * ticket is fetched so the browser doesn't block it, and cut off from this page (no `opener`) before it navigates.
+ */
+export function OpenClinicButton({ clinicId }: { clinicId: string }) {
+  const t = useTranslations("Admin.support");
+  const te = useTranslations("Admin.errors");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        className="text-[14px] font-medium text-brand hover:underline disabled:opacity-50"
+        onClick={() => {
+          setError(null);
+          const tab = window.open("about:blank", "_blank");
+          if (tab) tab.opener = null;
+          start(async () => {
+            const res = await supportLinkAction(clinicId);
+            if (res.ok && "url" in res) {
+              if (tab) tab.location.href = res.url;
+              else window.location.href = res.url;
+            } else {
+              tab?.close();
+              const code = res.ok ? "unknown" : res.error;
+              setError(te.has(code) ? te(code) : te("unknown"));
+            }
+          });
+        }}
+      >
+        {t("open")}
+      </button>
+      <Err message={error} />
+    </div>
   );
 }
 

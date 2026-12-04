@@ -124,7 +124,7 @@ export const authTokens = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<"invite" | "reset">().notNull(),
+    kind: text("kind").$type<"invite" | "reset" | "support">().notNull(),
     tokenHash: text("token_hash").notNull().unique(),
     /** Not `clinic_id`: this is a platform table, not a tenant table (no RLS). */
     issuedClinicId: uuid("issued_clinic_id"),
