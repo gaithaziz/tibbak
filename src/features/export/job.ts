@@ -40,6 +40,8 @@ export const EXPORT_TABLES = [
   "cash_boxes",
   "expenses",
   "recurring_expenses",
+  "debts",
+  "debt_payments",
   "services",
   "rooms",
   "calendar_blocks",

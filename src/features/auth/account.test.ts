@@ -15,7 +15,7 @@ import { accounts, auditLog, authTokens, clinics, members, sessions, users } fro
 import { uuidv7 } from "@/server/db/uuid";
 import { inviteMember } from "@/features/team/service";
 import { prepareReset, setPasswordWithToken } from "./account-service";
-import { consumeToken, createToken, peekToken, TOKEN_TTL_MS } from "./tokens";
+import { consumeToken, createToken, PASSWORD_KINDS, peekToken, TOKEN_TTL_MS } from "./tokens";
 
 const appUrl = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
@@ -81,15 +81,19 @@ describe.skipIf(!appUrl || !ownerUrl)("email invitations and password reset (rea
     it("works once, only until it expires, and a newer link replaces an older one", async () => {
       const now = new Date();
       const first = await createToken(app, { userId: staffId, kind: "reset", clinicId }, now);
-      expect(await peekToken(app, first, now)).toMatchObject({ kind: "reset", userId: staffId, clinicId });
+      expect(await peekToken(app, first, PASSWORD_KINDS, now)).toMatchObject({
+        kind: "reset",
+        userId: staffId,
+        clinicId,
+      });
       const second = await createToken(app, { userId: staffId, kind: "reset", clinicId }, now);
-      expect(await peekToken(app, first, now)).toBeNull();
+      expect(await peekToken(app, first, PASSWORD_KINDS, now)).toBeNull();
       const late = new Date(now.getTime() + TOKEN_TTL_MS.reset + 1000);
-      expect(await consumeToken(app, second, late)).toBeNull();
-      expect(await consumeToken(app, second, now)).toMatchObject({ userId: staffId });
-      expect(await consumeToken(app, second, now)).toBeNull();
-      expect(await peekToken(app, "short", now)).toBeNull();
-      expect(await peekToken(app, "x".repeat(43), now)).toBeNull();
+      expect(await consumeToken(app, second, PASSWORD_KINDS, late)).toBeNull();
+      expect(await consumeToken(app, second, PASSWORD_KINDS, now)).toMatchObject({ userId: staffId });
+      expect(await consumeToken(app, second, PASSWORD_KINDS, now)).toBeNull();
+      expect(await peekToken(app, "short", PASSWORD_KINDS, now)).toBeNull();
+      expect(await peekToken(app, "x".repeat(43), PASSWORD_KINDS, now)).toBeNull();
     });
 
     it("keeps only a hash: the secret is not in the database", async () => {
@@ -101,7 +105,10 @@ describe.skipIf(!appUrl || !ownerUrl)("email invitations and password reset (rea
 
     it("only one of two simultaneous uses wins", async () => {
       const raw = await createToken(app, { userId: staffId, kind: "reset", clinicId });
-      const results = await Promise.all([consumeToken(app, raw), consumeToken(app, raw)]);
+      const results = await Promise.all([
+        consumeToken(app, raw, PASSWORD_KINDS),
+        consumeToken(app, raw, PASSWORD_KINDS),
+      ]);
       expect(results.filter(Boolean)).toHaveLength(1);
     });
   });
@@ -117,7 +124,7 @@ describe.skipIf(!appUrl || !ownerUrl)("email invitations and password reset (rea
       const raw = await createToken(app, { userId: staffId, kind: "reset", clinicId });
       expect(await setPasswordWithToken(raw, "short", app)).toEqual({ ok: false, error: "weak" });
       // A weak attempt does not use the link up.
-      expect(await peekToken(app, raw)).not.toBeNull();
+      expect(await peekToken(app, raw, PASSWORD_KINDS)).not.toBeNull();
       expect(await setPasswordWithToken(raw, "a-brand-new-password-1", app)).toEqual({ ok: true });
       const [acct] = await owner.select().from(accounts).where(eq(accounts.userId, staffId));
       expect(await verifyPassword({ hash: acct.password!, password: "a-brand-new-password-1" })).toBe(true);
@@ -137,7 +144,7 @@ describe.skipIf(!appUrl || !ownerUrl)("email invitations and password reset (rea
     it("gives a link only to an active member of this clinic", async () => {
       const link = await prepareReset(clinicId, `  STAFF-${tag}@test.test `, "198.51.100.10", app);
       expect(link).toMatchObject({ to: `staff-${tag}@test.test`, name: "موظف" });
-      expect(await peekToken(app, link!.token)).toMatchObject({ kind: "reset", clinicId });
+      expect(await peekToken(app, link!.token, PASSWORD_KINDS)).toMatchObject({ kind: "reset", clinicId });
       // Unknown email, and a member of ANOTHER clinic: nothing.
       expect(await prepareReset(clinicId, `nobody-${tag}@test.test`, "198.51.100.11", app)).toBeNull();
       expect(await prepareReset(clinicId, `out-${tag}@test.test`, "198.51.100.12", app)).toBeNull();
@@ -165,7 +172,11 @@ describe.skipIf(!appUrl || !ownerUrl)("email invitations and password reset (rea
       expect(u.mustChangePassword).toBe(false);
       const m = await owner.select().from(members).where(eq(members.userId, u.id));
       expect(m[0]).toMatchObject({ clinicId, role: "receptionist", status: "active" });
-      expect(await peekToken(app, res.token)).toMatchObject({ kind: "invite", userId: u.id, clinicId });
+      expect(await peekToken(app, res.token, PASSWORD_KINDS)).toMatchObject({
+        kind: "invite",
+        userId: u.id,
+        clinicId,
+      });
       expect(await setPasswordWithToken(res.token, "my-own-password-1", app)).toEqual({ ok: true });
       const [acct] = await owner.select().from(accounts).where(eq(accounts.userId, u.id));
       expect(await verifyPassword({ hash: acct.password!, password: "my-own-password-1" })).toBe(true);

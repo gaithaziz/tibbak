@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { FINANCE_TABS, FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
 import { financeMonth, monthKeyOf, ownIncome, recurringFor, reports } from "@/features/finance/service";
 import { BranchMoneyPanel, SharesPanel } from "@/features/finance/shares-view";
+import { listDebts } from "@/features/finance/debts";
+import { DebtsPanel } from "@/features/finance/debts-view";
 import { moneyByBranch, ownShare, shareFormOptions, sharesFor } from "@/features/finance/shares";
 import { PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -51,6 +53,7 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
             shares: tab === "shares" ? await sharesFor(tx, actor, month) : null,
             options: tab === "shares" ? await shareFormOptions(tx) : null,
             byBranch: tab === "reports" ? await moneyByBranch(tx, actor, month) : null,
+            debts: tab === "debts" ? await listDebts(tx, actor, now) : null,
           }));
           return (
             <FinanceView
@@ -64,6 +67,9 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
                 extra.shares && extra.options ? (
                   <SharesPanel rows={extra.shares} month={month} options={extra.options} locale={locale} />
                 ) : null
+              }
+              debtsPanel={
+                extra.debts ? <DebtsPanel view={extra.debts} today={dateKeyOf(now)} locale={locale} /> : null
               }
               branchesPanel={
                 extra.byBranch ? <BranchMoneyPanel rows={extra.byBranch} locale={locale} /> : null

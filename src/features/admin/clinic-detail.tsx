@@ -12,6 +12,7 @@ import {
   MemberActions,
   PaymentForm,
   StatusForm,
+  OpenClinicButton,
   SupportControls,
 } from "./controls";
 import type { ClinicUsage } from "./reports";
@@ -102,14 +103,7 @@ export async function ClinicDetail({
             </p>
           )}
           <SupportControls clinicId={clinic.id} active={Boolean(activeGrant)} />
-          {activeGrant && (
-            <a
-              href={`//${clinic.slug}.${process.env.APP_BASE_DOMAIN ?? "localhost:3000"}`}
-              className="text-[14px] text-brand hover:underline"
-            >
-              {t("support.open")}
-            </a>
-          )}
+          {activeGrant && <OpenClinicButton clinicId={clinic.id} />}
         </Card>
 
         <Card title={t("payment.title")} className="lg:col-span-5">

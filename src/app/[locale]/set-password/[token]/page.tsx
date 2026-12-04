@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { SetPasswordForm } from "@/features/auth/set-password-form";
-import { peekToken } from "@/features/auth/tokens";
+import { PASSWORD_KINDS, peekToken } from "@/features/auth/tokens";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { UnknownClinic } from "@/features/auth/unknown-clinic";
 import { Link } from "@/i18n/navigation";
@@ -35,7 +35,7 @@ async function Card({ params }: { params: Promise<{ token: string }> }) {
   const t = await getTranslations("Auth.setPassword");
   const locale = await getLocale();
   // Only a link issued for THIS clinic's address opens here.
-  const live = await peekToken(db(), token);
+  const live = await peekToken(db(), token, PASSWORD_KINDS);
   const valid = live && live.clinicId === clinic.id ? live : null;
   const name = locale === "en" && clinic.nameEn ? clinic.nameEn : clinic.nameAr;
   return (

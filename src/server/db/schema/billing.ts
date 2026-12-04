@@ -257,6 +257,74 @@ export const expenses = pgTable(
   ],
 );
 
+export const DEBT_DIRECTIONS = ["payable", "receivable"] as const;
+/** payable: the clinic owes someone (a lab, a supplier, a loan). receivable: someone who isn't a patient owes the clinic. */
+export type DebtDirection = (typeof DEBT_DIRECTIONS)[number];
+
+/**
+ * A debt that isn't a patient's invoice (docs/DOMAIN.md › Entities). Financial record: never hard-deleted and the
+ * amount can't change; a wrong one is cancelled with a reason. Paid off through `debt_payments`.
+ */
+export const debts = pgTable(
+  "debts",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    direction: text("direction").$type<DebtDirection>().notNull(),
+    /** Who: the lab, the supplier, the insurer, the person. */
+    party: text("party").notNull(),
+    /** For a payable: the expense category its payments are booked under. Null for a receivable. */
+    category: text("category").$type<ExpenseCategory>(),
+    amountFils: bigint("amount_fils", { mode: "number" }).notNull(),
+    /** Amman calendar day it falls due, if agreed. */
+    dueDate: date("due_date"),
+    note: text("note"),
+    createdBy: uuid("created_by").notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    index("debts_clinic_idx").on(t.clinicId, t.direction),
+    check("debts_positive", sql`${t.amountFils} > 0`),
+    check("debts_direction", sql`${t.direction} in ('payable', 'receivable')`),
+    check("debts_category", sql`(${t.direction} = 'payable') = (${t.category} is not null)`),
+    tenantIsolation(),
+  ],
+);
+
+/**
+ * Money paid against a debt. For a payable it also records an expense (`expense_id`), so the month's spending stays
+ * right; voiding the payment voids that expense. Never hard-deleted.
+ */
+export const debtPayments = pgTable(
+  "debt_payments",
+  {
+    id: id(),
+    clinicId: uuid("clinic_id")
+      .notNull()
+      .references(() => clinics.id),
+    debtId: uuid("debt_id")
+      .notNull()
+      .references(() => debts.id),
+    amountFils: bigint("amount_fils", { mode: "number" }).notNull(),
+    /** Amman calendar day the money moved. */
+    date: date("date").notNull(),
+    expenseId: uuid("expense_id").references(() => expenses.id),
+    createdBy: uuid("created_by").notNull(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    index("debt_payments_clinic_debt_idx").on(t.clinicId, t.debtId),
+    check("debt_payments_positive", sql`${t.amountFils} > 0`),
+    tenantIsolation(),
+  ],
+);
+
 /**
  * A practitioner's share of the money collected for their visits (docs/PLANS-PRO-ADMIN-PLAN.md phase 7, every
  * plan). In basis points (3550 = 35.5%). `service_id` null = their default; a row for a service overrides it. The

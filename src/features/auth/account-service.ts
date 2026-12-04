@@ -6,7 +6,7 @@ import { db, runAsTenant, type Db } from "@/server/db";
 import { accounts, clinics, sessions, users } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { findActiveMember } from "@/server/members";
-import { consumeToken, createToken } from "./tokens";
+import { consumeToken, createToken, PASSWORD_KINDS } from "./tokens";
 
 /** Staff invitations and password reset by email (docs/MVP-COMPLETION-PLAN.md › M1.4). */
 
@@ -26,7 +26,7 @@ export async function setPasswordWithToken(
   if (password.length < MIN_PASSWORD || password.length > 200) return { ok: false, error: "weak" };
   const hashed = await hashPassword(password);
   const used = await database.transaction(async (tx) => {
-    const token = await consumeToken(tx, raw);
+    const token = await consumeToken(tx, raw, PASSWORD_KINDS);
     if (!token) return null;
     const updated = await tx
       .update(accounts)

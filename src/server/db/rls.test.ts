@@ -21,6 +21,8 @@ import {
   expenses,
   files,
   recurringExpenses,
+  debts,
+  debtPayments,
   invoiceItems,
   invoices,
   members,
@@ -392,6 +394,55 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.execute(sql`delete from expenses where clinic_id = ${clinicA}`);
+  });
+  it("keeps other debts and their payments inside their clinic; never deleted or re-priced", async () => {
+    const [debt] = await owner
+      .insert(debts)
+      .values({
+        clinicId: clinicA,
+        direction: "receivable",
+        party: "تأمين",
+        amountFils: 5000,
+        createdBy: uuidv7(),
+      })
+      .returning();
+    const [pay] = await owner
+      .insert(debtPayments)
+      .values({
+        clinicId: clinicA,
+        debtId: debt.id,
+        amountFils: 1000,
+        date: "2030-01-06",
+        createdBy: uuidv7(),
+      })
+      .returning();
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(debts))).toEqual([]);
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(debtPayments))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(debts))).toHaveLength(1);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(debtPayments))).toHaveLength(1);
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(debts))).rejects.toThrow();
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(debtPayments))).rejects.toThrow();
+    await expect(
+      runAsTenant(app, clinicA, (tx) => tx.update(debts).set({ amountFils: 1 }).where(eq(debts.id, debt.id))),
+    ).rejects.toThrow();
+    await expect(
+      runAsTenant(app, clinicA, (tx) =>
+        tx.update(debtPayments).set({ amountFils: 1 }).where(eq(debtPayments.id, pay.id)),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(debts).values({
+          clinicId: clinicA,
+          direction: "receivable",
+          party: "x",
+          amountFils: 1,
+          createdBy: uuidv7(),
+        }),
+      ),
+    ).rejects.toThrow();
+    await owner.execute(sql`delete from debt_payments where clinic_id = ${clinicA}`);
+    await owner.execute(sql`delete from debts where clinic_id = ${clinicA}`);
   });
   it("keeps recurring bills inside their clinic and never deletes them", async () => {
     await owner.insert(recurringExpenses).values({

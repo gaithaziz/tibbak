@@ -15,6 +15,8 @@ describe("public paths", () => {
     "/en/forgot-password",
     "/set-password/abc_DEF-123",
     "/en/set-password/xyz",
+    "/support/enter",
+    "/en/support/enter",
   ])("%s is open to signed-out visitors", (p) => expect(PUBLIC_PATH.test(p)).toBe(true));
   it.each([
     "/",
@@ -29,6 +31,8 @@ describe("public paths", () => {
     "/set-password",
     "/set-password/a/b",
     "/forgot-passwords",
+    "/support",
+    "/support/enter/x",
   ])("%s needs a session", (p) => expect(PUBLIC_PATH.test(p)).toBe(false));
 });
 
