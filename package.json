@@ -20,6 +20,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:create-admin": "tsx scripts/create-platform-admin.ts",
     "db:seed-visual": "tsx scripts/seed-visual.ts",
+    "db:seed-demo": "tsx scripts/seed-demo.ts",
     "db:studio": "drizzle-kit studio",
     "test:e2e": "bash scripts/e2e.sh",
     "db:reset-demo": "ALLOW_DEMO_RESET=1 tsx scripts/reset-demo.ts"

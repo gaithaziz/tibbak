@@ -39,6 +39,12 @@ Three database roles, created once in the Neon console (the migrations don't cre
 - **Rolling back code:** Render → service → Deploys → redeploy the previous image. Migrations are forward-only; a bad migration is fixed with a new migration, or by restoring (below) if data was damaged.
 - **Migrations by hand** (rarely): `DATABASE_URL_MIGRATOR=… pnpm exec tsx scripts/migrate.ts` from your machine, or `pnpm db:migrate` locally.
 
+## Demo clinics
+
+Fake clinics for checking every screen, one per specialty (`demo-…`): GitHub → Actions → **Seed demo clinics**, then
+approve `production`. No passwords; enter with a support visit. Details, reset and storage secrets:
+[DEMO-DATA.md](DEMO-DATA.md).
+
 ## Backups and restore
 
 Neon keeps a history (point-in-time restore); the window depends on the plan. **Owner:** confirm the retention window on the chosen plan and note it here: `____ days`.
