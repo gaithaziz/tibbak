@@ -563,6 +563,7 @@ export function StatusForm({ clinicId, status }: { clinicId: string; status: str
 export function SupportControls({ clinicId, active }: { clinicId: string; active: boolean }) {
   const t = useTranslations("Admin.support");
   const { run, pending } = useRun();
+  const [mode, setMode] = useState<"view" | "edit">("view");
   if (active)
     return (
       <button
@@ -579,7 +580,28 @@ export function SupportControls({ clinicId, active }: { clinicId: string; active
       trigger={t("start")}
       title={t("startTitle")}
       confirm={t("startConfirm")}
-      onSubmit={(reason) => startSupportAction({ clinicId, reason })}
+      extra={
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1 text-[13px] text-muted">{t("mode")}</legend>
+          {(["view", "edit"] as const).map((m) => (
+            <label key={m} className="flex items-start gap-2 text-[14px]">
+              <input
+                type="radio"
+                name={`support-mode-${clinicId}`}
+                value={m}
+                checked={mode === m}
+                onChange={() => setMode(m)}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-medium">{t(`modes.${m}`)}</span>
+                <span className="block text-[13px] text-muted">{t(`modeHints.${m}`)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      }
+      onSubmit={(reason) => startSupportAction({ clinicId, reason, mode })}
     />
   );
 }

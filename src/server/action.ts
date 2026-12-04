@@ -1,3 +1,4 @@
+import { supportScope } from "@/server/audit";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { captureError } from "@/server/monitoring";
@@ -27,10 +28,12 @@ export async function runStaff<T>(
 ): Promise<T | ActionFailure> {
   const ctx = await getStaffContext();
   if (ctx.kind !== "ok") return { ok: false, error: "signed_out" };
-  if ((options.write ?? true) && (ctx.clinic.status === "read_only" || ctx.support)) {
+  // A view support grant is read-only; an edit grant has the owner's rights (docs/ARCHITECTURE.md › Security).
+  const supportReadOnly = ctx.support?.mode === "view";
+  if ((options.write ?? true) && (ctx.clinic.status === "read_only" || supportReadOnly)) {
     return { ok: false, error: "read_only" };
   }
-  // Data that leaves the clinic (exports) is never available to a platform support session, even a read-only one.
+  // Data that leaves the clinic (exports) is never available to a platform support session, in either mode.
   if (options.noSupport && ctx.support) return { ok: false, error: "read_only" };
   const actor: StaffActor = {
     clinicId: ctx.clinic.id,
@@ -40,7 +43,8 @@ export async function runStaff<T>(
     discountLimitPct: ctx.member.discountLimitPct,
   };
   try {
-    return await fn(actor);
+    // Under support, every audit row this action writes is marked as TebbDesk support.
+    return ctx.support ? await supportScope.run({ support: true }, () => fn(actor)) : await fn(actor);
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
     console.error(`${name} action failed:`, error instanceof Error ? error.name : "unknown");

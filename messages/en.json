@@ -42,7 +42,9 @@
       "copy": "Copy link",
       "copied": "Copied",
       "open": "Open"
-    }
+    },
+    "bannerEdit": "The TebbDesk support team is working in this clinic and can make changes until {time}. Every change is logged.",
+    "editing": "Support access: editing until {time}. Every change is logged as TebbDesk support and visible to the clinic's team."
   },
   "Login": {
     "title": "Sign in",
@@ -1068,13 +1070,23 @@
     },
     "support": {
       "title": "Support access",
-      "body": "Read-only view of the clinic for 30 minutes, with a written reason, visible to the clinic's team.",
+      "body": "30 minutes inside the clinic, with a written reason, shown to the clinic's team and logged. Choose view only or edit.",
       "start": "Start support access",
       "startTitle": "Reason for access",
       "startConfirm": "Start",
       "end": "End support access",
       "activeUntil": "Access open until {time}",
-      "open": "Open clinic"
+      "open": "Open clinic",
+      "mode": "Access",
+      "modes": {
+        "view": "View only",
+        "edit": "Edit"
+      },
+      "modeHints": {
+        "view": "You see everything and can't change anything.",
+        "edit": "The owner's full rights. Every change is logged as TebbDesk support, and the team sees you're editing."
+      },
+      "activeEditUntil": "Edit access open until {time}"
     },
     "member": {
       "title": "Team",

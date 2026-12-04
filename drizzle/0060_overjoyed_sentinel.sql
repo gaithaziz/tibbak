@@ -1,0 +1,2 @@
+ALTER TABLE "support_grants" ADD COLUMN "mode" text DEFAULT 'view' NOT NULL;--> statement-breakpoint
+ALTER TABLE "support_grants" ADD CONSTRAINT "support_grants_mode" CHECK ("support_grants"."mode" in ('view', 'edit'));

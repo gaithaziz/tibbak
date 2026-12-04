@@ -17,6 +17,7 @@ import {
   type ClinicStatus,
   type Plan,
   type SubscriptionMethod,
+  type SupportMode,
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
 import { isValidClinicSlug } from "@/lib/host";
@@ -392,29 +393,33 @@ export async function runLifecycle(db: Db, now = new Date()): Promise<number> {
 
 export const SUPPORT_MINUTES = 30;
 
-/** Opens read-only support access to one clinic for 30 minutes. The reason is required and audited. */
+/**
+ * Opens support access to one clinic for 30 minutes: `view` (read-only, the default) or `edit` (the owner's rights,
+ * every change audited as support). The reason is required; the mode and reason are audited.
+ */
 export async function startSupport(
   db: Db,
   admin: Admin,
-  input: { clinicId: string; reason: string },
+  input: { clinicId: string; reason: string; mode?: SupportMode },
   now = new Date(),
 ): Promise<{ ok: true; expiresAt: Date } | { ok: false; error: "reason_required" | "not_found" }> {
   const reason = input.reason.trim();
   if (!reason) return { ok: false, error: "reason_required" };
   const [clinic] = await db.select({ id: clinics.id }).from(clinics).where(eq(clinics.id, input.clinicId));
   if (!clinic) return { ok: false, error: "not_found" };
+  const mode: SupportMode = input.mode === "edit" ? "edit" : "view";
   const expiresAt = new Date(now.getTime() + SUPPORT_MINUTES * 60_000);
   const [grant] = await db
     .insert(supportGrants)
-    .values({ clinicId: clinic.id, userId: admin.userId, reason: reason.slice(0, 300), expiresAt })
+    .values({ clinicId: clinic.id, userId: admin.userId, reason: reason.slice(0, 300), mode, expiresAt })
     .returning({ id: supportGrants.id });
   await adminAudit(db, {
     actorUserId: admin.userId,
-    action: "support.start",
+    action: mode === "edit" ? "support.start_edit" : "support.start",
     entity: "support_grant",
     entityId: grant.id,
     clinicId: clinic.id,
-    reason: reason.slice(0, 300),
+    reason: `[${mode}] ${reason}`.slice(0, 300),
   });
   return { ok: true, expiresAt };
 }

@@ -99,7 +99,9 @@ export async function ClinicDetail({
           <p className="text-[14px] text-muted">{t("support.body")}</p>
           {activeGrant && (
             <p className="text-[14px] font-medium text-amber-text">
-              {t("support.activeUntil", { time: formatTime(activeGrant.expiresAt, locale) })}
+              {t(activeGrant.mode === "edit" ? "support.activeEditUntil" : "support.activeUntil", {
+                time: formatTime(activeGrant.expiresAt, locale),
+              })}
             </p>
           )}
           <SupportControls clinicId={clinic.id} active={Boolean(activeGrant)} />
