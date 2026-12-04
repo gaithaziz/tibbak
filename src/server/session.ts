@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getAuth } from "@/server/auth";
 import { db, withTenant } from "@/server/db";
-import { clinicRoles, members, supportGrants, users } from "@/server/db/schema";
+import { clinicRoles, members, supportGrants, users, type SupportMode } from "@/server/db/schema";
 import { findActiveMember } from "@/server/members";
 import { rememberGrants, type Grants } from "@/server/permissions/custom-grants";
 import { requiresTwoFactor } from "@/server/permissions/two-factor";
@@ -20,8 +20,11 @@ type StaffData = {
     customRoleName?: { ar: string; en: string | null } | null;
   };
   user: { id: string; name: string; email: string; twoFactorEnabled: boolean };
-  /** Set when a TebbDesk platform admin is looking in under a support grant: read-only, nothing is written. */
-  support?: { expiresAt: Date };
+  /**
+   * Set when a TebbDesk platform admin is in under a support grant. `view` is read-only; `edit` has the owner's
+   * rights, with every audit row marked as support (src/server/audit.ts). Exports stay closed in both.
+   */
+  support?: { expiresAt: Date; mode: SupportMode };
 };
 
 export type StaffContext =
@@ -67,7 +70,7 @@ export async function getStaffContext(): Promise<StaffContext> {
     }
     // Not a member: a platform admin may be here under a support grant (30 minutes, read-only, audited).
     const [grant] = await tx
-      .select({ expiresAt: supportGrants.expiresAt })
+      .select({ expiresAt: supportGrants.expiresAt, mode: supportGrants.mode })
       .from(supportGrants)
       .where(
         and(
@@ -85,7 +88,12 @@ export async function getStaffContext(): Promise<StaffContext> {
       .where(and(eq(members.role, "owner"), eq(members.status, "active")))
       .limit(1);
     if (owner) rememberGrants(owner.id, null);
-    return owner ? { member: { ...owner, readOnly: true }, support: { expiresAt: grant.expiresAt } } : null;
+    return owner
+      ? {
+          member: { ...owner, readOnly: grant.mode !== "edit" },
+          support: { expiresAt: grant.expiresAt, mode: grant.mode },
+        }
+      : null;
   });
   if (!found) return { kind: "not_member" };
   if (!found.support && !OPEN_STATUSES.has(clinic.status)) return { kind: "clinic_closed" };

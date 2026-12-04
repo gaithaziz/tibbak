@@ -223,6 +223,24 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     await endSupport(platform, admin, clinicId, new Date(now.getTime() + 1000));
     const [grant] = await owner.select().from(supportGrants).where(eq(supportGrants.clinicId, clinicId));
     expect(grant.endedAt).not.toBeNull();
+    expect(grant.mode).toBe("view");
+  });
+
+  it("support access in edit mode is chosen explicitly and audited as such", async () => {
+    const now = new Date();
+    expect((await startSupport(platform, admin, { clinicId, reason: "setup", mode: "edit" }, now)).ok).toBe(
+      true,
+    );
+    const grants = await owner.select().from(supportGrants).where(eq(supportGrants.clinicId, clinicId));
+    expect(grants.find((g) => !g.endedAt)?.mode).toBe("edit");
+    const log = await owner.execute<{ action: string; reason: string }>(
+      sql`select action, reason from audit_log where clinic_id = ${clinicId} and action = 'support.start_edit'`,
+    );
+    expect(log[0]).toMatchObject({ action: "support.start_edit", reason: "[edit] setup" });
+    await endSupport(platform, admin, clinicId, new Date(now.getTime() + 1000));
+    await expect(
+      owner.execute(sql`update support_grants set mode = 'owner' where clinic_id = ${clinicId}`),
+    ).rejects.toThrow();
   });
 
   it("the platform role can delete two-step rows but never read their secrets", async () => {

@@ -19,7 +19,7 @@ import { Pwa } from "./pwa";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
 import type { StaffContext } from "@/server/session";
-import { and, gt, isNull, max } from "drizzle-orm";
+import { and, gt, isNull } from "drizzle-orm";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
 import { GRACE_DAYS, coverageEnd } from "@/features/admin/rules";
@@ -67,15 +67,20 @@ export async function StaffShell({
   const tNew = await getTranslations("Appointments.new");
   // Only screens that exist get a menu entry.
   const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
-  // Support access is never silent: the viewer sees a read-only notice, everyone else sees who's looking.
-  const supportUntil = ctx.support
-    ? ctx.support.expiresAt
+  // Support access is never silent: the support person sees what they may do, everyone else sees who's in and how.
+  const supportNow = ctx.support
+    ? ctx.support
     : await withTenant(ctx.clinic.id, async (tx) => {
-        const [row] = await tx
-          .select({ until: max(supportGrants.expiresAt) })
+        const rows = await tx
+          .select({ expiresAt: supportGrants.expiresAt, mode: supportGrants.mode })
           .from(supportGrants)
           .where(and(isNull(supportGrants.endedAt), gt(supportGrants.expiresAt, new Date())));
-        return row?.until ?? null;
+        if (rows.length === 0) return null;
+        // An edit grant outranks a view one; show the latest end time.
+        return {
+          mode: rows.some((r) => r.mode === "edit") ? ("edit" as const) : ("view" as const),
+          expiresAt: new Date(Math.max(...rows.map((r) => r.expiresAt.getTime()))),
+        };
       });
   // More than one branch (Pro, phase 6): a switcher; the choice scopes the day, rooms, hours and cash box.
   const branchInfo = await withTenant(ctx.clinic.id, async (tx) => ({
@@ -209,12 +214,21 @@ export async function StaffShell({
           </div>
         </header>
 
-        {supportUntil && (
+        {supportNow && (
           <p
             role="status"
-            className="border-b border-amber-line bg-amber-bg px-4 py-2 text-[14px] text-amber-text sm:px-8"
+            className={`border-b px-4 py-2 text-[14px] sm:px-8 ${supportNow.mode === "edit" ? "border-red-fill bg-red-bg text-red-text" : "border-amber-line bg-amber-bg text-amber-text"}`}
           >
-            {t(ctx.support ? "viewing" : "banner", { time: formatTime(supportUntil, locale as Locale) })}
+            {t(
+              ctx.support
+                ? supportNow.mode === "edit"
+                  ? "editing"
+                  : "viewing"
+                : supportNow.mode === "edit"
+                  ? "bannerEdit"
+                  : "banner",
+              { time: formatTime(supportNow.expiresAt, locale as Locale) },
+            )}
           </p>
         )}
         {renewalNotice && (

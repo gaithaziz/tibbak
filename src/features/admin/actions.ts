@@ -8,6 +8,7 @@ import { captureError } from "@/server/monitoring";
 import { platformDb } from "@/server/db/platform";
 import { db as appDb, type Db } from "@/server/db";
 import { getEnv } from "@/server/env";
+import { SUPPORT_MODES } from "@/server/db/schema";
 import { issueSupportTicket } from "./support-entry";
 import {
   createClinic,
@@ -132,7 +133,11 @@ export async function resumeClinicAction(input: unknown) {
   return runAdmin("resumeClinic", (db, admin) => resumeClinic(db, admin, parsed.data));
 }
 
-const supportInput = z.object({ clinicId: z.uuid(), reason: z.string().trim().max(300) });
+const supportInput = z.object({
+  clinicId: z.uuid(),
+  reason: z.string().trim().max(300),
+  mode: z.enum(SUPPORT_MODES).default("view"),
+});
 
 export async function startSupportAction(input: unknown) {
   const parsed = supportInput.safeParse(input);

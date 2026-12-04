@@ -190,4 +190,4 @@ Clinic settings: on/off; which services and practitioners are bookable; minimum 
 
 ## Audit events (must be written)
 
-Viewing a patient's panel or record · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · super-admin support access (with reason) · WhatsApp connect/disconnect.
+Viewing a patient's panel or record · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.

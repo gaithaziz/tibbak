@@ -1,5 +1,16 @@
 import { sql } from "drizzle-orm";
-import { bigint, date, index, integer, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  check,
+  date,
+  index,
+  integer,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { id, platformAdmin, platformInsert, platformRead, tenantIsolation } from "./_helpers";
 import { users } from "./auth";
 import { clinics } from "./clinics";
@@ -51,6 +62,9 @@ export const subscriptionPayments = pgTable(
  * Support access (DOMAIN › Tenancy): a platform admin opens one clinic, read-only, for a limited time, with
  * a reason. Staff of the clinic see a banner while it lasts. Every grant is audited.
  */
+export const SUPPORT_MODES = ["view", "edit"] as const;
+export type SupportMode = (typeof SUPPORT_MODES)[number];
+
 export const supportGrants = pgTable(
   "support_grants",
   {
@@ -62,12 +76,15 @@ export const supportGrants = pgTable(
       .notNull()
       .references(() => users.id),
     reason: text("reason").notNull(),
+    /** view: read-only. edit: the owner's rights, every change audited as platform support. Chosen at start. */
+    mode: text("mode").$type<SupportMode>().notNull().default("view"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("support_grants_clinic_idx").on(t.clinicId, t.expiresAt),
+    check("support_grants_mode", sql`${t.mode} in ('view', 'edit')`),
     tenantIsolation(),
     platformRead("support_grants_platform_read"),
     platformInsert("support_grants_platform_insert"),
