@@ -166,7 +166,7 @@ export async function listChartEntries(tx: Tx, a: Actor, patientId: string): Pro
   const rows = await tx
     .select()
     .from(dentalChartEntries)
-    .where(eq(dentalChartEntries.patientId, patientId))
+    .where(and(eq(dentalChartEntries.patientId, patientId), isNull(dentalChartEntries.deletedAt)))
     .orderBy(asc(dentalChartEntries.createdAt));
   return rows.map((r) => ({
     id: r.id,
@@ -232,7 +232,7 @@ export async function listLabOrders(tx: Tx, a: Actor, patientId: string): Promis
   const rows = await tx
     .select()
     .from(orders)
-    .where(and(eq(orders.patientId, patientId), eq(orders.type, "lab")))
+    .where(and(eq(orders.patientId, patientId), eq(orders.type, "lab"), isNull(orders.deletedAt)))
     .orderBy(desc(orders.createdAt));
   return rows.map((r) => ({
     id: r.id,
@@ -304,7 +304,7 @@ export async function setLabDate(
   const [order] = await tx
     .select()
     .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.type, "lab")));
+    .where(and(eq(orders.id, orderId), eq(orders.type, "lab"), isNull(orders.deletedAt)));
   if (!order) return { ok: false, error: "not_found" };
   if (which === "sent") {
     if (order.sentOn) return { ok: false, error: "invalid_state" };

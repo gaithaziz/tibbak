@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
-import { deletedAt, id, platformRead, tenantIsolation, timestamps } from "./_helpers";
+import { deletedAt, id, platformRead, removal, tenantIsolation, timestamps } from "./_helpers";
 import { clinics, members, patients } from "./clinics";
 
 /** What actually happened at an attended appointment (or a walk-in): one per patient, practitioner and day. */
@@ -69,6 +69,7 @@ export const clinicalNotes = pgTable(
     /** Set on an amendment: the signed note it corrects. */
     amendsNoteId: uuid("amends_note_id"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("clinical_notes_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
@@ -100,6 +101,7 @@ export const formEntries = pgTable(
     signedAt: timestamp("signed_at", { withTimezone: true }),
     amendsEntryId: uuid("amends_entry_id"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("form_entries_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
@@ -122,6 +124,7 @@ export const trackedMeasurements = pgTable(
     sourceEntryId: uuid("source_entry_id").references(() => formEntries.id),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [
     index("tracked_measurements_idx").on(t.clinicId, t.patientId, t.key, t.measuredOn),
@@ -175,6 +178,7 @@ export const exerciseAssignments = pgTable(
     stoppedOn: date("stopped_on"),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("exercise_assignments_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
@@ -250,6 +254,7 @@ export const bodyFindings = pgTable(
     note: text("note"),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("body_findings_idx").on(t.clinicId, t.patientId, t.region), tenantIsolation()],
 );
@@ -313,6 +318,7 @@ export const dentalChartEntries = pgTable(
     visitId: uuid("visit_id").references(() => visits.id),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("dental_chart_clinic_patient_idx").on(t.clinicId, t.patientId, t.tooth), tenantIsolation()],
 );
@@ -333,6 +339,7 @@ export const treatmentPlans = pgTable(
     title: text("title").notNull(),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("treatment_plans_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );
@@ -360,6 +367,7 @@ export const planItems = pgTable(
     doneAt: timestamp("done_at", { withTimezone: true }),
     createdBy: uuid("created_by"),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("plan_items_plan_idx").on(t.clinicId, t.planId), tenantIsolation()],
 );
@@ -419,7 +427,10 @@ export const files = pgTable(
     uploadedBy: uuid("uploaded_by").references(() => members.id),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
     ...timestamps,
+    // Removed from the record: deleted_at (also counts for storage, src/features/subscription/storage-use.ts).
     deletedAt: deletedAt(),
+    deletedBy: uuid("deleted_by"),
+    deleteReason: text("delete_reason"),
   },
   (t) => [
     index("files_clinic_patient_idx").on(t.clinicId, t.patientId),
@@ -459,6 +470,7 @@ export const orders = pgTable(
     reviewedBy: uuid("reviewed_by").references(() => members.id),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     ...timestamps,
+    ...removal(),
   },
   (t) => [index("orders_clinic_patient_idx").on(t.clinicId, t.patientId), tenantIsolation()],
 );

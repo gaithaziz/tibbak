@@ -51,6 +51,8 @@ const PATHS = {
   back: <path className="origin-center [transform-box:fill-box] rtl:-scale-x-100" d="m15 18-6-6 6-6" />,
   forward: <path className="origin-center [transform-box:fill-box] rtl:-scale-x-100" d="m9 18 6-6-6-6" />,
   // Time arrows never mirror: earlier is always left, later always right, in both languages (owner, 2026-12-04).
+  // Folded lists: points down when open; turned toward the reading direction's end when closed.
+  chevronDown: <path d="m6 9 6 6 6-6" />,
   earlier: <path d="m15 18-6-6 6-6" />,
   later: <path d="m9 18 6-6-6-6" />,
   shield: (

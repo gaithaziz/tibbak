@@ -17,6 +17,7 @@ import { listFindings } from "@/features/body/service";
 import { listPhotos } from "@/features/body/photos";
 import { RecordView } from "@/features/clinical/record-view";
 import { listFolders } from "@/features/files/folders";
+import { listRemoved, removableIds, type RemovableKind } from "@/features/records/removal";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { withTenant } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
@@ -75,9 +76,12 @@ async function Record({
         // A doctor outside their own patients gets "no access" (not a 404), so they know why.
         const data = await withTenant(ctx.clinic.id, async (tx) => {
           if (!(await clinicalAccess(tx, actor, patientId.data, "read"))) return "forbidden" as const;
+          const record = await getRecord(tx, actor, patientId.data);
+          // Read-only sessions (lapsed clinic, view-only support) see no add or edit controls anywhere.
+          const canWrite = !ctx.member.readOnly && (await clinicalAccess(tx, actor, patientId.data, "write"));
           return {
-            record: await getRecord(tx, actor, patientId.data),
-            canWrite: await clinicalAccess(tx, actor, patientId.data, "write"),
+            record,
+            canWrite,
             appts: can(ctx.member, "appointments.view_book", { ownedByMember: true })
               ? await listPatientAppointments(
                   tx,
@@ -130,6 +134,41 @@ async function Record({
           );
         }
         if (!data.record) notFound();
+        const record = data.record;
+        // Which entries on this tab this person may remove, and (owner only) what was removed from it.
+        const shown: [RemovableKind, string[]][] = [
+          ["note", tab === "notes" ? record.notes.map((n) => n.id) : []],
+          [
+            "order",
+            tab === "tests" ? record.orders.map((o) => o.id) : (data.labOrders ?? []).map((o) => o.id),
+          ],
+          ["file", tab === "files" ? record.files.map((f) => f.id) : (data.photos ?? []).map((p) => p.id)],
+          ["form", (data.forms?.entries ?? []).map((e) => e.id)],
+          ["body_finding", (data.findings ?? []).map((f) => f.id)],
+          ["exercise", (data.exercises?.assignments ?? []).map((x) => x.id)],
+          ["dental_finding", (data.chart ?? []).map((e) => e.id)],
+          ["plan", (data.plans ?? []).map((p) => p.id)],
+          ["plan_item", (data.plans ?? []).flatMap((p) => p.items.map((i) => i.id))],
+        ];
+        const REMOVED_KINDS: Record<typeof tab, RemovableKind[]> = {
+          notes: ["note"],
+          tests: ["order"],
+          files: ["file"],
+          forms: ["form"],
+          progress: ["measurement"],
+          plan: ["plan", "plan_item"],
+          dental: ["dental_finding", "order"],
+          exercises: ["exercise"],
+          prescriptions: [],
+          body: ["body_finding"],
+          photos: ["file"],
+        };
+        const removal = await withTenant(ctx.clinic.id, async (tx) => {
+          const ids: string[] = [];
+          for (const [kind, list] of shown)
+            ids.push(...(await removableIds(tx, actor, kind, list, data.canWrite)));
+          return { ids, removed: await listRemoved(tx, actor, patientId.data, REMOVED_KINDS[tab]) };
+        });
         return (
           <RecordView
             record={data.record}
@@ -137,6 +176,7 @@ async function Record({
             locale={locale}
             memberId={ctx.member.id}
             canWrite={data.canWrite}
+            removal={removal}
             summary={(() => {
               const now = new Date();
               const upcoming = data.appts

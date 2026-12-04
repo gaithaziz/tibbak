@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { assertClinical, livePatient, type Actor } from "@/features/clinical/service";
 import { fieldsOf, type FormTemplate, type FormValues } from "@/features/forms/template";
 import { audit } from "@/server/audit";
@@ -89,7 +89,7 @@ export async function listSeries(tx: Tx, a: Actor, patientId: string): Promise<R
       date: trackedMeasurements.measuredOn,
     })
     .from(trackedMeasurements)
-    .where(and(eq(trackedMeasurements.patientId, patientId)))
+    .where(and(eq(trackedMeasurements.patientId, patientId), isNull(trackedMeasurements.deletedAt)))
     .orderBy(asc(trackedMeasurements.measuredOn), asc(trackedMeasurements.createdAt));
   const out: Record<string, Point[]> = {};
   for (const r of rows) (out[r.key] ??= []).push({ date: r.date, value: r.value });
@@ -105,7 +105,13 @@ export async function readingTrend(
   const rows = await tx
     .select({ value: trackedMeasurements.value, date: trackedMeasurements.measuredOn })
     .from(trackedMeasurements)
-    .where(and(eq(trackedMeasurements.patientId, patientId), eq(trackedMeasurements.key, key)))
+    .where(
+      and(
+        eq(trackedMeasurements.patientId, patientId),
+        eq(trackedMeasurements.key, key),
+        isNull(trackedMeasurements.deletedAt),
+      ),
+    )
     .orderBy(asc(trackedMeasurements.measuredOn), asc(trackedMeasurements.createdAt));
   if (rows.length === 0) return null;
   return { first: rows[0], last: rows[rows.length - 1], count: rows.length };

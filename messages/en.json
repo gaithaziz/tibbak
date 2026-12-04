@@ -58,7 +58,10 @@
       "invalid": "The email or password is incorrect.",
       "rateLimited": "Too many attempts. Wait a minute, then try again.",
       "unknown": "Couldn't sign in. Try again in a moment.",
-      "invalidCode": "That code is wrong or expired. Try the new code in the app."
+      "invalidCode": "That code is wrong or expired. Try the new code in the app.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
     },
     "codeTitle": "Verification code",
     "codeHelp": "Open the authenticator app on your phone and type the 6-digit code.",
@@ -190,7 +193,10 @@
       "wrongPassword": "That password is incorrect.",
       "invalidCode": "That code is wrong. Wait for the next code in the app and try again.",
       "rateLimited": "Too many attempts. Wait a moment, then try again.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
     }
   },
   "Patients": {
@@ -382,7 +388,8 @@
         "invalid_phone": "Invalid phone number.",
         "forbidden": "You can't do this.",
         "unknown": "Something went wrong. Try again.",
-        "read_only": "The clinic is in read-only mode."
+        "read_only": "The clinic is in read-only mode.",
+        "signed_out": "Your session ended. Sign in again."
       },
       "logo": {
         "label": "Logo",
@@ -396,7 +403,8 @@
           "too_large": "The image is too large.",
           "forbidden": "You can't do this.",
           "read_only": "The clinic is in read-only mode.",
-          "unknown": "The logo couldn't be uploaded. Try again."
+          "unknown": "The logo couldn't be uploaded. Try again.",
+          "signed_out": "Your session ended. Sign in again."
         },
         "editTitle": "Adjust the logo",
         "dragHint": "Drag the logo to move it inside the square; zoom with the slider or the mouse wheel.",
@@ -482,7 +490,11 @@
         "fri": "Friday"
       },
       "errors": {
-        "invalid": "Check the fields and try again."
+        "invalid": "Check the fields and try again.",
+        "signed_out": "Your session ended. Sign in again.",
+        "forbidden": "You don't have permission to do this.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+        "unknown": "Something went wrong. Try again."
       }
     },
     "booking": {
@@ -552,7 +564,11 @@
       "hiddenHint": "Not on the upload buttons; their files stay in them.",
       "errors": {
         "invalid": "Couldn't save. A name is 1 to 40 characters, and up to 40 folders.",
-        "lastFolder": "At least one folder must stay shown."
+        "lastFolder": "At least one folder must stay shown.",
+        "signed_out": "Your session ended. Sign in again.",
+        "forbidden": "You don't have permission to do this.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+        "unknown": "Something went wrong. Try again."
       }
     }
   },
@@ -930,7 +946,8 @@
       "not_found": "We couldn't find that item.",
       "invalid_state": "That isn't possible in the current state.",
       "unknown": "Couldn't save. Try again.",
-      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "signed_out": "Your session ended. Sign in again."
     },
     "details": "Details",
     "summary": {
@@ -950,7 +967,10 @@
     "tomorrow": "Tomorrow's appointments",
     "template": "Hello {patient}, a reminder of your appointment at {clinic} on {date} at {time} with {doctor}. Reply to this message to confirm or cancel.",
     "errors": {
-      "unknown": "Couldn't record the send."
+      "unknown": "Couldn't record the send.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
     }
   },
   "Receipt": {
@@ -1022,7 +1042,9 @@
       "phone_invalid": "Check the phone number: a Jordanian mobile or landline.",
       "coverage_ended": "Its paid period has run out. Record a payment to bring it back.",
       "not_paused": "This clinic isn’t paused or archived.",
-      "no_grant": "Start support access first, or it has ended."
+      "no_grant": "Start support access first, or it has ended.",
+      "signed_out": "Your session ended. Sign in again.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
     },
     "status": {
       "trial": "Trial",
@@ -1210,7 +1232,10 @@
       "weak": "The new password is too short: at least 10 characters.",
       "same": "Choose a password different from the temporary one.",
       "wrong": "The temporary password is wrong.",
-      "signed_out": "Your session ended. Sign in again."
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+      "unknown": "Something went wrong. Try again."
     }
   },
   "Team": {
@@ -1249,7 +1274,8 @@
       "self": "You can't do this to yourself.",
       "not_managed": "The clinic didn't create this account; the person resets their own password.",
       "email_unavailable": "This email can't be added. Try another one or contact the TebbDesk team.",
-      "too_many": "Too many attempts. Try again later."
+      "too_many": "Too many attempts. Try again later.",
+      "signed_out": "Your session ended. Sign in again."
     },
     "invite": "Send invitation",
     "invited": "Invitation sent to {email}. The link works for 72 hours and lets them choose their own password.",
@@ -1323,7 +1349,8 @@
       "signed": "The form is signed and locked.",
       "not_author": "Only the author can edit the form.",
       "forbidden": "You can't do this.",
-      "read_only": "The clinic is in read-only mode."
+      "read_only": "The clinic is in read-only mode.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Progress": {
@@ -1340,7 +1367,8 @@
       "not_found": "Patient not found.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Packages": {
@@ -1363,7 +1391,8 @@
       "not_found": "Patient or service not found.",
       "forbidden": "You can't sell packages.",
       "read_only": "The clinic is in read-only mode.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Plans": {
@@ -1443,7 +1472,8 @@
       "invalid_state": "That change isn't allowed.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     },
     "bookVisit": "Book a visit",
     "toothExample": "e.g. 16 or upper right 6"
@@ -1476,7 +1506,11 @@
     },
     "nextPlanned": "Next treatment",
     "errors": {
-      "invalid": "Couldn't save. Check the selection."
+      "invalid": "Couldn't save. Check the selection.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+      "unknown": "Something went wrong. Try again."
     },
     "summary": "Teeth",
     "addToPlan": "Add to plan",
@@ -1506,7 +1540,11 @@
       "markReceived": "Received today",
       "errors": {
         "invalid": "Check the fields and try again.",
-        "invalid_state": "This can't be changed now."
+        "invalid_state": "This can't be changed now.",
+        "signed_out": "Your session ended. Sign in again.",
+        "forbidden": "You don't have permission to do this.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+        "unknown": "Something went wrong. Try again."
       }
     },
     "toothOrArea": "Tooth or area",
@@ -1558,7 +1596,8 @@
       "empty": "No exercises to send.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Prescriptions": {
@@ -1589,7 +1628,8 @@
       "reason_required": "Write the reason.",
       "forbidden": "You can't do this.",
       "read_only": "The clinic is in read-only mode.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Body": {
@@ -1615,7 +1655,11 @@
       "resolved": "Resolved"
     },
     "errors": {
-      "invalid": "Couldn't save. Check the selection."
+      "invalid": "Couldn't save. Check the selection.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+      "unknown": "Something went wrong. Try again."
     },
     "regions": {
       "head": "Head",
@@ -1909,7 +1953,9 @@
       "forbidden": "Request not allowed.",
       "not_found": "Booking isn't available.",
       "invalid": "Check the details and try again.",
-      "unknown": "Couldn't complete the booking. Try again."
+      "unknown": "Couldn't complete the booking. Try again.",
+      "signed_out": "Your session ended. Sign in again.",
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
     },
     "manage": {
       "title": "Your appointment",
@@ -1955,7 +2001,9 @@
         "rate_limited": "Too many attempts. Try again later.",
         "forbidden": "Request not allowed.",
         "invalid": "Check the details and try again.",
-        "unknown": "Couldn't complete that. Try again."
+        "unknown": "Couldn't complete that. Try again.",
+        "signed_out": "Your session ended. Sign in again.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed."
       }
     },
     "chooseBranch": "Choose a branch"
@@ -2101,7 +2149,10 @@
         "weak": "Use at least 10 characters.",
         "mismatch": "The two passwords don't match.",
         "invalid_token": "Couldn't save it. Try again.",
-        "unknown": "Something went wrong. Try again."
+        "unknown": "Something went wrong. Try again.",
+        "signed_out": "Your session ended. Sign in again.",
+        "forbidden": "You don't have permission to do this.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed."
       },
       "expiredTitle": "This link can't be used",
       "expired": "It expired or was already used. On the sign-in page, choose “Forgot your password?” to get a new one."
@@ -2140,7 +2191,10 @@
         "same": "Choose a password different from the current one.",
         "wrong": "The current password is wrong.",
         "mismatch": "The two new passwords don't match.",
-        "signed_out": "Your session ended. Sign in again."
+        "signed_out": "Your session ended. Sign in again.",
+        "forbidden": "You don't have permission to do this.",
+        "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+        "unknown": "Something went wrong. Try again."
       }
     },
     "twoStep": {
@@ -2180,7 +2234,8 @@
       "plan_required": "This is part of the Pro plan.",
       "forbidden": "Only the clinic owner can change this.",
       "read_only": "The clinic is read-only right now.",
-      "unknown": "Couldn't save. Try again."
+      "unknown": "Couldn't save. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "RoleEditor": {
@@ -2229,7 +2284,8 @@
       "forbidden": "Only the clinic owner can change roles.",
       "read_only": "The clinic is read-only right now.",
       "invalid": "Check the names.",
-      "unknown": "Couldn't save. Try again."
+      "unknown": "Couldn't save. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "Branches": {
@@ -2257,12 +2313,51 @@
       "forbidden": "Only the clinic owner can change branches.",
       "read_only": "The clinic is read-only right now.",
       "invalid": "Check the details.",
-      "unknown": "Couldn't save. Try again."
+      "unknown": "Couldn't save. Try again.",
+      "signed_out": "Your session ended. Sign in again."
     }
   },
   "SupportEnter": {
     "title": "Support access",
     "entering": "Opening the clinic for support (read-only)…",
     "expired": "This support link has expired or was already used. Go back to the admin console and press \"Open the clinic\" again."
+  },
+  "FoldedList": {
+    "filter": "Filter by type",
+    "all": "All"
+  },
+  "Records": {
+    "remove": "Delete",
+    "why": "Reason for deleting",
+    "example": "e.g. entered for the wrong patient",
+    "confirm": "Delete",
+    "cancel": "Cancel",
+    "kept": "It disappears from the record but is kept. The owner can restore it.",
+    "restore": "Restore",
+    "removedTitle": "Deleted",
+    "reason": "Reason: {reason}",
+    "kinds": {
+      "note": "Note",
+      "form": "Form",
+      "measurement": "Reading",
+      "exercise": "Exercise",
+      "body_finding": "Body finding",
+      "dental_finding": "Tooth finding",
+      "plan": "Treatment plan",
+      "plan_item": "Plan item",
+      "order": "Order",
+      "file": "File"
+    },
+    "errors": {
+      "invalid": "Couldn't delete. Refresh the page and try again.",
+      "not_found": "This entry no longer exists. Refresh the page.",
+      "reason_required": "Write a reason (up to 200 characters).",
+      "already_removed": "This entry was already deleted. Refresh the page.",
+      "not_removed": "This entry isn't deleted. Refresh the page.",
+      "signed_out": "Your session ended. Sign in again.",
+      "forbidden": "Only the owner and the entry's author can delete it.",
+      "read_only": "The clinic is read-only.",
+      "unknown": "Something went wrong. Try again."
+    }
   }
 }

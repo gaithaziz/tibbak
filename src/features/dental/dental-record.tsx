@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -36,12 +37,15 @@ export function DentalRecord({
   entries,
   conditions,
   canWrite,
+  removable = [],
   files = [],
 }: {
   patientId: string;
   entries: (Omit<ChartEntry, "createdAt"> & { createdAt: string })[];
   conditions: ConditionDto[];
   canWrite: boolean;
+  /** Findings this person may remove. */
+  removable?: string[];
   /** X-rays and photos attached to a tooth. */
   files?: { id: string; tooth: string; name: string | null; createdAt: string }[];
 }) {
@@ -253,6 +257,7 @@ export function DentalRecord({
                       <span className="num ms-auto text-[13px] text-muted">
                         {formatDate(e.createdAt, locale)}
                       </span>
+                      {removable.includes(e.id) && <RemoveEntryButton kind="dental_finding" id={e.id} />}
                     </li>
                   ))}
                 </ul>

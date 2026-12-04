@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { PhotoRegionPicker } from "./photo-region-picker";
 import type { PhotoRow } from "./photos";
 import { SignedImage } from "./signed-image";
@@ -10,11 +11,14 @@ export async function PhotosTab({
   patientId,
   photos,
   canUpload,
+  removable = [],
   locale,
 }: {
   patientId: string;
   photos: PhotoRow[];
   canUpload: boolean;
+  /** Photos this person may remove. */
+  removable?: string[];
   locale: Locale;
 }) {
   const t = await getTranslations("Body");
@@ -59,6 +63,7 @@ export async function PhotosTab({
                     className="aspect-square w-full rounded-control object-cover"
                   />
                   <span className="num text-[12px] text-muted">{formatDate(p.uploadedAt, locale)}</span>
+                  {removable.includes(p.id) && <RemoveEntryButton kind="file" id={p.id} />}
                 </li>
               ))}
             </ul>

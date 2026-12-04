@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
 import { bodyFindings, patients, type FindingKind } from "@/server/db/schema";
@@ -64,7 +64,7 @@ export async function listFindings(tx: Tx, a: Actor, patientId: string): Promise
   const rows = await tx
     .select()
     .from(bodyFindings)
-    .where(eq(bodyFindings.patientId, patientId))
+    .where(and(eq(bodyFindings.patientId, patientId), isNull(bodyFindings.deletedAt)))
     .orderBy(asc(bodyFindings.createdAt));
   return rows.map((r) => ({
     id: r.id,

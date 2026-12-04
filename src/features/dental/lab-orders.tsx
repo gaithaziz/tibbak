@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -25,11 +26,14 @@ export function LabOrders({
   patientId,
   orders,
   canWrite,
+  removable = [],
   today,
 }: {
   patientId: string;
   orders: LabOrderDto[];
   canWrite: boolean;
+  /** Lab orders this person may remove. */
+  removable?: string[];
   today: string;
 }) {
   const t = useTranslations("Dental.lab");
@@ -199,6 +203,7 @@ export function LabOrders({
                       </button>
                     )
                   )}
+                  {removable.includes(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
                 </span>
               </li>
             );
