@@ -15,6 +15,7 @@ pnpm install
 pnpm db:up        # Postgres in Docker
 pnpm db:migrate
 pnpm db:seed      # fake demo clinic
+pnpm db:seed-demo # one fake clinic per specialty, every case (docs/DEMO-DATA.md)
 pnpm dev          # http://localhost:3000 · demo clinic: http://smile.localhost:3000
 ```
 

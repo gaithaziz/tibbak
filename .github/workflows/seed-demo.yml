@@ -1,0 +1,43 @@
+name: Seed demo clinics
+
+# Manual only. Adds the FAKE demo clinics (one per specialty pack, plus lapsed, paused and archived ones) to
+# production, so every screen and case can be checked there (docs/DEMO-DATA.md). Waits for the "production"
+# environment's approval like a deploy. Demo staff get no password; the platform admin enters with a support visit.
+# Files and photos are added only when the PRODUCTION_S3_* secrets exist.
+on:
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: "Delete the existing demo clinics (slug demo-…) first and seed them again"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-demo
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Seed the demo clinics
+        run: pnpm exec tsx scripts/seed-demo.ts ${{ inputs.reset && '--reset' || '' }}
+        env:
+          SEED_DEMO_PRODUCTION: "1"
+          DATABASE_URL_MIGRATOR: ${{ secrets.PRODUCTION_DATABASE_URL_MIGRATOR }}
+          S3_ENDPOINT: ${{ secrets.PRODUCTION_S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.PRODUCTION_S3_BUCKET }}
+          S3_ACCESS_KEY_ID: ${{ secrets.PRODUCTION_S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.PRODUCTION_S3_SECRET_ACCESS_KEY }}

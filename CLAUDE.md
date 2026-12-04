@@ -61,6 +61,7 @@ cp .env.example .env.local   # once
 pnpm db:up        # Docker: Postgres 17 (+ app_user role, tebbak_test DB) and S3Mock (local S3 API, bucket tebbak-dev)
 pnpm db:migrate   # apply migrations as the owner role
 pnpm db:seed      # fake demo clinic «عيادة سمايل» → http://smile.localhost:3000
+pnpm db:seed-demo # one fake clinic per specialty, every case (docs/DEMO-DATA.md)
 pnpm dev          # http://localhost:3000 (Arabic) · /en (English)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm build
