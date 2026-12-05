@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
@@ -71,12 +72,16 @@ export const invoiceItems = pgTable(
     description: text("description").notNull(),
     qty: integer("qty").notNull().default(1),
     unitPriceFils: bigint("unit_price_fils", { mode: "number" }).notNull(),
+    /** A service added at checkout to a visit already billed (same appointment, its own service and price). */
+    extra: boolean("extra").notNull().default(false),
     ...timestamps,
   },
   (t) => [
     index("invoice_items_invoice_idx").on(t.clinicId, t.invoiceId),
-    // A visit is billed once.
-    unique("invoice_items_appointment_uq").on(t.appointmentId),
+    // A visit's own service is billed once; services added at checkout are extra lines on the same visit.
+    uniqueIndex("invoice_items_visit_uq")
+      .on(t.appointmentId)
+      .where(sql`not ${t.extra}`),
     tenantIsolation(),
   ],
 );

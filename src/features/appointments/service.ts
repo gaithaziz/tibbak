@@ -137,7 +137,14 @@ export type AppointmentView = {
   seriesId: string | null;
   /** Where this visit sits in its series ("3 of 8"), counting every visit of the series that wasn't deleted. */
   seriesPosition: { n: number; total: number } | null;
-  patient: { id: string; nameAr: string; nameEn: string | null; fileNo: number; allergies: string[] };
+  patient: {
+    id: string;
+    nameAr: string;
+    nameEn: string | null;
+    phone: string;
+    fileNo: number;
+    allergies: string[];
+  };
   service: { id: string; nameAr: string; nameEn: string | null };
   note: string | null;
   arrivedAt: Date | null;
@@ -166,6 +173,7 @@ export async function listAppointments(
       patientId: patients.id,
       patientNameAr: patients.nameAr,
       patientNameEn: patients.nameEn,
+      patientPhone: patients.phone,
       fileNo: patients.fileNo,
       alerts: patients.alerts,
       serviceId: services.id,
@@ -214,6 +222,7 @@ export async function listAppointments(
       id: r.patientId,
       nameAr: r.patientNameAr,
       nameEn: r.patientNameEn,
+      phone: r.patientPhone,
       fileNo: r.fileNo,
       allergies: r.alerts.allergies,
     },

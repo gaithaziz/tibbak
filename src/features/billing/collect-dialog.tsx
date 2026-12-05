@@ -5,8 +5,8 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatMoney, parseMoneyToFils, toAsciiDigits } from "@/lib/format";
-import { collectPaymentAction, getCollectionAction } from "./actions";
-import { changeDue, discountFor } from "./money";
+import { addVisitServiceAction, collectPaymentAction, getCollectionAction } from "./actions";
+import { changeDue, discountFor, visitLines } from "./money";
 import type { getCollection } from "./service";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getCollection>>>;
@@ -49,6 +49,8 @@ export function CollectDialog({
   const [received, setReceived] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [adding, setAdding] = useState(false);
+  const [addId, setAddId] = useState("");
 
   function reset() {
     setError(null);
@@ -61,6 +63,15 @@ export function CollectDialog({
     setMethod("cash");
     setAmount(null);
     setReceived("");
+    setAdding(false);
+    setAddId("");
+  }
+
+  function load() {
+    return getCollectionAction(patientId).then((res) => {
+      if (res.ok && "data" in res) setData(res.data);
+      else setLoadError(t(`errors.${res.ok ? "unknown" : res.error}`));
+    });
   }
 
   function open() {
@@ -68,9 +79,24 @@ export function CollectDialog({
     setLoadError(null);
     reset();
     dialog.current?.showModal();
-    getCollectionAction(patientId).then((res) => {
-      if (res.ok && "data" in res) setData(res.data);
-      else setLoadError(t(`errors.${res.ok ? "unknown" : res.error}`));
+    load();
+  }
+
+  function addService() {
+    if (!addId) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await addVisitServiceAction({ patientId, serviceId: addId });
+      if (!res.ok) {
+        setError(t(`errors.${res.error}`));
+        return;
+      }
+      setAdding(false);
+      setAddId("");
+      setAmount(null);
+      setForgive(false);
+      await load();
+      router.refresh();
     });
   }
 
@@ -144,8 +170,56 @@ export function CollectDialog({
     });
   }
 
-  const last = data?.current?.items.at(-1);
-  const visitPrice = last ? last.qty * last.unitPriceFils : 0;
+  const lines = data?.current ? visitLines(data.current.items) : [];
+  const visitPrice = lines.reduce((sum, l) => sum + l.qty * l.unitPriceFils, 0);
+  const canAdd = Boolean(data?.visit && data.services.length > 0);
+  const addPanel = canAdd && data && (
+    <div className="flex flex-col gap-2">
+      {!adding ? (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="self-start text-[14px] font-medium text-brand hover:underline"
+        >
+          + {t("addService")}
+        </button>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-card border border-line p-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] text-muted">{t("addServiceLabel")}</span>
+            <select value={addId} onChange={(e) => setAddId(e.target.value)} autoFocus className={field}>
+              <option value="">{t("chooseService")}</option>
+              {data.services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {(locale === "en" && s.nameEn ? s.nameEn : s.nameAr) + " · " + m(s.priceFils)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!addId || pending}
+              onClick={addService}
+              className="rounded-button bg-solid px-4 py-2 text-[14px] font-medium text-white disabled:opacity-50"
+            >
+              {t("addServiceConfirm")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdding(false);
+                setAddId("");
+              }}
+              className="rounded-button px-3 py-2 text-[14px] text-muted hover:bg-surface-2"
+            >
+              {t("cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -193,6 +267,7 @@ export function CollectDialog({
             )}
             {!data && !loadError && <p className="text-muted">{t("loading")}</p>}
             {data && !data.current && <p className="text-muted">{t("nothingOwed")}</p>}
+            {data && !data.current && addPanel}
 
             {data?.current && (
               <>
@@ -218,17 +293,24 @@ export function CollectDialog({
                 )}
 
                 <ul className="divide-y divide-line-soft rounded-card border border-line text-[15px]">
-                  <li className="flex items-start justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block">{last?.description}</span>
-                      {data.visitShareFils < visitPrice && (
+                  {data.visitShareFils < visitPrice ? (
+                    <li className="flex items-start justify-between gap-3 px-3 py-2">
+                      <span className="min-w-0">
+                        <span className="block">{lines.map((l) => l.description).join(" + ")}</span>
                         <span className="num block text-[13px] text-muted">
                           {t("partPaid", { price: m(visitPrice) })}
                         </span>
-                      )}
-                    </span>
-                    <span className="num">{m(data.visitShareFils)}</span>
-                  </li>
+                      </span>
+                      <span className="num">{m(data.visitShareFils)}</span>
+                    </li>
+                  ) : (
+                    lines.map((l, i) => (
+                      <li key={i} className="flex items-start justify-between gap-3 px-3 py-2">
+                        <span className="min-w-0">{l.description}</span>
+                        <span className="num">{m(l.qty * l.unitPriceFils)}</span>
+                      </li>
+                    ))
+                  )}
                   {includePrevious && (
                     <li className="flex justify-between px-3 py-2">
                       <span>{t("previousBalance")}</span>
@@ -246,6 +328,8 @@ export function CollectDialog({
                     <span className="num text-[22px] font-bold">{m(due)}</span>
                   </li>
                 </ul>
+
+                {addPanel}
 
                 {maxPct > 0 && !discountOpen && !forgiving && (
                   <button

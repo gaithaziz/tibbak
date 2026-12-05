@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { dateKeyOf, dayBounds } from "@/lib/tz";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -16,7 +17,7 @@ import {
 } from "@/server/db/schema";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { allocate, discountFor, invoiceTotal, outstanding, statusAfterPayment } from "./money";
+import { allocate, discountFor, invoiceTotal, outstanding, statusAfterPayment, visitLines } from "./money";
 
 export type Actor = {
   clinicId: string;
@@ -67,7 +68,7 @@ export async function addVisitToInvoice(
   const [already] = await tx
     .select({ id: invoiceItems.id })
     .from(invoiceItems)
-    .where(eq(invoiceItems.appointmentId, visit.appointmentId));
+    .where(and(eq(invoiceItems.appointmentId, visit.appointmentId), eq(invoiceItems.extra, false)));
   if (already) return;
   const [service] = await tx.select().from(services).where(eq(services.id, visit.serviceId));
   if (!service) return;
@@ -95,6 +96,8 @@ export async function addInvoiceItem(
     description: string;
     qty: number;
     unitPriceFils: number;
+    /** A service added at checkout to a visit that is already billed. */
+    extra?: boolean;
   },
 ): Promise<string> {
   const amount = item.qty * item.unitPriceFils;
@@ -143,6 +146,7 @@ export async function addInvoiceItem(
     description: item.description,
     qty: item.qty,
     unitPriceFils: item.unitPriceFils,
+    extra: item.extra ?? false,
   });
   await audit(tx, {
     ...base(who),
@@ -155,12 +159,14 @@ export async function addInvoiceItem(
 }
 
 /**
- * What "this visit" is worth on an open invoice: the latest item, capped at what is still owed.
- * The rest of the outstanding amount is the previous balance (earlier visits on the same invoice).
+ * What "this visit" is worth on an open invoice: the latest visit's lines (its own service plus any added at
+ * checkout), capped at what is still owed. A line without a visit (a package sale) counts alone. The rest of the
+ * outstanding amount is the previous balance (earlier visits on the same invoice).
  */
 export function visitShare(inv: Pick<OpenInvoice, "items" | "outstandingFils">): number {
-  const last = inv.items.at(-1);
-  return Math.min(inv.outstandingFils, last ? last.qty * last.unitPriceFils : inv.outstandingFils);
+  const lines = visitLines(inv.items);
+  const worth = lines.reduce((s, i) => s + i.qty * i.unitPriceFils, 0);
+  return lines.length ? Math.min(inv.outstandingFils, worth) : inv.outstandingFils;
 }
 
 /** Who still owes something among these patients (used to place completed visits in «للدفع»). */
@@ -200,7 +206,7 @@ export type OpenInvoice = {
   paidFils: number;
   outstandingFils: number;
   issuedAt: Date;
-  items: { description: string; qty: number; unitPriceFils: number }[];
+  items: { description: string; qty: number; unitPriceFils: number; appointmentId: string | null }[];
 };
 
 async function openInvoices(tx: Tx, patientId: string): Promise<OpenInvoice[]> {
@@ -233,12 +239,17 @@ async function openInvoices(tx: Tx, patientId: string): Promise<OpenInvoice[]> {
     issuedAt: r.issuedAt,
     items: items
       .filter((i) => i.invoiceId === r.id)
-      .map((i) => ({ description: i.description, qty: i.qty, unitPriceFils: i.unitPriceFils })),
+      .map((i) => ({
+        description: i.description,
+        qty: i.qty,
+        unitPriceFils: i.unitPriceFils,
+        appointmentId: i.appointmentId,
+      })),
   }));
 }
 
 /** Data for the collect-payment dialog. The newest open invoice is "this visit"; older ones are the previous balance. */
-export async function getCollection(tx: Tx, a: Actor, patientId: string) {
+export async function getCollection(tx: Tx, a: Actor, patientId: string, now = new Date()) {
   if (!can(asMember(a), "payments.collect", { mode: "read" })) throw new ForbiddenError();
   const [patient] = await tx
     .select({ nameAr: patients.nameAr, nameEn: patients.nameEn })
@@ -260,7 +271,75 @@ export async function getCollection(tx: Tx, a: Actor, patientId: string) {
       previous.reduce((s, i) => s + i.outstandingFils, 0) +
       (current ? current.outstandingFils - visitShare(current) : 0),
     maxDiscountPct: discountLimitFor(a),
+    /** Today's finished visit, which services can be added to at checkout (null: nothing to add to). */
+    visit: await todaysVisit(tx, patientId, now),
+    /** What can be added: the clinic's active services at their price. Empty for members who only read. */
+    services: can(asMember(a), "payments.collect", { mode: "write" })
+      ? await tx
+          .select({
+            id: services.id,
+            nameAr: services.nameAr,
+            nameEn: services.nameEn,
+            priceFils: services.priceFils,
+          })
+          .from(services)
+          .where(eq(services.active, true))
+          .orderBy(asc(services.nameAr))
+      : [],
   };
+}
+
+/** The patient's latest visit that ended today (Asia/Amman), or null. */
+async function todaysVisit(tx: Tx, patientId: string, now: Date) {
+  const { start, end } = dayBounds(dateKeyOf(now));
+  const [row] = await tx
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.patientId, patientId),
+        eq(appointments.status, "completed"),
+        isNull(appointments.deletedAt),
+        gte(appointments.endedAt, start),
+        lt(appointments.endedAt, end),
+      ),
+    )
+    .orderBy(desc(appointments.endedAt))
+    .limit(1);
+  return row ?? null;
+}
+
+export type AddServiceResult = { ok: true } | { ok: false; error: "no_visit" | "service_not_found" };
+
+/**
+ * Reception adds another service done in today's visit (a filling on top of the check-up): a line at the service's
+ * price on the patient's open invoice, tied to the visit so it counts for the visit's doctor. Discounts stay in the
+ * payment step, so the price here is always the service's own.
+ */
+export async function addVisitService(
+  tx: Tx,
+  a: Actor,
+  input: { patientId: string; serviceId: string },
+  now = new Date(),
+): Promise<AddServiceResult> {
+  if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
+  const visit = await todaysVisit(tx, input.patientId, now);
+  if (!visit) return { ok: false, error: "no_visit" };
+  const [service] = await tx
+    .select()
+    .from(services)
+    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  if (!service) return { ok: false, error: "service_not_found" };
+  await addInvoiceItem(tx, a, {
+    patientId: input.patientId,
+    serviceId: service.id,
+    appointmentId: visit.id,
+    description: service.nameAr,
+    qty: 1,
+    unitPriceFils: service.priceFils,
+    extra: true,
+  });
+  return { ok: true };
 }
 
 export type CollectInput = {
@@ -716,7 +795,15 @@ export type Receipt = {
   /** Paid on those invoices before this collection, so the receipt's lines add up. */
   paidBeforeFils: number;
   remainingFils: number;
-  patient: { id: string; nameAr: string; nameEn: string | null; phone: string; whatsappOptIn: boolean };
+  patient: {
+    id: string;
+    nameAr: string;
+    nameEn: string | null;
+    phone: string;
+    whatsappOptIn: boolean;
+    fileNo: number;
+    allergies: string[];
+  };
   receivedByName: string;
   items: { description: string; qty: number; unitPriceFils: number }[];
 };
@@ -784,6 +871,8 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
       nameEn: row.patient.nameEn,
       phone: row.patient.phone,
       whatsappOptIn: row.patient.whatsappOptIn,
+      fileNo: row.patient.fileNo,
+      allergies: row.patient.alerts.allergies,
     },
     receivedByName: row.receivedByName,
     items: items.map((i) => ({ description: i.description, qty: i.qty, unitPriceFils: i.unitPriceFils })),
