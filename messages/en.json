@@ -613,6 +613,8 @@
       "confirmSeries": "Cancel this and the rest of the series"
     },
     "new": {
+      "bookNext": "Book next visit",
+      "bookNextShort": "+ Visit",
       "button": "New appointment",
       "title": "New appointment",
       "patient": "Patient",
@@ -794,6 +796,10 @@
     "partPaid": "Price {price}, part paid earlier",
     "forgiven": "Forgiven",
     "addDiscount": "Add a discount",
+    "addService": "Add a service to this visit",
+    "addServiceLabel": "Another service done in today's visit",
+    "chooseService": "Choose a service",
+    "addServiceConfirm": "Add to the bill",
     "discountLimit": "up to {max}% ({amount})",
     "discountUnit": "Discount type",
     "units": {
@@ -810,6 +816,8 @@
     "collectAmount": "Collect {amount}",
     "forgiveAll": "Forgive it",
     "errors": {
+      "no_visit": "This patient has no visit that ended today. End the session first.",
+      "service_not_found": "This service isn't available. Choose another one.",
       "forbidden": "You don't have permission for this action.",
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Couldn't load the data.",

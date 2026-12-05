@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { isOverdue } from "@/features/clinical/rules";
 import { UploadButton } from "@/features/clinical/upload-button";
 import { VoidInvoiceButton } from "@/features/billing/void-button";
+import { BookNextButton } from "@/features/appointments/book-next";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import {
   formatAge,
@@ -320,6 +321,19 @@ export async function PatientPanel({
                 >
                   {t("whatsapp")}
                 </a>
+              )}
+              {can(member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
+                <BookNextButton
+                  patient={{
+                    id: patient.id,
+                    nameAr: patient.nameAr,
+                    nameEn: patient.nameEn,
+                    phone: patient.phone,
+                    fileNo: patient.fileNo,
+                    allergies: alerts.allergies,
+                  }}
+                  className="rounded-control border border-line-strong px-2.5 py-1 text-[14px] font-medium hover:bg-surface-2"
+                />
               )}
             </div>
             {canEdit && patient.source === "online" && !patient.onlineVerifiedAt && (

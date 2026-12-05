@@ -19,6 +19,7 @@ import {
 import { uuidv7 } from "@/server/db/uuid";
 import type { RoleKey } from "@/server/permissions/matrix";
 import {
+  addVisitService,
   addVisitToInvoice,
   closeCashBox,
   collectPayment,
@@ -280,6 +281,75 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
       amountFils: 31_500,
     });
     expect(r).toMatchObject({ ok: true, remainingFils: 35_000 });
+  });
+
+  it("adds another service to today's visit: tied to the visit, counted in its share, permission-checked", async () => {
+    const p3 = uuidv7();
+    const extraId = uuidv7();
+    const oldId = uuidv7();
+    await owner.insert(patients).values({
+      id: p3,
+      clinicId: clinicA,
+      fileNo: 30,
+      nameAr: "مريض ٣",
+      phone: "+962791000130",
+      phoneKey: "791000130",
+    });
+    await owner.insert(services).values([
+      { id: extraId, clinicId: clinicA, nameAr: "تنظيف", durationMin: 20, priceFils: 15_000 },
+      { id: oldId, clinicId: clinicA, nameAr: "قديمة", durationMin: 20, priceFils: 9_000, active: false },
+    ]);
+    const now = new Date(Date.UTC(2031, 5, 3, 9)); // 12:00 in Amman
+    const add = (a: Actor, serviceId = extraId, at = now) =>
+      as(a.clinicId, (tx) => addVisitService(tx, a, { patientId: p3, serviceId }, at));
+
+    // No visit ended today yet.
+    expect(await add(rec)).toEqual({ ok: false, error: "no_visit" });
+    const [appt] = await owner
+      .insert(appointments)
+      .values({
+        clinicId: clinicA,
+        branchId,
+        patientId: p3,
+        practitionerId: ids.doc,
+        serviceId,
+        startsAt: new Date(now.getTime() - 3_600_000),
+        endsAt: new Date(now.getTime() - 1_800_000),
+        endedAt: new Date(now.getTime() - 1_800_000),
+        status: "completed",
+      })
+      .returning();
+    await as(clinicA, (tx) =>
+      addVisitToInvoice(tx, rec, { appointmentId: appt.id, patientId: p3, serviceId }),
+    );
+
+    // A doctor can't add to the bill; an inactive service can't be added; another clinic sees no visit.
+    await expect(add(actor("doc", "doctor"))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await add(rec, oldId)).toEqual({ ok: false, error: "service_not_found" });
+    expect(await add(actor("rec", "receptionist", clinicB))).toEqual({ ok: false, error: "no_visit" });
+    // Tomorrow it's no longer today's visit.
+    expect(await add(rec, extraId, new Date(now.getTime() + 24 * 3_600_000))).toEqual({
+      ok: false,
+      error: "no_visit",
+    });
+
+    expect(await add(rec)).toEqual({ ok: true });
+    const lines = await owner.execute<{ appointment_id: string; extra: boolean; unit_price_fils: string }>(
+      sql`select appointment_id, extra, unit_price_fils from invoice_items where clinic_id = ${clinicA} and appointment_id = ${appt.id} order by created_at`,
+    );
+    expect(lines.map((l) => [l.extra, Number(l.unit_price_fils)])).toEqual([
+      [false, 35_000],
+      [true, 15_000],
+    ]);
+    // The visit is still billed once, however often ending it is retried.
+    await as(clinicA, (tx) =>
+      addVisitToInvoice(tx, rec, { appointmentId: appt.id, patientId: p3, serviceId }),
+    );
+    const c = await as(clinicA, (tx) => getCollection(tx, rec, p3, now));
+    expect(c?.visitShareFils).toBe(50_000);
+    expect(c?.previousOutstandingFils).toBe(0);
+    expect(c?.visit?.id).toBe(appt.id);
+    expect(c?.services.map((x) => x.id)).not.toContain(oldId);
   });
 
   it("the owner can take part and forgive the rest, or forgive it all with no payment", async () => {

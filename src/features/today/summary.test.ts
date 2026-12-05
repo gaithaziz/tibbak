@@ -17,7 +17,7 @@ const appt = (
   roomId: null,
   seriesId: null,
   seriesPosition: null,
-  patient: { id: "p" + id, nameAr: id, nameEn: null, fileNo: 1, allergies: [] },
+  patient: { id: "p" + id, nameAr: id, nameEn: null, phone: "+962790000000", fileNo: 1, allergies: [] },
   service: { id: "s", nameAr: "خدمة", nameEn: null },
   note: null,
   arrivedAt: arrivedMinAgo === undefined ? null : new Date(now.getTime() - arrivedMinAgo * 60_000),

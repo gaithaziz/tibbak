@@ -49,3 +49,10 @@ export function statusAfterPayment(
   if (paidFils >= totalFils) return "paid";
   return paidFils > 0 ? "partially_paid" : "issued";
 }
+
+/** The latest visit's lines on an invoice (see visitShare). */
+export function visitLines<T extends { appointmentId: string | null }>(items: T[]): T[] {
+  const last = items.at(-1);
+  if (!last) return [];
+  return last.appointmentId ? items.filter((i) => i.appointmentId === last.appointmentId) : [last];
+}

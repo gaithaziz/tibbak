@@ -12,6 +12,7 @@ import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format"
 import { dayBounds, parseHm } from "@/lib/tz";
 import { WalkIn } from "@/features/appointments/walk-in";
 import { AutoRefresh } from "./auto-refresh";
+import { BookNextButton } from "@/features/appointments/book-next";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import { ConfirmButton } from "./confirm-button";
 import { ScrollToNow } from "./scroll-to-now";
@@ -303,6 +304,7 @@ export async function TodayView({
             <QueueGroup title={t("columns.toPay")} rows={columns.toPay}>
               {(a) => (
                 <QueueRow key={a.id} a={a} name={name(a)} sub={`${service(a)} · ${doctor(a.practitionerId)}`}>
+                  {canWalkIn && <BookNextButton patient={a.patient} className={quiet} short />}
                   {canCollect && (
                     <CollectDialog
                       patientId={a.patient.id}

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { allocate, changeDue, discountFor, invoiceTotal, outstanding, statusAfterPayment } from "./money";
+import {
+  allocate,
+  changeDue,
+  discountFor,
+  invoiceTotal,
+  outstanding,
+  statusAfterPayment,
+  visitLines,
+} from "./money";
 
 describe("discountFor", () => {
   it("is a whole number of fils, rounded half up", () => {
@@ -55,5 +63,16 @@ describe("statusAfterPayment", () => {
     expect(statusAfterPayment(35_000, 10_000)).toBe("partially_paid");
     expect(statusAfterPayment(35_000, 35_000)).toBe("paid");
     expect(statusAfterPayment(0, 0)).toBe("paid");
+  });
+});
+
+describe("visitLines", () => {
+  const l = (appointmentId: string | null, n: number) => ({ appointmentId, n });
+  it("takes every line of the latest visit, including services added at checkout", () => {
+    expect(visitLines([l("a", 1), l("b", 2), l("b", 3)]).map((x) => x.n)).toEqual([2, 3]);
+  });
+  it("takes a loose last line (a package sale) alone, and nothing from an empty invoice", () => {
+    expect(visitLines([l("a", 1), l(null, 2)]).map((x) => x.n)).toEqual([2]);
+    expect(visitLines([])).toEqual([]);
   });
 });

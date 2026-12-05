@@ -5,7 +5,7 @@ import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import { parseMoneyToFils } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
-import { closeCashBox, collectPayment, getCollection, voidInvoice } from "./service";
+import { addVisitService, closeCashBox, collectPayment, getCollection, voidInvoice } from "./service";
 
 const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn);
 const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn, { write: false });
@@ -56,4 +56,11 @@ export async function voidInvoiceAction(input: unknown) {
   const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(1).max(200) }).safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "reason_required" as const };
   return run((a) => withTenant(a.clinicId, (tx) => voidInvoice(tx, a, parsed.data.id, parsed.data.reason)));
+}
+
+/** Adds another service done in today's visit to the patient's bill (payment window). */
+export async function addVisitServiceAction(input: unknown) {
+  const parsed = z.object({ patientId: z.uuid(), serviceId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "service_not_found" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => addVisitService(tx, a, parsed.data)));
 }

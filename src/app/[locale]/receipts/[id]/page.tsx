@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Page, PageSkeleton } from "@/components/ui/page";
+import { BookNextButton } from "@/features/appointments/book-next";
 import { PrintButton } from "@/features/billing/print-button";
 import { getReceipt } from "@/features/billing/service";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -139,6 +140,12 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
                 >
                   {t("sendWhatsapp")}
                 </a>
+              )}
+              {can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true }) && (
+                <BookNextButton
+                  patient={r.patient}
+                  className="inline-flex items-center rounded-button border border-line-strong px-5 py-2.5 font-medium hover:bg-surface-2"
+                />
               )}
               <Link
                 href="/"

@@ -1,3 +1,4 @@
+import { BookNextButton } from "@/features/appointments/book-next";
 import type { ReactNode } from "react";
 import { Page } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
@@ -51,6 +52,7 @@ export async function RecordView({
   folders,
   summary,
   canUpload,
+  canBook,
   canSeeResults,
   forms,
   findings,
@@ -101,6 +103,8 @@ export async function RecordView({
     balanceFils: number | null;
   };
   canUpload: boolean;
+  /** May book appointments: shows «حجز الموعد القادم» under the next appointment. */
+  canBook: boolean;
   canSeeResults: boolean;
   forms: { entries: EntryRow[]; templates: FormTemplate[] } | null;
   findings: (Omit<FindingEntry, "createdAt"> & { createdAt: string })[] | null;
@@ -232,6 +236,19 @@ export async function RecordView({
               : t("summary.none")}
           </p>
           {summary.next && <p className="truncate text-[14px] text-muted">{summary.next.service}</p>}
+          {canBook && (
+            <BookNextButton
+              patient={{
+                id: patient.id,
+                nameAr: patient.nameAr,
+                nameEn: patient.nameEn,
+                phone: patient.phone,
+                fileNo: patient.fileNo,
+                allergies: alerts.allergies,
+              }}
+              className="mt-1 text-[14px] font-medium text-brand hover:underline print:hidden"
+            />
+          )}
         </div>
         <div className="p-4">
           <p className="text-[13px] text-muted">{t("summary.last")}</p>

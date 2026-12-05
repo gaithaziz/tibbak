@@ -299,6 +299,7 @@ async function Record({
             canChart={can(ctx.member, "chart.view_edit", { mode: "write" })}
             progress={data.series ? { series: data.series, pack: ctx.clinic.specialtyPack } : null}
             canUpload={can(ctx.member, "orders.results", { mode: "upload" })}
+            canBook={can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })}
             canSeeResults={can(ctx.member, "orders.results", { mode: "read" })}
             now={new Date()}
           />

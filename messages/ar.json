@@ -613,6 +613,8 @@
       "confirmSeries": "إلغاء هذا وما بعده من السلسلة"
     },
     "new": {
+      "bookNext": "حجز الموعد القادم",
+      "bookNextShort": "+ موعد",
       "button": "موعد جديد",
       "title": "موعد جديد",
       "patient": "المريض",
@@ -794,6 +796,10 @@
     "partPaid": "السعر {price}، دُفع جزء منه سابقًا",
     "forgiven": "مُسقَط",
     "addDiscount": "إضافة خصم",
+    "addService": "إضافة خدمة لهذه الزيارة",
+    "addServiceLabel": "خدمة أخرى تمّت في زيارة اليوم",
+    "chooseService": "اختر الخدمة",
+    "addServiceConfirm": "إضافة للفاتورة",
     "discountLimit": "حتى {max}٪ ({amount})",
     "discountUnit": "نوع الخصم",
     "units": {
@@ -810,6 +816,8 @@
     "collectAmount": "تحصيل {amount}",
     "forgiveAll": "إسقاط المبلغ",
     "errors": {
+      "no_visit": "لا توجد زيارة منتهية اليوم لهذا المريض. أنهِ الجلسة أولًا.",
+      "service_not_found": "هذه الخدمة غير متاحة. اختر خدمة أخرى.",
       "forbidden": "لا تملك صلاحية لهذا الإجراء.",
       "signed_out": "انتهت الجلسة. سجّل الدخول مجددًا.",
       "invalid": "تعذّر تحميل البيانات.",
