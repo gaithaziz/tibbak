@@ -8,7 +8,7 @@ const field =
   "h-11 w-full rounded-button border border-line-strong bg-surface px-3.5 text-[15px] outline-none transition-colors hover:border-faint focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 /**
- * Change your own password from the console: the current password is checked on the server (limited to 10 wrong guesses
+ * Change your own password (staff «الأمان» page and the admin console settings): the current password is checked on the server (limited to 10 wrong guesses
  * per 15 minutes), the other sessions are signed out, this one stays.
  */
 export function ChangePasswordSettings() {

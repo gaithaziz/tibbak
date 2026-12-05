@@ -1,3 +1,4 @@
+import { ChangePasswordSettings } from "@/features/auth/password-settings";
 import { brandStyle } from "@/lib/brand";
 import { PageSkeleton } from "@/components/ui/page";
 import { notFound } from "next/navigation";
@@ -28,6 +29,7 @@ export default function SecurityPage() {
 async function Security() {
   const locale = await getLocale();
   const t = await getTranslations("Security");
+  const tAccount = await getTranslations("AccountSettings");
   const tShell = await getTranslations("Shell");
   if ((await getHostTarget()).kind === "admin") return <AdminSecurity />;
   const ctx = await getStaffContext();
@@ -63,6 +65,14 @@ async function Security() {
         <StaffShell ctx={ctx} locale={locale}>
           <main className="mx-auto w-full max-w-md px-6 py-10">
             <h1 className="text-[20px] font-semibold">{t("title")}</h1>
+            <section aria-labelledby="password-title" className="mb-8 mt-5 border-b border-line pb-8">
+              <h2 id="password-title" className="text-[17px] font-semibold">
+                {tAccount("password.title")}
+              </h2>
+              <p className="mb-5 mt-1 text-[15px] text-muted">{tAccount("password.body")}</p>
+              <ChangePasswordSettings />
+            </section>
+            <h2 className="text-[17px] font-semibold">{tAccount("twoStep.title")}</h2>
             {ctx.user.twoFactorEnabled ? (
               <p className="mt-3 rounded-card border border-line px-4 py-3">
                 <span className="font-medium text-good-text">{t("enabled")}</span>
