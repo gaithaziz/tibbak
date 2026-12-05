@@ -40,6 +40,13 @@ export function toEditable(p: PatientRow): EditablePatient {
     medications: p.alerts.medications,
     whatsappOptIn: p.whatsappOptIn,
     treatingMemberId: p.treatingMemberId,
+    insurance: p.insurance,
+    emergency: p.emergencyContact
+      ? {
+          ...p.emergencyContact,
+          phone: p.emergencyContact.phone ? formatPhone(p.emergencyContact.phone) : "",
+        }
+      : null,
   };
 }
 
@@ -127,7 +134,7 @@ export async function PatientList({
                 aria-current={current ? "page" : undefined}
                 className={`inline-flex h-9 items-center rounded-chip border px-3 text-[14px] ${
                   current
-                    ? "border-ink bg-ink font-medium text-white"
+                    ? "border-solid bg-solid font-medium text-white"
                     : "border-line-strong text-ink-2 hover:bg-surface-2"
                 }`}
               >
@@ -236,6 +243,7 @@ export async function PatientPanel({
   pendingOrders,
   closeHref,
   extra,
+  account = null,
   locale,
   practitioners = [],
 }: {
@@ -250,10 +258,13 @@ export async function PatientPanel({
   closeHref: string;
   /** Specialty blocks (packages…) chosen by the clinic's pack, rendered under the balance. */
   extra?: ReactNode;
+  /** The patient's payments and what is owed (PatientAccountView), folded; null when this person may not see it. */
+  account?: ReactNode;
   locale: Locale;
 }) {
   const t = await getTranslations("Patients");
   const tb = await getTranslations("Billing");
+  const ta = await getTranslations("Account");
   const tAppt = await getTranslations("Appointments");
   const tc = await getTranslations("Clinical");
   const member = { id: memberId, role };
@@ -394,12 +405,23 @@ export async function PatientPanel({
             {can(member, "payments.collect", { mode: "write" }) && (
               <CollectDialog
                 patientId={patient.id}
-                triggerClassName="rounded-button bg-ink px-4 py-2 font-medium text-white"
+                triggerClassName="rounded-button bg-solid px-4 py-2 font-medium text-white hover:bg-solid-hover"
               />
             )}
           </section>
         )}
         {extra}
+        {account && (
+          <details className="group border-b border-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-6 py-3 text-[14px] font-semibold text-muted hover:bg-surface-2">
+              {ta("open")}
+              <span aria-hidden className="transition-transform group-open:rotate-180">
+                ⌄
+              </span>
+            </summary>
+            <div className="px-6 pb-5">{account}</div>
+          </details>
+        )}
         {openInvoices.length > 0 && (
           <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line px-6 py-3">
             {openInvoices.map((inv) => (

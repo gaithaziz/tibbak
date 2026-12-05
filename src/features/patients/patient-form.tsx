@@ -19,6 +19,8 @@ export type EditablePatient = {
   medications: string[];
   whatsappOptIn: boolean;
   treatingMemberId: string | null;
+  insurance: string | null;
+  emergency: { name: string; phone: string; relation?: string } | null;
 };
 
 export type PractitionerChoice = { memberId: string; name: string };
@@ -33,6 +35,7 @@ export function PatientFormDialog({
   initialPhone,
   practitioners = [],
   defaultTreating,
+  stayOnPage = false,
 }: {
   mode: "create" | "edit";
   patient?: EditablePatient;
@@ -42,6 +45,8 @@ export function PatientFormDialog({
   practitioners?: PractitionerChoice[];
   /** A new patient's treating doctor when the person adding them is a doctor. */
   defaultTreating?: string;
+  /** After saving an edit, stay on this page (the full record) instead of opening the patients panel. */
+  stayOnPage?: boolean;
 }) {
   const t = useTranslations("Patients");
   const router = useRouter();
@@ -85,6 +90,10 @@ export function PatientFormDialog({
       phone: text("phone"),
       sex: text("sex") || null,
       dob: text("dob"),
+      insurance: text("insurance"),
+      emergencyName: text("emergencyName"),
+      emergencyPhone: text("emergencyPhone"),
+      emergencyRelation: text("emergencyRelation"),
       allergies,
       conditions,
       medications,
@@ -98,8 +107,11 @@ export function PatientFormDialog({
       if (!res.ok) body.current?.scrollTo({ top: 0 });
       if (res.ok) {
         dialog.current?.close();
-        router.push(res.id ? `/patients?p=${res.id}` : "/patients");
-        router.refresh();
+        if (stayOnPage && !creating) router.refresh();
+        else {
+          router.push(res.id ? `/patients?p=${res.id}` : "/patients");
+          router.refresh();
+        }
       }
     });
   }
@@ -256,6 +268,57 @@ export function PatientFormDialog({
                 </label>
               )}
             </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[14px] font-medium">{t("insurance")}</span>
+                <input
+                  name="insurance"
+                  maxLength={120}
+                  defaultValue={patient?.insurance ?? ""}
+                  autoComplete="off"
+                  className={input}
+                />
+              </label>
+            </div>
+
+            <fieldset className="grid gap-4 rounded-card border border-line p-4 sm:grid-cols-3">
+              <legend className="px-1 text-[14px] font-medium">{t("emergency")}</legend>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[13px] text-muted">{t("emergencyName")}</span>
+                <input
+                  name="emergencyName"
+                  maxLength={120}
+                  defaultValue={patient?.emergency?.name ?? ""}
+                  autoComplete="off"
+                  className={input}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[13px] text-muted">{t("emergencyPhone")}</span>
+                <input
+                  name="emergencyPhone"
+                  dir="ltr"
+                  inputMode="tel"
+                  defaultValue={patient?.emergency?.phone ?? ""}
+                  placeholder="0791 234 567"
+                  autoComplete="off"
+                  className={`${input} num`}
+                />
+                {err("emergencyPhone")}
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[13px] text-muted">{t("emergencyRelation")}</span>
+                <input
+                  name="emergencyRelation"
+                  maxLength={40}
+                  defaultValue={patient?.emergency?.relation ?? ""}
+                  placeholder={t("emergencyRelationExample")}
+                  autoComplete="off"
+                  className={input}
+                />
+              </label>
+            </fieldset>
 
             <TagInput
               label={t("allergies")}

@@ -1,5 +1,6 @@
 import { BrandMark } from "@/components/brand";
 import { LanguageSwitch } from "@/components/language-switch";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -27,7 +28,7 @@ export async function AdminShell({
   return (
     <div
       className="min-h-screen bg-surface-3 md:flex"
-      style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
+      style={{ "--brand": "var(--solid)", "--brand-hover": "var(--solid-hover)" } as CSSProperties}
     >
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">
@@ -67,6 +68,11 @@ export async function AdminShell({
             icon={<Icon name="language" size={16} />}
             className="mt-3 flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
           />
+          <ThemeToggle
+            label={tShell("darkMode")}
+            icon={<Icon name="theme" size={16} />}
+            className="flex h-9 w-full items-center gap-3 rounded-control px-3 text-start text-[14px] text-muted hover:bg-surface-3 hover:text-ink aria-pressed:text-ink"
+          />
           <SignOutButton
             label={tShell("signOut")}
             icon={<Icon name="logout" size={16} />}
@@ -79,6 +85,16 @@ export async function AdminShell({
           <BrandMark height={26} />
           <span className="flex-1 text-[16px] font-semibold">{t("title")}</span>
           <LanguageSwitch className="inline-flex h-10 items-center px-2 text-[14px] text-ink-2 hover:text-ink" />
+          <ThemeToggle
+            label=""
+            icon={
+              <>
+                <Icon name="theme" size={18} />
+                <span className="sr-only">{tShell("darkMode")}</span>
+              </>
+            }
+            className="inline-flex size-10 items-center justify-center"
+          />
           <Link
             href="/account"
             aria-label={t("settings")}

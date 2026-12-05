@@ -45,6 +45,22 @@ Fake clinics for checking every screen, one per specialty (`demo-…`): GitHub �
 approve `production`. No passwords; enter with a support visit. Details, reset and storage secrets:
 [DEMO-DATA.md](DEMO-DATA.md).
 
+## Clearing a clinic's data (test clinics only)
+
+Deletes one clinic's working data **for good** and keeps its setup and logins, so a test clinic starts clean:
+GitHub → Actions → **Clear clinic data** → Run workflow → type the address twice → approve `production`.
+
+- **Deleted:** patients and everything recorded about them (notes, forms, tests, files, teeth, plans, prescriptions,
+  exercises, readings), appointments, calendar blocks, visits, bills, payments, cash boxes, expenses, debts, packages,
+  messages, data exports, and the clinic's audit log. One `clinic.data_cleared` audit row is written instead.
+- **Kept:** the clinic and its settings, branches, staff and their passwords and two-step login, roles, services, rooms,
+  dental conditions, the exercise library, file folders, share rates, recurring bills, subscription payments, support
+  grants and the WhatsApp connection. The list lives in `KEEP` in `scripts/clear-clinic-data.ts`; a new table is
+  cleared unless it is added there.
+- Uploaded files stay in R2 (the workflow has no storage keys); nothing links to them any more. Only a Neon
+  point-in-time restore can bring the rows back.
+- Locally: `CLEAR_CLINIC_CONFIRM=<slug> pnpm exec tsx scripts/clear-clinic-data.ts <slug>`.
+
 ## Backups and restore
 
 Neon keeps a history (point-in-time restore); the window depends on the plan. **Owner:** confirm the retention window on the chosen plan and note it here: `____ days`.

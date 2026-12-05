@@ -421,7 +421,7 @@ export function CollectDialog({
               <button
                 type="submit"
                 disabled={!valid || pending}
-                className="num rounded-button bg-ink px-5 py-2 font-medium text-white disabled:opacity-50"
+                className="num rounded-button bg-solid px-5 py-2 font-medium text-white disabled:opacity-50"
               >
                 {pending
                   ? t("collecting")

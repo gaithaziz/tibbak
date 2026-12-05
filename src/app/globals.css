@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-/* Design tokens: docs/DESIGN.md › Tokens. Never hard-code these hex values in components. */
+/* Design tokens (docs/DESIGN.md › Tokens; never hard-code these hex values in components): light values here, dark
+   below (DESIGN › Dark mode). The root layout's script sets data-theme
+   on <html> before paint, from the saved choice or else the system setting. */
 :root {
+  color-scheme: light;
   --ink: #161616;
   --ink-2: #4a4741;
   --muted: #6f6b63;
@@ -13,6 +16,9 @@
   --surface-2: #f4f3ef;
   --surface-3: #faf9f7;
   --done: #d9d6cf;
+  /* Solid neutral buttons (black in light, a raised grey in dark), always with white text. */
+  --solid: #161616;
+  --solid-hover: #4a4741;
   --amber-text: #9a5b00;
   --amber-fill: #c98a1a;
   --amber-segment: #e9a93a;
@@ -33,6 +39,32 @@
   --brand-hover: #0a4540;
   --brand-tint: #eef4f3;
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ecebe7;
+  --ink-2: #c6c3bc;
+  --muted: #a29e96;
+  --faint: #87837b;
+  --line: #302e2b;
+  --line-soft: #272624;
+  --line-strong: #45423d;
+  --surface: #181716;
+  --surface-2: #232220;
+  --surface-3: #1e1d1b;
+  --done: #3b3935;
+  --solid: #3f3d39;
+  --solid-hover: #4f4c47;
+  --amber-text: #f0b45a;
+  --amber-bg: #2a2214;
+  --amber-line: #5c4518;
+  --red-text: #f19a90;
+  --red-text-2: #f08a7e;
+  --red-bg: #3a1a17;
+  --good-text: #6fcf94;
+  --wa-bg: #15291e;
+  --wa-text: #8fdcac;
+  --wa-line: #24412f;
+}
 
 @theme inline {
   --color-ink: var(--ink);
@@ -46,6 +78,8 @@
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-done: var(--done);
+  --color-solid: var(--solid);
+  --color-solid-hover: var(--solid-hover);
   --color-amber-text: var(--amber-text);
   --color-amber-fill: var(--amber-fill);
   --color-amber-segment: var(--amber-segment);
@@ -102,6 +136,23 @@ input[type="radio"] {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* Dark: a clinic's brand colour is dark (it carries white text), so brand-coloured text, focus rings and tints are
+   mixed toward white or into the surface. Buttons keep the brand colour itself. Unlayered, so these beat the utilities;
+   var(--brand) resolves on each element, so per-clinic colours apply. */
+[data-theme="dark"] .text-brand {
+  color: color-mix(in oklab, var(--brand) 45%, white);
+}
+[data-theme="dark"] :focus-visible {
+  outline-color: color-mix(in oklab, var(--brand) 45%, white);
+}
+[data-theme="dark"] .bg-brand-tint {
+  background-color: color-mix(in oklab, var(--brand) 24%, var(--surface));
+}
+/* TebbDesk's mark and wordmark are dark-ink PNGs: shown as a light single-colour logo in dark. */
+[data-theme="dark"] .brand-ink {
+  filter: brightness(0) invert(0.9);
 }
 
 @media (prefers-reduced-motion: reduce) {

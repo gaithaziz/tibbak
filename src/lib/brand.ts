@@ -95,5 +95,12 @@ function fallback(): Brand {
 /** Inline style that sets the clinic's brand variables on a wrapper. */
 export function brandStyle(color: string): CSSProperties {
   const b = deriveBrand(color);
+  // A colour too grey for a brand uses the neutral solid, which stays visible in dark mode (ink would vanish).
+  if (b.fellBack)
+    return {
+      "--brand": "var(--solid)",
+      "--brand-hover": "var(--solid-hover)",
+      "--brand-tint": "var(--surface-2)",
+    } as CSSProperties;
   return { "--brand": b.brand, "--brand-hover": b.hover, "--brand-tint": b.tint } as CSSProperties;
 }

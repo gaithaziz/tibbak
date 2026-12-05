@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Page } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -64,6 +65,8 @@ export async function RecordView({
   pack,
   progress,
   now,
+  account = null,
+  editButton = null,
 }: {
   record: Record;
   tab:
@@ -77,7 +80,12 @@ export async function RecordView({
     | "exercises"
     | "prescriptions"
     | "body"
-    | "photos";
+    | "photos"
+    | "account";
+  /** The «الحساب» tab's content, for whoever may see the patient's money; null hides the tab. */
+  account?: ReactNode;
+  /** «تعديل» for whoever may edit the patient's details; null hides it. */
+  editButton?: ReactNode;
   locale: Locale;
   memberId: string;
   canWrite: boolean;
@@ -134,6 +142,7 @@ export async function RecordView({
     ...(getPack(pack).widgets.includes("measurements") ? ([["progress", t("tabs.progress")]] as const) : []),
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
+    ...(account ? ([["account", t("tabs.account")]] as const) : []),
   ] as const;
   const pendingTests = record.orders.filter(
     (o) => o.status === "requested" || o.status === "scheduled",
@@ -151,13 +160,40 @@ export async function RecordView({
       <Link href="/patients" className="text-[14px] text-muted hover:text-ink">
         ‹ {tp("title")}
       </Link>
-      <header className="mt-2">
-        <p className="text-[13px] text-muted">
-          {tp("fileNo")} <span className="num">{patient.fileNo}</span>
-        </p>
-        <h1 className="text-[22px] font-semibold">
-          {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
-        </h1>
+      <header className="mt-2 flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] text-muted">
+            {tp("fileNo")} <span className="num">{patient.fileNo}</span>
+          </p>
+          <h1 className="text-[22px] font-semibold">
+            {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
+          </h1>
+          {(patient.insurance || patient.emergencyContact) && (
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-muted">
+              {patient.insurance && (
+                <span>
+                  {tp("insurance")}: <span className="text-ink">{patient.insurance}</span>
+                </span>
+              )}
+              {patient.emergencyContact && (
+                <span>
+                  {tp("emergency")}:{" "}
+                  <span className="text-ink">
+                    {[patient.emergencyContact.name, patient.emergencyContact.relation]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>{" "}
+                  {patient.emergencyContact.phone && (
+                    <span dir="ltr" className="num text-ink">
+                      {formatPhone(patient.emergencyContact.phone)}
+                    </span>
+                  )}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        {editButton}
       </header>
       {hasAlerts && (
         <section aria-label={tp("alerts")} className="mt-3 rounded-card bg-red-bg px-4 py-2.5 text-[14px]">
@@ -454,6 +490,8 @@ export async function RecordView({
               )}
             </section>
           )}
+
+          {tab === "account" && account && <section className="mt-5">{account}</section>}
 
           {tab === "files" && (
             <section className="mt-5 flex flex-col gap-5">

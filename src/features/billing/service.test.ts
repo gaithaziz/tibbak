@@ -28,7 +28,9 @@ import {
   getCollection,
   getReceipt,
   listOpenInvoices,
+  patientAccount,
   patientBalance,
+  leftPerLine,
   voidInvoice,
   type Actor,
   type CollectInput,
@@ -468,5 +470,21 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     expect(r2).toMatchObject({ amountFils: owed, remainingFils: 0 });
     expect(r2!.invoiceNumbers).toHaveLength(2);
     expect(r2!.invoiceNumbers).toContain(900);
+  });
+
+  it("shows a patient's account: totals add up, what is owed per line, every collection", async () => {
+    await visit(patientId);
+    await collect(rec, input({ amountFils: 10_000 }));
+    const acc = await as(clinicA, (tx) => patientAccount(tx, rec, patientId));
+    expect(acc.billedFils - acc.discountFils - acc.paidFils).toBe(acc.owedFils);
+    expect(acc.owedFils).toBe(await as(clinicA, (tx) => patientBalance(tx, patientId)));
+    // The open invoice's unpaid lines add up to what it still owes.
+    for (const inv of acc.owing)
+      expect(inv.items.reduce((s, l) => s + l.leftFils, 0)).toBe(inv.outstandingFils);
+    expect(acc.collections[0]).toMatchObject({ amountFils: 10_000, method: "cash", forItems: ["حشوة"] });
+    await expect(
+      as(clinicA, (tx) => patientAccount(tx, actor("doc", "doctor"), patientId)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(leftPerLine([35_000, 35_000], 40_000)).toEqual([0, 30_000]);
   });
 });

@@ -1,4 +1,5 @@
 import { LanguageSwitch } from "@/components/language-switch";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { BookingLink } from "@/features/booking/booking-link";
 import { bookingSettings } from "@/features/booking/settings";
 import { clinicOrigin } from "@/lib/host";
@@ -169,6 +170,11 @@ export async function StaffShell({
               icon={<Icon name="language" size={16} />}
               className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
+            <ThemeToggle
+              label={t("darkMode")}
+              icon={<Icon name="theme" size={16} />}
+              className="flex h-9 items-center gap-3 rounded-control px-3 text-start text-[14px] text-muted hover:bg-surface-3 hover:text-ink aria-pressed:text-ink"
+            />
             <Pwa />
           </div>
           <div className="mt-3 flex justify-center border-t border-line-soft pt-3 opacity-80">
@@ -198,6 +204,16 @@ export async function StaffShell({
             <LanguageSwitch
               icon={<Icon name="language" size={16} />}
               className="inline-flex h-9 items-center gap-1.5 px-2 text-ink-2 hover:text-ink"
+            />
+            <ThemeToggle
+              label=""
+              icon={
+                <>
+                  <Icon name="theme" size={16} />
+                  <span className="sr-only">{t("darkMode")}</span>
+                </>
+              }
+              className="inline-flex size-9 items-center justify-center"
             />
             <Link
               href="/account/security"

@@ -52,6 +52,20 @@ const patientFields = {
   allergies: tags.default([]),
   conditions: tags.default([]),
   medications: tags.default([]),
+  insurance: optionalText(120),
+  emergencyName: optionalText(120),
+  /** Optional; a number given must be a valid Jordanian or international phone. */
+  emergencyPhone: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const e164 = normalizePhone(v);
+      if (!e164) ctx.addIssue({ code: "custom", message: "phoneInvalid" });
+      return e164;
+    }),
+  emergencyRelation: optionalText(40),
   whatsappOptIn: z.boolean().default(false),
   /** The treating doctor; `undefined` leaves it as it is, `null` clears it. Checked to be a practitioner by the service. */
   treatingMemberId: z.uuid().nullable().optional(),

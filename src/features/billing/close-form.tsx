@@ -50,7 +50,7 @@ export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
       <button
         type="submit"
         disabled={pending || counted.trim() === ""}
-        className="self-start rounded-button bg-ink px-5 py-2 font-medium text-white disabled:opacity-50"
+        className="self-start rounded-button bg-solid px-5 py-2 font-medium text-white disabled:opacity-50"
       >
         {confirming ? t("confirmClose") : t("close")}
       </button>

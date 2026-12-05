@@ -86,6 +86,8 @@ export async function livePatient(tx: Tx, patientId: string) {
       fileNo: patients.fileNo,
       alerts: patients.alerts,
       phone: patients.phone,
+      insurance: patients.insurance,
+      emergencyContact: patients.emergencyContact,
       dob: patients.dob,
       sex: patients.sex,
     })

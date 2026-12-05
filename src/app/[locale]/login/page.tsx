@@ -50,7 +50,7 @@ async function ClinicLogin() {
 async function AdminLogin() {
   const t = await getTranslations("Admin");
   return (
-    <div style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}>
+    <div style={{ "--brand": "var(--solid)", "--brand-hover": "var(--solid-hover)" } as CSSProperties}>
       <div className="mb-8">
         <h1 className="text-[24px] font-semibold leading-tight">{t("title")}</h1>
         <p className="mt-0.5 text-[15px] text-muted">{t("loginSubtitle")}</p>

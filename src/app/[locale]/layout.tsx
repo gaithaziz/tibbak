@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Alexandria, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { dirOf, routing, type Locale } from "@/i18n/routing";
 import "../globals.css";
 
@@ -46,7 +47,12 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
       lang={locale}
       dir={dirOf(locale)}
       className={`${plexArabic.variable} ${plex.variable} ${alexandria.variable} h-full antialiased`}
+      // The theme script sets data-theme before React hydrates.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-surface text-ink">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

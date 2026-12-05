@@ -69,6 +69,7 @@ import { addExpense, addRecurring } from "../src/features/finance/service";
 import { addDebt, payDebt } from "../src/features/finance/debts";
 import { removeEntry } from "../src/features/records/removal";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { deleteClinicRows, tenantTablesInDeleteOrder } from "./lib/tenant-tables";
 
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
@@ -1064,40 +1065,10 @@ async function seedClinic(db: Db, spec: (typeof CLINICS)[number], index: number,
 async function reset(db: Db) {
   const demo = await db.execute<{ id: string }>(sql`select id from clinics where slug like 'demo-%'`);
   if (demo.length === 0) return;
-  const tables = (
-    await db.execute<{ t: string }>(
-      sql`select distinct table_name as t from information_schema.columns where table_schema = 'public' and column_name = 'clinic_id'`,
-    )
-  ).map((r) => r.t);
-  const fks = await db.execute<{ child: string; parent: string }>(
-    sql`select conrelid::regclass::text as child, confrelid::regclass::text as parent from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace`,
-  );
-  const set = new Set(tables);
-  const parents = new Map(tables.map((t) => [t, new Set<string>()]));
-  const bare = (x: string) => x.replace(/^public\./, "").replace(/"/g, "");
-  for (const fk of fks)
-    if (set.has(bare(fk.child)) && set.has(bare(fk.parent)) && fk.child !== fk.parent)
-      parents.get(bare(fk.child))!.add(bare(fk.parent));
-  // A table is emptied only after every table that points at it.
-  const order: string[] = [];
-  const left = new Set(tables);
-  while (left.size) {
-    const ready = [...left].filter((t) => ![...left].some((o) => o !== t && parents.get(o)!.has(t)));
-    if (!ready.length) throw new Error("foreign-key cycle between tenant tables");
-    for (const t of ready) {
-      order.push(t);
-      left.delete(t);
-    }
-  }
+  const { order } = await tenantTablesInDeleteOrder(db);
   const ids = demo.map((r) => r.id);
   await db.transaction(async (tx) => {
-    // Signed notes and forms are locked by triggers; demo rows are removed as a whole. Disabling a table's triggers
-    // needs only the owner role (Neon has no superuser), and it is undone in the same transaction.
-    for (const t of order) {
-      await tx.execute(sql`alter table ${sql.identifier(t)} disable trigger user`);
-      await tx.execute(sql`delete from ${sql.identifier(t)} where clinic_id in ${ids}`);
-      await tx.execute(sql`alter table ${sql.identifier(t)} enable trigger user`);
-    }
+    await deleteClinicRows(tx, order, ids);
     await tx.execute(sql`delete from clinics where id in ${ids}`);
     const gone = sql`select id from users where email like '%@demo-%.test' and id not in (select user_id from members)`;
     await tx.execute(sql`delete from two_factors where user_id in (${gone})`);

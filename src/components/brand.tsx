@@ -12,7 +12,7 @@ export function BrandMark({ height = 32, className = "" }: { height?: number; cl
       alt="TebbDesk"
       height={height}
       width={Math.round((height * 320) / 213)}
-      className={className}
+      className={`brand-ink ${className}`}
       style={{ height, width: "auto" }}
     />
   );
@@ -27,7 +27,7 @@ export function BrandWordmark({ height = 40, className = "" }: { height?: number
       alt="TebbDesk · طبّ ديسك"
       height={height}
       width={Math.round((height * 900) / 236)}
-      className={className}
+      className={`brand-ink ${className}`}
       style={{ height, width: "auto" }}
     />
   );

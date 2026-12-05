@@ -50,7 +50,7 @@ export function FoldedList({
       type="button"
       aria-pressed={filter === key}
       onClick={() => setFilter(key)}
-      className={`rounded-chip px-3 py-1 text-[14px] ${filter === key ? "bg-ink text-white" : "bg-surface-2 text-muted hover:text-ink"}`}
+      className={`rounded-chip px-3 py-1 text-[14px] ${filter === key ? "bg-solid text-white" : "bg-surface-2 text-muted hover:text-ink"}`}
     >
       {label} <span className="num">{formatNumber(n, locale)}</span>
     </button>

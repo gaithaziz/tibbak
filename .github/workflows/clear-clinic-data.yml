@@ -1,0 +1,44 @@
+name: Clear clinic data
+
+# Manual only. Deletes one clinic's working data for good (patients, records, appointments, money, files, audit log)
+# and keeps its setup and logins: scripts/clear-clinic-data.ts lists exactly what stays. For test clinics only.
+# Waits for the "production" environment's approval like a deploy. The address must be typed twice.
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Clinic address (the part before .app.tebbdesk.com)"
+        type: string
+        required: true
+      confirm:
+        description: "Type the address again to confirm. This can't be undone."
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clear-clinic-data
+  cancel-in-progress: false
+
+jobs:
+  clear:
+    if: github.ref == 'refs/heads/main' && inputs.slug == inputs.confirm
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Clear the clinic's data
+        run: pnpm exec tsx scripts/clear-clinic-data.ts "$SLUG"
+        env:
+          SLUG: ${{ inputs.slug }}
+          CLEAR_CLINIC_CONFIRM: ${{ inputs.confirm }}
+          CLEAR_CLINIC_PRODUCTION: "1"
+          DATABASE_URL_MIGRATOR: ${{ secrets.PRODUCTION_DATABASE_URL_MIGRATOR }}

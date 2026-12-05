@@ -23,3 +23,28 @@ describe("createPatientSchema", () => {
     ]);
   });
 });
+
+describe("identity and emergency contact", () => {
+  it("keeps insurance, normalises the emergency phone, and empties blanks", () => {
+    const v = createPatientSchema.parse({
+      ...base,
+      insurance: "",
+      emergencyName: "سارة",
+      emergencyPhone: "0795 555 123",
+      emergencyRelation: "الأخت",
+    });
+    expect(v).toMatchObject({
+      insurance: null,
+      emergencyName: "سارة",
+      emergencyPhone: "+962795555123",
+      emergencyRelation: "الأخت",
+    });
+    expect(createPatientSchema.parse(base)).toMatchObject({ emergencyPhone: null, insurance: null });
+  });
+
+  it("refuses an emergency phone that isn't a phone", () => {
+    const r = createPatientSchema.safeParse({ ...base, emergencyPhone: "12" });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(fieldErrors(r.error)).toEqual({ emergencyPhone: "phoneInvalid" });
+  });
+});
