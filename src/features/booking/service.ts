@@ -85,7 +85,13 @@ export async function loadPublicClinic(
 }
 
 export type PublicOptions = {
-  services: { id: string; nameAr: string; nameEn: string | null; durationMin: number; priceFils: number }[];
+  services: {
+    id: string;
+    nameAr: string;
+    nameEn: string | null;
+    durationMin: number;
+    priceFils: number | null;
+  }[];
   practitioners: { id: string; name: string }[];
 };
 
@@ -99,7 +105,10 @@ async function bookablePractitioners(tx: Tx, settings: BookingSettings) {
   return settings.practitionerIds ? rows.filter((r) => settings.practitionerIds!.includes(r.id)) : rows;
 }
 
-/** What a patient can choose: active services marked bookable online, and the practitioners open to online booking. */
+/**
+ * What a patient can choose: active services marked bookable online, and the practitioners open to online booking.
+ * Prices are null when this clinic hides them (`settings.booking.showPrices`), so they never reach the browser.
+ */
 export async function publicOptions(tx: Tx, clinic: PublicClinic): Promise<PublicOptions> {
   const svc = await tx
     .select({
@@ -112,7 +121,8 @@ export async function publicOptions(tx: Tx, clinic: PublicClinic): Promise<Publi
     .from(services)
     .where(and(eq(services.active, true), eq(services.isBookableOnline, true)))
     .orderBy(asc(services.nameAr));
-  return { services: svc, practitioners: await bookablePractitioners(tx, clinic.settings) };
+  const shown = clinic.settings.showPrices ? svc : svc.map((x) => ({ ...x, priceFils: null }));
+  return { services: shown, practitioners: await bookablePractitioners(tx, clinic.settings) };
 }
 
 // ───────────────────────── slots ─────────────────────────
@@ -396,7 +406,8 @@ export type ManagedBooking = {
   serviceNameEn: string | null;
   practitionerId: string;
   practitionerName: string;
-  priceFils: number;
+  /** Null when the clinic hides prices from patients. */
+  priceFils: number | null;
   /** Still early enough to change or cancel online. */
   canChange: boolean;
 };
@@ -439,7 +450,7 @@ export async function bookingByToken(
     serviceNameEn: row.svc.nameEn,
     practitionerId: row.a.practitionerId,
     practitionerName: row.practitionerName,
-    priceFils: row.svc.priceFils,
+    priceFils: clinic.settings.showPrices ? row.svc.priceFils : null,
     canChange: open && row.a.startsAt.getTime() - now.getTime() >= clinic.settings.minNoticeMin * MIN,
   };
 }

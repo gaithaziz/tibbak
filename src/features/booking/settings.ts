@@ -11,6 +11,8 @@ export type BookingSettings = {
   bufferMin: number;
   /** Online bookings wait for reception's approval (the default); off = confirmed at once. */
   requireApproval: boolean;
+  /** Service prices appear on the public booking and manage pages; off = the server never sends them. */
+  showPrices: boolean;
   /** Which practitioners can be booked online; null = all of them. */
   practitionerIds: string[] | null;
 };
@@ -21,6 +23,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   horizonDays: 30,
   bufferMin: 0,
   requireApproval: true,
+  showPrices: true,
   practitionerIds: null,
 };
 
@@ -39,6 +42,7 @@ export function bookingSettings(settings: unknown): BookingSettings {
     horizonDays: int(raw.horizonDays, 1, 90, DEFAULT_BOOKING.horizonDays),
     bufferMin: int(raw.bufferMin, 0, 120, DEFAULT_BOOKING.bufferMin),
     requireApproval: raw.requireApproval === false ? false : true,
+    showPrices: raw.showPrices === false ? false : true,
     practitionerIds:
       Array.isArray(raw.practitionerIds) && raw.practitionerIds.every((x) => typeof x === "string")
         ? (raw.practitionerIds as string[])
@@ -56,5 +60,6 @@ export const bookingSettingsSchema = z.object({
   horizonDays: z.number().int().min(1).max(90),
   bufferMin: z.number().int().min(0).max(120),
   requireApproval: z.boolean(),
+  showPrices: z.boolean(),
   practitionerIds: z.array(z.uuid()).nullable(),
 });

@@ -100,6 +100,20 @@ export function BookingSettingsForm({
             </span>
           </span>
         </label>
+        <label className="flex flex-col gap-1.5 sm:col-span-2">
+          <span className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={s.showPrices}
+              onChange={(e) => set("showPrices", e.target.checked)}
+              className="mt-1 size-5"
+            />
+            <span>
+              <span className="block text-[16px] font-medium">{t("showPrices")}</span>
+              <span className="block text-[14px] text-muted">{t("showPricesHint")}</span>
+            </span>
+          </span>
+        </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-[14px] font-medium">{t("notice")}</span>
           <select
