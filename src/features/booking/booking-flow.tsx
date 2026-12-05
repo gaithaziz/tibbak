@@ -13,7 +13,8 @@ export type FlowService = {
   nameAr: string;
   nameEn: string | null;
   durationMin: number;
-  priceFils: number;
+  /** Null when the clinic hides prices from patients. */
+  priceFils: number | null;
 };
 export type FlowDoctor = { id: string; name: string };
 
@@ -122,9 +123,11 @@ export function BookingFlow({
                 <span className="num shrink-0 text-[14px] text-muted">
                   {t("minutes", { n: formatNumber(s.durationMin, locale) })}
                 </span>
-                <span className="num w-16 shrink-0 text-end text-[15px]">
-                  {formatMoney(s.priceFils, locale)}
-                </span>
+                {s.priceFils !== null && (
+                  <span className="num w-16 shrink-0 text-end text-[15px]">
+                    {formatMoney(s.priceFils, locale)}
+                  </span>
+                )}
               </button>
             </li>
           ))}

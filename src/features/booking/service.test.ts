@@ -495,6 +495,40 @@ describe.skipIf(!appUrl || !ownerUrl)("online booking (real Postgres)", () => {
     await as(clinicA, (tx) => saveBookingSettings(tx, actor("own"), { ...clinic.settings, bufferMin: 0 }));
   });
 
+  it("hides prices from patients per clinic: one clinic's switch never touches another", async () => {
+    const r = await book({ startsAt: at("09:00", sunday()) });
+    if (!r.ok) throw new Error("setup");
+    const slugA = `bk-${clinicA.slice(-8)}`;
+    const slugB = `bl-${clinicB.slice(-8)}`;
+    expect(clinic.settings.showPrices).toBe(true);
+    expect((await as(clinicA, (tx) => publicOptions(tx, clinic))).services[0].priceFils).not.toBeNull();
+
+    expect(
+      await as(clinicA, (tx) =>
+        saveBookingSettings(tx, actor("own"), { ...clinic.settings, showPrices: false }),
+      ),
+    ).toEqual({ ok: true });
+    const hiddenA = (await loadPublicClinic(slugA, app))!;
+    expect(hiddenA.settings.showPrices).toBe(false);
+    const opts = await as(clinicA, (tx) => publicOptions(tx, hiddenA));
+    expect(opts.services.length).toBeGreaterThan(0);
+    expect(opts.services.every((s) => s.priceFils === null)).toBe(true);
+    expect((await as(clinicA, (tx) => bookingByToken(tx, hiddenA, r.token, NOW)))?.priceFils).toBeNull();
+    // Clinic B keeps its own setting.
+    expect((await loadPublicClinic(slugB, app))!.settings.showPrices).toBe(true);
+    // Clinic A's owner can't write clinic B's row (RLS): B's settings stay untouched.
+    await as(clinicA, (tx) =>
+      tx
+        .update(clinics)
+        .set({ settings: { booking: { enabled: true, showPrices: false } } })
+        .where(eq(clinics.id, clinicB)),
+    );
+    expect((await loadPublicClinic(slugB, app))!.settings.showPrices).toBe(true);
+
+    await as(clinicA, (tx) => saveBookingSettings(tx, actor("own"), clinic.settings));
+    expect((await loadPublicClinic(slugA, app))!.settings.showPrices).toBe(true);
+  });
+
   it("counts rate-limit hits per key and window", async () => {
     const key = `book:test:${uuidv7()}`;
     const t0 = new Date("2031-01-01T10:00:10Z");

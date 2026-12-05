@@ -2061,6 +2061,8 @@
       "copied": "Copied",
       "approval": "Bookings wait for reception's approval",
       "approvalHint": "The recommended mode. Turn it off and bookings are confirmed at once.",
+      "showPrices": "Show prices on the booking page",
+      "showPricesHint": "Patients see each service's price when booking and on the manage link. Off hides prices for your clinic only.",
       "notice": "Minimum notice",
       "noNotice": "None",
       "horizon": "How far ahead",

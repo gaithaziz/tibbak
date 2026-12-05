@@ -76,8 +76,12 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
           </dd>
           <dt className="text-muted">{t("doctor")}</dt>
           <dd>{b.practitionerName}</dd>
-          <dt className="text-muted">{t("price")}</dt>
-          <dd className="num">{formatMoney(b.priceFils, locale)}</dd>
+          {b.priceFils !== null && (
+            <>
+              <dt className="text-muted">{t("price")}</dt>
+              <dd className="num">{formatMoney(b.priceFils, locale)}</dd>
+            </>
+          )}
           {clinic.address && (
             <>
               <dt className="text-muted">{t("where")}</dt>

@@ -180,7 +180,7 @@ A pack is **config + widgets**, chosen in the setup wizard and changeable later:
 
 ## Booking rules (online)
 
-Clinic settings: on/off; which services and practitioners are bookable; minimum notice (default 2h); how far ahead (default 30 days); auto-confirm vs needs approval; buffer between appointments.
+Clinic settings: on/off; which services and practitioners are bookable; minimum notice (default 2h); how far ahead (default 30 days); auto-confirm vs needs approval; buffer between appointments. Show prices to patients (default on): when off, the server leaves service prices out of the public booking page and the change/cancel link, so they never reach the browser. Each clinic's switch lives in its own `clinics.settings.booking`; only that clinic's owner can change it.
 
 - Slots = working hours − existing appointments − blocks/breaks − buffers, at the service's duration.
 - The patient gives name + phone. If the phone matches an existing patient, link the booking; otherwise create a patient with `source = online` for reception to verify. No patient accounts.
