@@ -174,7 +174,7 @@ export const TIER2: PackConfig[] = [
   }),
   tier2({
     key: "ent",
-    widgets: ["forms"],
+    widgets: ["forms", "photo_series"],
     measurements: [],
     summary: null,
     services: [
@@ -186,7 +186,7 @@ export const TIER2: PackConfig[] = [
   }),
   tier2({
     key: "ophthalmology",
-    widgets: ["forms"],
+    widgets: ["forms", "photo_series"],
     measurements: [],
     summary: null,
     services: [

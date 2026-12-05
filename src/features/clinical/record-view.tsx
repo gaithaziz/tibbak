@@ -315,6 +315,7 @@ export async function RecordView({
               photos={photos}
               canUpload={canUpload}
               removable={removal.ids}
+              pack={pack}
               locale={locale}
             />
           )}

@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
 import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { PhotoRegionPicker } from "./photo-region-picker";
+import { photoAreasFor } from "./regions";
 import type { PhotoRow } from "./photos";
 import { SignedImage } from "./signed-image";
 
@@ -12,6 +13,7 @@ export async function PhotosTab({
   photos,
   canUpload,
   removable = [],
+  pack,
   locale,
 }: {
   patientId: string;
@@ -19,6 +21,8 @@ export async function PhotosTab({
   canUpload: boolean;
   /** Photos this person may remove. */
   removable?: string[];
+  /** The clinic's specialty pack: dental clinics get dental photo areas instead of body regions. */
+  pack: string;
   locale: Locale;
 }) {
   const t = await getTranslations("Body");
@@ -27,7 +31,9 @@ export async function PhotosTab({
   const name = (k: string) => (k === "other" ? t("photos.other") : t(`regions.${k}`));
   return (
     <section className="mt-5 flex flex-col gap-6">
-      {canUpload && <PhotoRegionPicker patientId={patientId} label={t("photos.upload")} />}
+      {canUpload && (
+        <PhotoRegionPicker patientId={patientId} label={t("photos.upload")} areas={photoAreasFor(pack)} />
+      )}
       {photos.length === 0 && <p className="text-muted">{t("photos.none")}</p>}
       {[...groups.entries()].map(([region, rows]) => {
         const first = rows[0];
