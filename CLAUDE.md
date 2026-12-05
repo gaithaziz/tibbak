@@ -4,7 +4,7 @@ Tebbak is a multi-tenant web app for outpatient clinics in Jordan (dental, physi
 
 **Update 2026-12-02:** brand is **TebbDesk (طبّ ديسك)**; the landing page (branch `landing-page`, static, Cloudflare) is on `tebbdesk.com`; this app is on `app.tebbdesk.com` (clinics `<slug>.app.tebbdesk.com`, super-admin `admin.app.tebbdesk.com`); there is **no staging**, production only (Render `tebbdesk-production`, Neon `main`, R2 `tebbdesk-prod`). See `docs/TRACKER.md`.
 
-**Status (2026-12-01):** everything built so far is merged into `main` (PR #1 was the last; the stacked feature branches are all in it). Built: staff login (two-step for owners), roles and permissions, audit log; super-admin console and team management (M1.1–M1.3); setup checklist, theming and logo (M1.5 core); patients, clinical notes, tests, files (signed URLs), forms, measurements, packages, prescriptions, body chart, photo series, treatment plans, dental chart and lab orders, physio exercises (M2); appointments and calendar (day, week, month, blocks, rooms, series, walk-ins, move) (M5); billing, cash box, finance (expenses, month, reports, doctor's own income) (M3); online booking with Turnstile and rate limits (M4); manual WhatsApp reminders (pg-boss); launch readiness (CSP, PWA, data export, runbook, end-to-end tests) (M6); staff UI design pass, language switch (saved per user), month day window. **Not built:** email invites and password reset , the step-by-step setup wizard screen, tax line on invoices (accountant), privacy/terms/DPA pages (lawyer), WhatsApp Cloud API (Phase 2), doctor commissions (later). **Not deployed anywhere yet:** staging needs the Render/Neon/R2/Cloudflare/Sentry accounts and the CI deploy-hook secrets (`docs/RUNBOOK.md` › First-time setup, `docs/LAUNCH-CHECKLIST.md`). Migration `0044_user_locale.sql` runs in the pre-deploy step. Open work and owner inputs are in `docs/MVP-COMPLETION-PLAN.md`.
+**Status (2026-12-05):** **production is live** (Render `tebbdesk-production`, Neon `main`, R2 `tebbdesk-prod`) and real clinics can be created from the super-admin console; demo clinics (`demo-<specialty>`) exist on production for checking screens (enter with a support visit, docs/DEMO-DATA.md). Everything is merged into `main` (last: PR #31, per-clinic role edits, co-owner role, the record's «البيانات» tab). Still open: see `docs/TRACKER.md` and `docs/MVP-COMPLETION-PLAN.md` (tax line on invoices, privacy/terms/DPA pages, WhatsApp Cloud API, doctor commissions, the setup wizard screen). The create-clinic error the owner hit on 2026-12-05 is not diagnosed yet: Sentry (org `tebbdesk`, project `tebbdesk-app`) now reports it with database tags on the next attempt.
 
 Demo logins for local development are in `scripts/seed.ts` (fake accounts; never reuse elsewhere).
 
@@ -73,6 +73,17 @@ pnpm db:generate --custom --name <name>   # hand-written SQL (grants, revokes)
 - Vitest loads `.env.local`, so `pnpm test` runs the RLS tests (`src/server/db/rls.test.ts`) against `tebbak_test` when Docker is up. Without `TEST_DATABASE_URL`/`TEST_DATABASE_URL_MIGRATOR` they're skipped. CI sets them itself.
 - Docker on this Mac runs through Colima (`colima start`).
 - Playwright: `pnpm test:e2e` (headless, Arabic and English) against a seeded test database; see `tests/e2e` and `scripts/e2e.sh`.
+
+## Shipping to production
+
+Only when the owner says to deploy in the chat (an earlier "deploy" covers only that batch; never on your own).
+
+1. Work on a feature branch, run `pnpm lint && pnpm typecheck && pnpm exec prettier --check . && pnpm test && pnpm build`.
+2. Commit (the owner's "deploy" covers the commit and PR for that batch), write the PR body to a file (what changed, checks, no patient data).
+3. `scripts/ship.sh "<PR title>" <pr-body-file>` (run it in the background; it takes 10–15 minutes): push → PR → CI → merge → approves the `production` gate through the GitHub API → migrations and the Render deploy hook → waits until Render is live. It stops at the first failure and prints the failing log.
+4. Check `https://app.tebbdesk.com/login` answers, then report the PR link. To check screens live, the owner signs in to `admin.app.tebbdesk.com` in their Chrome and you enter a demo clinic with a support visit (edit mode, reason required, end it afterwards).
+
+`gh` (account `gaithaziz`) and the Render CLI (`render login`) are signed in on this Mac. Pipeline details: `docs/RUNBOOK.md` › Deploying.
 
 ## Where things are
 
