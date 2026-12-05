@@ -475,7 +475,7 @@ export function CalendarDay({
                 className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-ink"
                 style={{ top: 48 + (nowMin - startMin) * PX_PER_MIN }}
               >
-                <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-ink px-1.5 py-0.5 text-[12px] text-white">
+                <span className="num absolute start-0 -translate-y-1/2 rounded-chip bg-solid px-1.5 py-0.5 text-[12px] text-white">
                   {formatTime(now!, locale)}
                 </span>
               </div>

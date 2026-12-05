@@ -99,7 +99,7 @@ async function AdminSecurity() {
       return (
         <main
           className="flex min-h-screen items-center justify-center bg-surface-3 px-4 py-10"
-          style={{ "--brand": "var(--ink)", "--brand-hover": "var(--ink-2)" } as CSSProperties}
+          style={{ "--brand": "var(--solid)", "--brand-hover": "var(--solid-hover)" } as CSSProperties}
         >
           <div className="w-full max-w-md rounded-dialog border border-line bg-surface p-7">
             <p className="text-[13px] text-muted">{t("requiredEyebrow")}</p>

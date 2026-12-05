@@ -123,7 +123,7 @@ export async function TodayView({
                     key: "waiting",
                     label: t("columns.waiting"),
                     value: counts.waiting,
-                    className: "bg-ink-2 text-white",
+                    className: "bg-solid-hover text-white",
                   },
                   {
                     key: "withDoctor",
@@ -306,7 +306,7 @@ export async function TodayView({
                   {canCollect && (
                     <CollectDialog
                       patientId={a.patient.id}
-                      triggerClassName={`${action} bg-ink text-white hover:bg-ink-2`}
+                      triggerClassName={`${action} bg-solid text-white hover:bg-solid-hover`}
                       label={t("actions.collect")}
                     />
                   )}
@@ -480,7 +480,7 @@ async function Schedule({
                     const width = px(min(a.endsAt)) - px(min(a.startsAt)) - 2;
                     const style =
                       a.status === "completed"
-                        ? "bg-[#E6E3DD] text-ink-2"
+                        ? "bg-done text-ink-2"
                         : a.status === "in_session"
                           ? "bg-brand text-white"
                           : a.status === "arrived"

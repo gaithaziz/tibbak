@@ -128,7 +128,7 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
             <div className="mx-auto mt-5 flex max-w-md flex-wrap justify-center gap-3 print:hidden">
               <PrintButton
                 label={t("print")}
-                className="rounded-button bg-ink px-5 py-2.5 font-medium text-white hover:bg-ink-2"
+                className="rounded-button bg-solid px-5 py-2.5 font-medium text-white hover:bg-solid-hover"
               />
               {r.patient.whatsappOptIn && (
                 <a

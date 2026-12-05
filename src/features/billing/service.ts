@@ -3,6 +3,7 @@ import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
 import {
+  appointments,
   cashBoxes,
   invoiceItems,
   invoices,
@@ -544,6 +545,163 @@ export async function listOpenInvoices(tx: Tx, a: Actor, patientId: string) {
     number: i.number,
     outstandingFils: i.outstandingFils,
   }));
+}
+
+export type AccountItem = {
+  description: string;
+  /** The visit's day, or the day the line was billed (a package sale). */
+  date: Date;
+  amountFils: number;
+  /** What is still unpaid on this line (payments and discounts are counted against lines oldest first). */
+  leftFils: number;
+};
+export type AccountCollection = {
+  /** The last payment of the collection: its receipt shows the whole collection. */
+  receiptId: string;
+  receivedAt: Date;
+  amountFils: number;
+  method: PaymentMethod;
+  receivedByName: string;
+  invoiceNumbers: number[];
+  /** What the money went to: the lines of those invoices. */
+  forItems: string[];
+};
+export type PatientAccount = {
+  billedFils: number;
+  discountFils: number;
+  paidFils: number;
+  owedFils: number;
+  /** Open invoices, oldest first, with the lines still unpaid. */
+  owing: { id: string; number: number; issuedAt: Date; outstandingFils: number; items: AccountItem[] }[];
+  /** Every collection, newest first. */
+  collections: AccountCollection[];
+  voidedCount: number;
+};
+
+/** Spreads what has been covered (paid + discount) over an invoice's lines oldest first; returns what is left on each. */
+export function leftPerLine(amounts: number[], coveredFils: number): number[] {
+  let covered = Math.max(0, coveredFils);
+  return amounts.map((a) => {
+    const take = Math.min(a, covered);
+    covered -= take;
+    return a - take;
+  });
+}
+
+/**
+ * A patient's account: billed, discounted, paid and still owed; what is owed for (open invoices and their unpaid
+ * lines); and every payment with when, how much, how, who took it and what it was for. For whoever takes payments
+ * (`payments.collect`) or sees the full finance; the view is audited.
+ */
+export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promise<PatientAccount> {
+  const member = asMember(a);
+  if (!can(member, "payments.collect", { mode: "read" }) && grantOf(member, "finance.view")?.level !== "full")
+    throw new ForbiddenError();
+  const invs = await tx
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.patientId, patientId), isNull(invoices.deletedAt)))
+    .orderBy(asc(invoices.issuedAt), asc(invoices.number));
+  const ids = invs.map((i) => i.id);
+  const lines = ids.length
+    ? await tx
+        .select({
+          invoiceId: invoiceItems.invoiceId,
+          description: invoiceItems.description,
+          qty: invoiceItems.qty,
+          unitPriceFils: invoiceItems.unitPriceFils,
+          createdAt: invoiceItems.createdAt,
+          startsAt: appointments.startsAt,
+        })
+        .from(invoiceItems)
+        .leftJoin(appointments, eq(appointments.id, invoiceItems.appointmentId))
+        .where(inArray(invoiceItems.invoiceId, ids))
+        .orderBy(asc(invoiceItems.createdAt))
+    : [];
+  const pays = ids.length
+    ? await tx
+        .select({
+          id: payments.id,
+          invoiceId: payments.invoiceId,
+          amountFils: payments.amountFils,
+          method: payments.method,
+          receivedAt: payments.receivedAt,
+          receivedBy: payments.receivedBy,
+          // Exact to the microsecond: payments of one collection share it (see getReceipt).
+          at: sql<string>`${payments.receivedAt}::text`,
+          receivedByName: users.name,
+        })
+        .from(payments)
+        .innerJoin(members, eq(members.id, payments.receivedBy))
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(inArray(payments.invoiceId, ids))
+        .orderBy(desc(payments.receivedAt), desc(payments.id))
+    : [];
+
+  const live = invs.filter((i) => i.status !== "void");
+  const owing = live
+    .filter((i) => OPEN.includes(i.status as (typeof OPEN)[number]))
+    .map((i) => {
+      const mine = lines.filter((l) => l.invoiceId === i.id);
+      const amounts = mine.map((l) => l.qty * l.unitPriceFils);
+      const left = leftPerLine(amounts, i.paidFils + i.discountFils);
+      return {
+        id: i.id,
+        number: i.number,
+        issuedAt: i.issuedAt,
+        outstandingFils: outstanding(i.totalFils, i.paidFils),
+        items: mine
+          .map((l, k) => ({
+            description: l.description,
+            date: l.startsAt ?? l.createdAt,
+            amountFils: amounts[k],
+            leftFils: left[k],
+          }))
+          .filter((l) => l.leftFils > 0),
+      };
+    });
+
+  const groups = new Map<string, AccountCollection & { invoiceIds: Set<string> }>();
+  for (const p of pays) {
+    const key = `${p.at}|${p.receivedBy}`;
+    const g = groups.get(key);
+    if (g) {
+      g.amountFils += p.amountFils;
+      g.invoiceIds.add(p.invoiceId);
+    } else
+      groups.set(key, {
+        receiptId: p.id,
+        receivedAt: p.receivedAt,
+        amountFils: p.amountFils,
+        method: p.method,
+        receivedByName: p.receivedByName,
+        invoiceNumbers: [],
+        forItems: [],
+        invoiceIds: new Set([p.invoiceId]),
+      });
+  }
+  const collections = [...groups.values()].map(({ invoiceIds, ...c }) => ({
+    ...c,
+    invoiceNumbers: invs.filter((i) => invoiceIds.has(i.id)).map((i) => i.number),
+    forItems: [...new Set(lines.filter((l) => invoiceIds.has(l.invoiceId)).map((l) => l.description))],
+  }));
+
+  await audit(tx, {
+    ...base(a),
+    action: "patient.account.view",
+    entity: "patient",
+    entityId: patientId,
+    patientId,
+  });
+  return {
+    billedFils: live.reduce((s, i) => s + i.subtotalFils, 0),
+    discountFils: live.reduce((s, i) => s + i.discountFils, 0),
+    paidFils: pays.reduce((s, p) => s + p.amountFils, 0),
+    owedFils: owing.reduce((s, i) => s + i.outstandingFils, 0),
+    owing,
+    collections,
+    voidedCount: invs.length - live.length,
+  };
 }
 
 export type Receipt = {

@@ -1,6 +1,6 @@
 import type { ErrorEvent } from "@sentry/node";
 import { describe, expect, it } from "vitest";
-import { scrubEvent } from "./monitoring";
+import { dbErrorTags, scrubEvent } from "./monitoring";
 
 describe("scrubEvent", () => {
   const dirty = {
@@ -50,5 +50,22 @@ describe("scrubEvent", () => {
       lineno: 10,
     });
     expect(clean.tags).toEqual({ where: "patients" });
+  });
+});
+
+describe("dbErrorTags", () => {
+  it("keeps the code and names from a wrapped database error, never the message or values", () => {
+    const driver = Object.assign(new Error("permission denied for table branches"), {
+      code: "42501",
+      table_name: "branches",
+      detail: "Key (phone)=(+962791234567) already exists.",
+    });
+    const wrapped = new Error("Failed query: insert into branches … params: عيادة", { cause: driver });
+    expect(dbErrorTags(wrapped)).toEqual({ db_code: "42501", db_table: "branches" });
+  });
+
+  it("ignores anything that isn't a plain identifier", () => {
+    const err = Object.assign(new Error("x"), { code: "a b; drop", column_name: "+962791234567" });
+    expect(dbErrorTags(err)).toEqual({});
   });
 });

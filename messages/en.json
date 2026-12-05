@@ -32,6 +32,7 @@
     "navLabel": "Sections",
     "signOut": "Sign out",
     "security": "Security",
+    "darkMode": "Dark mode",
     "readOnly": "Read-only mode: you can view and export, but nothing can be added or changed until the subscription is renewed.",
     "banner": "The TebbDesk support team is viewing this clinic (read-only) until {time}.",
     "viewing": "Support access: read-only until {time}. Nothing can be changed.",
@@ -279,7 +280,13 @@
     "treatingNone": "Not set",
     "filterAll": "All patients",
     "filterMine": "My patients",
-    "filterLabel": "Patients by treating doctor"
+    "filterLabel": "Patients by treating doctor",
+    "insurance": "Insurance",
+    "emergency": "Emergency contact",
+    "emergencyName": "Name",
+    "emergencyPhone": "Phone",
+    "emergencyRelation": "Relation",
+    "emergencyRelationExample": "e.g. husband, mother"
   },
   "Settings": {
     "title": "Settings",
@@ -871,7 +878,8 @@
       "exercises": "Exercises",
       "prescriptions": "Prescriptions",
       "body": "Body",
-      "photos": "Progress photos"
+      "photos": "Progress photos",
+      "account": "Account"
     },
     "noAccess": {
       "title": "You can't open this record",
@@ -2380,5 +2388,25 @@
       "read_only": "The clinic is read-only.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "Account": {
+    "title": "Account",
+    "open": "Payments and what's owed",
+    "tiles": {
+      "billed": "Billed",
+      "discounts": "Discounts",
+      "paid": "Paid",
+      "owed": "Still owed"
+    },
+    "owingTitle": "Still owed",
+    "owingEmpty": "Nothing is owed.",
+    "invoice": "Invoice",
+    "ofPrice": "of {amount}",
+    "paidTitle": "Payments",
+    "paidEmpty": "No payments yet.",
+    "for": "For: {items}",
+    "by": "Taken by {name}",
+    "receipt": "Receipt",
+    "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}."
   }
 }

@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { pendingOrdersForUpload } from "@/features/clinical/service";
 import { listPatientAppointments } from "@/features/appointments/service";
-import { listOpenInvoices, patientBalance } from "@/features/billing/service";
+import { listOpenInvoices, patientAccount, patientBalance } from "@/features/billing/service";
+import { PatientAccountView } from "@/features/billing/patient-account";
 import { MeasurementSummary } from "@/features/measurements/panel-summary";
 import { readingTrend } from "@/features/measurements/service";
 import { clinicalAccess } from "@/features/clinical/service";
@@ -114,6 +115,12 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       practitioners: await listPractitioners(tx),
       open: p ? await openPatient(tx, actor, p) : null,
       balance: p ? await patientBalance(tx, p) : 0,
+      account:
+        p &&
+        (can(ctx.member, "payments.collect", { mode: "read" }) ||
+          grantOf(ctx.member, "finance.view")?.level === "full")
+          ? await patientAccount(tx, actor, p)
+          : null,
       appointments:
         p && can(ctx.member, "appointments.view_book", { ownedByMember: true })
           ? await listPatientAppointments(tx, apptActor, p)
@@ -148,7 +155,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     if (error instanceof ForbiddenError) notFound();
     throw error;
   }
-  const { list, open, balance, pending, openInvoices, appointments: patientAppointments } = data;
+  const { list, open, balance, pending, openInvoices, account, appointments: patientAppointments } = data;
   const showPackages =
     data.packages.length > 0 || getPack(ctx.clinic.specialtyPack).widgets.includes("packages");
   const closeParams = new URLSearchParams();
@@ -178,6 +185,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           balanceFils={balance}
           appointments={patientAppointments}
           openInvoices={openInvoices}
+          account={account ? <PatientAccountView account={account} locale={locale} /> : null}
           pendingOrders={pending}
           closeHref={closeHref}
           practitioners={data.practitioners}

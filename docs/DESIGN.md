@@ -24,7 +24,8 @@ Define these as CSS variables in `globals.css` and map them in the Tailwind them
 
 | Token | Value | Use |
 |---|---|---|
-| `--ink` | `#161616` | Text, primary numbers, black buttons (money actions), the "now" line |
+| `--ink` | `#161616` | Text, primary numbers, the "now" line |
+| `--solid` / `--solid-hover` | `#161616` / `#4A4741` | Black buttons (money actions), with white text; a raised grey in dark (Dark mode) |
 | `--ink-2` | `#4A4741` | Secondary text on light fills |
 | `--muted` | `#6F6B63` | Meta text, labels (≥ 4.5:1 on white) |
 | `--faint` | `#8A867E` | Axis labels, hints (large or non-essential text only) |
@@ -34,7 +35,7 @@ Define these as CSS variables in `globals.css` and map them in the Tailwind them
 | `--surface` | `#FFFFFF` | Page and cards |
 | `--surface-2` | `#F4F3EF` | Selected nav item, segmented controls, empty tracks |
 | `--surface-3` | `#FAF9F7` | Dialog footers, side rails |
-| `--done` | `#D9D6CF` (block) / `#E6E3DD` (timeline) | Finished appointments |
+| `--done` | `#D9D6CF` | Finished appointments (calendar blocks and the Today timeline) |
 | `--amber-text` | `#9A5B00` | Overdue/exception text |
 | `--amber-fill` | `#C98A1A` (meters) / `#E9A93A` (segments) | Overdue marks |
 | `--amber-bg` / `--amber-line` | `#FFFCF5` / `#F3D9A4` | Exception cards, waiting column tint (`#FFFBF2`) |
@@ -49,12 +50,30 @@ Define these as CSS variables in `globals.css` and map them in the Tailwind them
 - **Clinic brand colour**: logo mark, the single primary action, the current patient (in session), the "now"/next marker, focus rings, chart highlight point. Never large backgrounds or decoration.
 - **Amber**: something is overdue (long wait > 15 min, unconfirmed within 24h, test without result, old debt, overdue subscription).
 - **Red**: problems only (allergy, no-show, failed payment/reminder, WhatsApp error, read-only clinic).
-- **Black (ink)**: money actions («تحصيل», collect payment) and finished/neutral data.
+- **Black (`--solid`)**: money actions («تحصيل», collect payment) and finished/neutral data.
 - **WhatsApp green**: only on WhatsApp actions.
 
 ### Brand colour per clinic
 
 The owner picks one colour (suggested from the logo in the wizard). The server derives a scale in OKLCH and checks contrast: white text on `--brand` must be ≥ 4.5:1. If it fails, darken the colour until it passes; if it's still unusable, fall back to `--ink`. Inject it as `--brand`, `--brand-hover` and `--brand-tint` on `<html>` for the clinic.
+
+### Dark mode
+
+Everyone can switch dark mode on or off from the menu («الوضع الداكن», under the language switch; an icon in the phone
+bar). The choice is kept in that browser (`localStorage` `theme`); with no choice the system setting applies and is
+followed live. A small script in the root layout (`src/lib/theme.ts`) sets `data-theme` on `<html>` before paint, so
+nothing flashes; without JavaScript the page is light.
+
+- Every token has a dark value under `:root[data-theme="dark"]` in `globals.css`: warm near-black surfaces (`#181716`,
+  `#232220`, `#1E1D1B`), light ink (`#ECEBE7`), lighter amber, red, green and WhatsApp text on dark tints.
+- **Black buttons use `--solid`** (`bg-solid hover:bg-solid-hover`, white text): `#161616` in light, a raised grey
+  `#3F3D39` in dark. Never `bg-ink` for a filled control, because ink turns light in dark mode.
+- The clinic's brand colour stays as it is on buttons (it always carries white text). Brand-coloured **text and focus
+  rings** are mixed toward white in dark, and `bg-brand-tint` is mixed into the dark surface; a colour too grey for a
+  brand falls back to `--solid`, not ink.
+- TebbDesk's mark and wordmark (dark PNGs) get the `brand-ink` class and show as a light single-colour logo in dark.
+- Hard-coded colours stay only where the colour is data (dental condition colours, the clinic's own colour picker) or
+  must stay white (the two-step QR code).
 
 ### Type
 
@@ -121,6 +140,7 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 | `DentalRecord` | Teeth tab: an add form (tooth or area as text, the clinic's conditions as coloured chips, status, note) above one card per tooth, newest first, with its findings, X-rays and «add to plan». «Edit list» opens the clinic's conditions (name and colour) |
 | `HoverCard` (`components/ui/hover-card.tsx`) | Detail on demand: opens after 300ms of hover, on keyboard focus, or on tap where a tap does nothing else; closes on Escape, scroll or an outside tap. A portal, so nothing clips it; flips above and stays inside the screen (`place-card.ts`, tested). Used for: month day cells (every appointment of the day), Today schedule blocks and day-grid blocks (full appointment details). Information only; nothing essential lives only in the card |
 | `FoldedList` (`components/ui/folded-list.tsx`) | Every long list on a patient's record (notes, tests, forms): one line per entry (title, status chips, date and author), the newest and my own drafts open, any line opens with a click or Enter (native `<details>`). With two or more types, chips filter by type with counts. Removal is «حذف» inside the entry, then an inline reason; the owner's removed entries sit folded at the foot of the tab with «استعادة» |
+| `PatientAccount` (`features/billing/patient-account.tsx`) | A patient's money: four tiles (billed, discounts, paid, still owed in amber), then «المتبقي على المريض» (each open invoice with the date, description and what is left of every unpaid line, "of {price}" when part is paid), then «المدفوعات» (each collection: date and time, method, amount, what it paid for, who took it, link to the receipt) and a count of voided invoices. Reception sees it folded in the patient panel; owner and accountant also as the record's «الحساب» tab. Tiles follow the container width (`@container`), so the panel shows two per row |
 | `Tabs`, `DataTable`, `Dialog`, `Sheet`, `Toast`, `EmptyState` | shadcn based, restyled |
 
 ## Interaction
@@ -161,6 +181,7 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Finance › Debts (`/finance?tab=debts`): two tiles (the clinic owes / owed to the clinic, overdue part amber), then a section per side with an add form and a row per debt (who, category, note, what's left of the total, due date amber when overdue, record a payment, cancel with a reason, payments listed underneath with void) | not on the canvas | owner, accountant |
 | Finance › Shares (`/finance?tab=shares`, full finance access, every plan): month picker, a row per practitioner with collected money, rate and share, and a form to set a rate (general or per service) from a month; the doctor's own income page shows their own share. With Pro and more than one branch, Finance › month adds a per-branch table (collected, expenses, net) with a total | not on the canvas | owner, accountant |
 | Settings › Clinic logo and colour: picking a logo opens a square crop editor (drag or arrow keys to move, slider, wheel or +/− to zoom; the whole image fits at zoom 1) before upload. The colour block offers "From your logo" swatches (read in the browser, `logo-palette.ts`), the presets, a colour-code box, the system picker, an on-screen eyedropper (Chrome and Edge) and click-the-logo sampling. While the clinic still has the default colour, the logo's main colour is pre-selected (saved only on Save) | not on the canvas | owner |
+| Patient › Edit (record header «تعديل», anyone with `patients.manage` write, not in read-only sessions): the same patient form as the panel, staying on the record after saving. The form adds insurance and an emergency contact (name, phone, relation); the record header shows them under the name | not on the canvas | reception, doctors, owner |
 | Patients › treating doctor: a «الطبيب المعالج» field in the patient form (reception, doctors and owner set it; a doctor adding a patient defaults to themself), shown in the patient panel and the list, and filter chips «كل المرضى · مرضاي · each doctor» above the list. A label and filter, not access: every doctor opens every record unless the owner gives them a custom role with "own patients" | not on the canvas | reception, doctors, owner |
 | New appointment › repeat «on set days of the week»: tick weekdays (the first visit's day is fixed to its time; each other day has its own time), choose how it ends (weeks, visits or a date), then a preview lists every visit with its clash (doctor busy, room busy, blocked); clashes start unticked and staff can untick any visit. «Book N visits» books the ticked ones as one series | not on the canvas | receptionist, doctor, owner |
 | Patient › Teeth: no tooth chart. The doctor writes the tooth or area («16», «upper right 6», «bridge 14–16») and picks a condition from the clinic's own list (coloured chips; «Edit list» renames, recolours, removes or adds). Findings group by tooth, newest tooth first; the patient panel shows the last four teeth | not on the canvas (replaces the chart) | doctor, owner, assistant (read) |

@@ -1,5 +1,5 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -135,9 +135,18 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
       nameAr: "ليلى الحسن",
       phone: "0786000111",
       allergies: ["لاتكس"],
+      insurance: "نات هيلث",
+      emergencyName: "سارة",
+      emergencyPhone: "0795555123",
+      emergencyRelation: "الأخت",
     });
     void _dc;
     expect((await as(clinicA, (tx) => updatePatient(tx, a, id, rest))).ok).toBe(true);
+    const [saved] = await as(clinicA, (tx) => tx.select().from(patients).where(eq(patients.id, id)));
+    expect(saved).toMatchObject({
+      insurance: "نات هيلث",
+      emergencyContact: { name: "سارة", phone: "+962795555123", relation: "الأخت" },
+    });
     const clash = await as(clinicA, (tx) => updatePatient(tx, a, id, { ...rest, phone: "+962791234567" }));
     expect(clash.ok).toBe(false);
   });

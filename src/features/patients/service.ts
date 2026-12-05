@@ -117,6 +117,16 @@ export type CreateResult =
   | { ok: true; id: string }
   | { ok: false; error: "duplicate"; existing: { id: string; nameAr: string; fileNo: number } };
 
+/** The emergency contact as stored: null unless a name or a phone was given. */
+function emergencyOf(input: Pick<ValidPatient, "emergencyName" | "emergencyPhone" | "emergencyRelation">) {
+  if (!input.emergencyName && !input.emergencyPhone) return null;
+  return {
+    name: input.emergencyName ?? "",
+    phone: input.emergencyPhone ?? "",
+    ...(input.emergencyRelation ? { relation: input.emergencyRelation } : {}),
+  };
+}
+
 export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): Promise<CreateResult> {
   assertCan(actor, "write");
   await assertPractitioner(tx, input.treatingMemberId);
@@ -140,6 +150,8 @@ export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): 
       phoneKey: phoneSearchKey(input.phone),
       dob: input.dob,
       sex: input.sex,
+      insurance: input.insurance,
+      emergencyContact: emergencyOf(input),
       alerts: { allergies: input.allergies, conditions: input.conditions, medications: input.medications },
       whatsappOptIn: input.whatsappOptIn,
       dataConsentAt: new Date(),
@@ -182,6 +194,8 @@ export async function updatePatient(
       phoneKey: phoneSearchKey(input.phone),
       dob: input.dob,
       sex: input.sex,
+      insurance: input.insurance,
+      emergencyContact: emergencyOf(input),
       alerts: { allergies: input.allergies, conditions: input.conditions, medications: input.medications },
       whatsappOptIn: input.whatsappOptIn,
       ...(input.treatingMemberId !== undefined ? { treatingMemberId: input.treatingMemberId } : {}),

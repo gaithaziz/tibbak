@@ -1,10 +1,11 @@
 import { PageSkeleton } from "@/components/ui/page";
+import { PatientAccountView } from "@/features/billing/patient-account";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { listPatientAppointments } from "@/features/appointments/service";
-import { patientBalance } from "@/features/billing/service";
+import { patientAccount, patientBalance } from "@/features/billing/service";
 import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
 import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
@@ -19,6 +20,11 @@ import { RecordView } from "@/features/clinical/record-view";
 import { listFolders } from "@/features/files/folders";
 import { listRemoved, removableIds, type RemovableKind } from "@/features/records/removal";
 import { StaffGate } from "@/features/staff/staff-gate";
+import { PatientFormDialog } from "@/features/patients/patient-form";
+import { toEditable } from "@/features/patients/patients-view";
+import { listPractitioners } from "@/features/patients/service";
+import { patients } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
 import { withTenant } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
 
@@ -57,6 +63,7 @@ async function Record({
           "prescriptions",
           "body",
           "photos",
+          "account",
         ])
         .catch("notes"),
     })
@@ -73,6 +80,10 @@ async function Record({
           role: ctx.member.role,
         };
         const t = await getTranslations("Clinical");
+        // The patient's money: whoever takes payments, or sees the full finance (owner, accountant).
+        const seesAccount =
+          can(ctx.member, "payments.collect", { mode: "read" }) ||
+          grantOf(ctx.member, "finance.view")?.level === "full";
         // A doctor outside their own patients gets "no access" (not a 404), so they know why.
         const data = await withTenant(ctx.clinic.id, async (tx) => {
           if (!(await clinicalAccess(tx, actor, patientId.data, "read"))) return "forbidden" as const;
@@ -95,6 +106,16 @@ async function Record({
                   30,
                 )
               : [],
+            // Editing the patient's details from the record: the same form and checks as the patients panel.
+            editing:
+              can(ctx.member, "patients.manage", { mode: "write" }) && !ctx.member.readOnly
+                ? {
+                    row: (await tx.select().from(patients).where(eq(patients.id, patientId.data)))[0],
+                    practitioners: await listPractitioners(tx),
+                  }
+                : null,
+            account:
+              tab === "account" && seesAccount ? await patientAccount(tx, actor, patientId.data) : null,
             balance: can(ctx.member, "payments.collect", { mode: "write" })
               ? await patientBalance(tx, patientId.data)
               : null,
@@ -162,6 +183,7 @@ async function Record({
           prescriptions: [],
           body: ["body_finding"],
           photos: ["file"],
+          account: [],
         };
         const removal = await withTenant(ctx.clinic.id, async (tx) => {
           const ids: string[] = [];
@@ -177,6 +199,26 @@ async function Record({
             memberId={ctx.member.id}
             canWrite={data.canWrite}
             removal={removal}
+            editButton={
+              data.editing?.row ? (
+                <PatientFormDialog
+                  mode="edit"
+                  patient={toEditable(data.editing.row)}
+                  practitioners={data.editing.practitioners}
+                  stayOnPage
+                  triggerClassName="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+                />
+              ) : null
+            }
+            account={
+              seesAccount ? (
+                data.account ? (
+                  <PatientAccountView account={data.account} locale={locale} />
+                ) : (
+                  <span />
+                )
+              ) : null
+            }
             summary={(() => {
               const now = new Date();
               const upcoming = data.appts
