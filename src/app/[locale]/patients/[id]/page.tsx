@@ -22,6 +22,7 @@ import { listRemoved, removableIds, type RemovableKind } from "@/features/record
 import { StaffGate } from "@/features/staff/staff-gate";
 import { PatientFormDialog } from "@/features/patients/patient-form";
 import { toEditable } from "@/features/patients/patients-view";
+import { PatientDetails } from "@/features/patients/patient-details";
 import { listPractitioners } from "@/features/patients/service";
 import { patients } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
@@ -64,6 +65,7 @@ async function Record({
           "body",
           "photos",
           "account",
+          "details",
         ])
         .catch("notes"),
     })
@@ -80,6 +82,7 @@ async function Record({
           role: ctx.member.role,
         };
         const t = await getTranslations("Clinical");
+        const td = await getTranslations("PatientDetails");
         // The patient's money: whoever takes payments, or sees the full finance (owner, accountant).
         const seesAccount =
           can(ctx.member, "payments.collect", { mode: "read" }) ||
@@ -109,6 +112,14 @@ async function Record({
             // Editing the patient's details from the record: the same form and checks as the patients panel.
             editing:
               can(ctx.member, "patients.manage", { mode: "write" }) && !ctx.member.readOnly
+                ? {
+                    row: (await tx.select().from(patients).where(eq(patients.id, patientId.data)))[0],
+                    practitioners: await listPractitioners(tx),
+                  }
+                : null,
+            // The «البيانات» tab: every detail, for anyone who can open the record (editing still needs the grant above).
+            details:
+              tab === "details"
                 ? {
                     row: (await tx.select().from(patients).where(eq(patients.id, patientId.data)))[0],
                     practitioners: await listPractitioners(tx),
@@ -184,6 +195,7 @@ async function Record({
           body: ["body_finding"],
           photos: ["file"],
           account: [],
+          details: [],
         };
         const removal = await withTenant(ctx.clinic.id, async (tx) => {
           const ids: string[] = [];
@@ -207,6 +219,31 @@ async function Record({
                   practitioners={data.editing.practitioners}
                   stayOnPage
                   triggerClassName="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+                />
+              ) : null
+            }
+            details={
+              data.details?.row ? (
+                <PatientDetails
+                  patient={data.details.row}
+                  treatingName={
+                    data.details.practitioners.find((p) => p.memberId === data.details!.row.treatingMemberId)
+                      ?.name ?? null
+                  }
+                  editButton={
+                    data.editing?.row ? (
+                      <PatientFormDialog
+                        mode="edit"
+                        patient={toEditable(data.editing.row)}
+                        practitioners={data.editing.practitioners}
+                        stayOnPage
+                        label={td("editAll")}
+                        triggerClassName="rounded-button bg-solid px-4 py-2 font-medium text-white hover:bg-solid-hover"
+                      />
+                    ) : null
+                  }
+                  locale={locale}
+                  now={new Date()}
                 />
               ) : null
             }

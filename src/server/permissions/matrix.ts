@@ -3,8 +3,16 @@
  * Change this file and that table together.
  */
 
-export const ROLE_KEYS = ["owner", "doctor", "receptionist", "accountant", "assistant"] as const;
+export const ROLE_KEYS = ["owner", "co_owner", "doctor", "receptionist", "accountant", "assistant"] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
+
+/**
+ * The owner and co-owners have every permission and are never customised (no clinic role, no per-clinic edit).
+ * A co-owner is given and taken away only by the owner, and can't change the owner or another co-owner
+ * (src/features/team/service.ts; decided 2026-12-05, PLAN.md).
+ */
+export const OWNER_ROLES: ReadonlySet<RoleKey> = new Set(["owner", "co_owner"]);
+export const isOwnerRole = (role: RoleKey) => OWNER_ROLES.has(role);
 
 export const PERMISSION_KEYS = [
   "appointments.view_book",
@@ -42,8 +50,11 @@ const read: Grant = { level: "read" };
 const uploadOnly: Grant = { level: "upload_only" };
 const upTo = (maxPct: number): Grant => ({ level: "limit", maxPct });
 
+const everything = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, full])) as Record<PermissionKey, Grant>;
+
 export const DEFAULT_MATRIX: Record<RoleKey, Partial<Record<PermissionKey, Grant>>> = {
-  owner: Object.fromEntries(PERMISSION_KEYS.map((k) => [k, full])) as Record<PermissionKey, Grant>,
+  owner: everything,
+  co_owner: everything,
   doctor: {
     "appointments.view_book": own,
     "appointments.move_cancel": own,

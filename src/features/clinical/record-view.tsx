@@ -67,6 +67,7 @@ export async function RecordView({
   now,
   account = null,
   editButton = null,
+  details = null,
 }: {
   record: Record;
   tab:
@@ -81,11 +82,14 @@ export async function RecordView({
     | "prescriptions"
     | "body"
     | "photos"
-    | "account";
+    | "account"
+    | "details";
   /** The «الحساب» tab's content, for whoever may see the patient's money; null hides the tab. */
   account?: ReactNode;
   /** «تعديل» for whoever may edit the patient's details; null hides it. */
   editButton?: ReactNode;
+  /** The «البيانات» tab's content (every patient detail, with the edit button); loaded only on that tab. */
+  details?: ReactNode;
   locale: Locale;
   memberId: string;
   canWrite: boolean;
@@ -142,6 +146,7 @@ export async function RecordView({
     ...(getPack(pack).widgets.includes("measurements") ? ([["progress", t("tabs.progress")]] as const) : []),
     ...(hasPlans ? ([["plan", t("tabs.plan")]] as const) : []),
     ["files", t("tabs.files")],
+    ["details", t("tabs.details")],
     ...(account ? ([["account", t("tabs.account")]] as const) : []),
   ] as const;
   const pendingTests = record.orders.filter(
@@ -275,6 +280,8 @@ export async function RecordView({
               </Link>
             ))}
           </nav>
+
+          {tab === "details" && details}
 
           {tab === "body" && findings && (
             <BodyChart

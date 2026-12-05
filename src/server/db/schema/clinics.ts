@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Grant, PermissionKey, RoleKey } from "@/server/permissions/matrix";
@@ -105,9 +106,13 @@ export const branches = pgTable(
 );
 
 /**
- * A role the clinic made for itself (docs/PLANS-PRO-ADMIN-PLAN.md phase 5, every plan): a name, the default role it
- * started from, and its own grant per permission. A member with `custom_role_id` uses these grants instead of the
- * default matrix (src/server/permissions/custom-grants.ts). The owner role can't be customised. Archived, not deleted.
+ * A clinic's own role grants, one of two kinds (docs/DOMAIN.md › Custom roles):
+ * - `builtin = true`: the clinic's edit of a default role (`base_role`). Members on that role without a clinic role
+ *   use these grants in this clinic only. At most one live row per default role; "reset" archives it.
+ * - `builtin = false`: a role the clinic made for itself (phase 5; no new ones since 2026-12-05, existing ones keep
+ *   working). A member with `custom_role_id` uses its grants.
+ * Either replaces the default matrix (src/server/permissions/custom-grants.ts). The owner and co-owner roles can't be
+ * customised. Archived, not deleted.
  */
 export const clinicRoles = pgTable(
   "clinic_roles",
@@ -118,13 +123,21 @@ export const clinicRoles = pgTable(
       .references(() => clinics.id),
     nameAr: text("name_ar").notNull(),
     nameEn: text("name_en"),
-    baseRole: text("base_role").$type<Exclude<RoleKey, "owner">>().notNull(),
+    baseRole: text("base_role").$type<Exclude<RoleKey, "owner" | "co_owner">>().notNull(),
     grants: jsonb("grants").$type<Partial<Record<PermissionKey, Grant>>>().notNull().default({}),
+    /** The clinic's edit of the default role `base_role` (not a role of its own). */
+    builtin: boolean("builtin").notNull().default(false),
     createdBy: text("created_by").references(() => users.id),
     ...timestamps,
     archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
-  (t) => [index("clinic_roles_clinic_idx").on(t.clinicId), tenantIsolation()],
+  (t) => [
+    index("clinic_roles_clinic_idx").on(t.clinicId),
+    uniqueIndex("clinic_roles_builtin_uq")
+      .on(t.clinicId, t.baseRole)
+      .where(sql`${t.builtin} and ${t.archivedAt} is null`),
+    tenantIsolation(),
+  ],
 );
 
 export type MemberStatus = "invited" | "active" | "disabled";

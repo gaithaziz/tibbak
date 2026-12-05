@@ -122,22 +122,23 @@ active ─▶ past_due (7-day grace, banner) ─▶ read_only ─▶ suspended �
 
 One role per member. Permission keys (`area.action`), with an optional **scope** or **limit**:
 
-| Permission key | Owner | Doctor | Receptionist | Accountant | Assistant |
-|---|---|---|---|---|---|
-| `appointments.view_book` | ✓ | own appointments | ✓ | — | ✓ |
-| `appointments.move_cancel` | ✓ | own appointments | ✓ | — | — |
-| `patients.manage` (register, edit details) | ✓ | ✓ | ✓ | — | ✓ |
-| `clinical.view_edit` (notes, record) | ✓ | ✓ (every patient; an owner can make a custom role limited to own patients) | — | — | read only |
-| `chart.view_edit` (specialty chart, treatment plan) | ✓ | ✓ | — | — | read only |
-| `orders.results` | ✓ | ✓ | upload only (can't view) | — | ✓ |
-| `payments.collect` | ✓ | — | ✓ | ✓ | — |
-| `payments.discount` | ✓ | up to 20% | up to 10% | ✓ | — |
-| `cashbox.manage` (today, close) | ✓ | — | ✓ | ✓ | — |
-| `finance.view` (reports, expenses) | ✓ | own income only | — | ✓ | — |
-| `team.manage` | ✓ | — | — | — | — |
-| `settings.manage` (clinic, booking, WhatsApp) | ✓ | — | — | — | — |
+| Permission key | Owner | Co-owner | Doctor | Receptionist | Accountant | Assistant |
+|---|---|---|---|---|---|---|
+| `appointments.view_book` | ✓ | ✓ | own appointments | ✓ | — | ✓ |
+| `appointments.move_cancel` | ✓ | ✓ | own appointments | ✓ | — | — |
+| `patients.manage` (register, edit details) | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+| `clinical.view_edit` (notes, record) | ✓ | ✓ | ✓ (every patient; an owner can make a custom role limited to own patients) | — | — | read only |
+| `chart.view_edit` (specialty chart, treatment plan) | ✓ | ✓ | ✓ | — | — | read only |
+| `orders.results` | ✓ | ✓ | ✓ | upload only (can't view) | — | ✓ |
+| `payments.collect` | ✓ | ✓ | — | ✓ | ✓ | — |
+| `payments.discount` | ✓ | ✓ | up to 20% | up to 10% | ✓ | — |
+| `cashbox.manage` (today, close) | ✓ | ✓ | — | ✓ | ✓ | — |
+| `finance.view` (reports, expenses) | ✓ | ✓ | own income only | — | ✓ | — |
+| `team.manage` | ✓ | ✓ | — | — | — | — |
+| `settings.manage` (clinic, booking, WhatsApp) | ✓ | ✓ | — | — | — | — |
 
-- These are the **defaults**. On Pro, owners can create custom roles or change limits. Discount limits are per member (`discount_limit_pct`), defaulting from the role.
+- These are the **defaults**. The owner or a co-owner can **edit each default role for their own clinic** (Settings › Roles): every permission to a level it allows, or reset to these defaults. The edit applies to everyone on that role in that clinic only; other clinics keep the defaults. Discount limits are per member (`discount_limit_pct`), defaulting from the role.
+- **Co-owner** (`co_owner`, decided 2026-12-05): every permission, like the owner, and two-step login is required. Only the owner gives or takes away the co-owner role; a co-owner can't change, disable or reset the owner or another co-owner, and can't make anyone a co-owner (`src/features/team/service.ts`, error `owner_only` / `owner_protected`). Neither role can be edited. The owner role itself is changed only by the platform.
 - "Own patients" means patients with at least one appointment or visit with that practitioner.
 - **Allergy and medical alerts are visible to every role** that can see the patient (safety).
 - Menus follow permissions. Receptionist menu: اليوم · التقويم · المرضى · الصندوق.
@@ -147,7 +148,7 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 
 Branches (Pro, phase 6): a clinic has one or more branches (Basic 1, Pro 3, custom set by the platform, plus `clinics.extra_branches` bought). The branch in use is chosen per browser (cookie `tebbdesk_branch`, checked to be a live branch of the clinic on every transaction); appointments, the day and calendar, rooms, working hours, new blocks and the cash box follow it; patients, services, finance totals and the team are clinic-wide. Online booking asks for the branch first when there are several. Branches are archived, never deleted.
 
-Custom roles (every plan): `clinic_roles` (name, base role, grants per permission; archived not deleted) and `members.custom_role_id`. A member with a custom role uses its grants instead of the default matrix (`grantOf`, recorded per request by `getStaffContext` in `src/server/permissions/custom-grants.ts`); the owner role is never customised; a role with full team, settings or finance access requires two-step login; allowed levels per permission are `ALLOWED_LEVELS` in `matrix.ts`.
+Custom roles (every plan): `clinic_roles` holds two kinds of row (grants per permission; archived not deleted). `builtin = true` is the clinic's edit of a default role (`base_role`; at most one live row per role, reset archives it); members on that role without a clinic role use it. `builtin = false` is a role the clinic made itself with `members.custom_role_id`; **no new ones can be made since 2026-12-05** (owner's decision: edit the default roles instead), existing ones keep working and can be edited or archived. Either replaces the default matrix for the member (`grantOf`, recorded per request by `getStaffContext` in `src/server/permissions/custom-grants.ts`); the owner and co-owner roles are never customised; a role with full team, settings or finance access requires two-step login; allowed levels per permission are `ALLOWED_LEVELS` in `matrix.ts`.
 
 Custom WhatsApp reminder text (Pro): stored in `clinics.settings.reminderText`, validated (`src/features/reminders/custom-text.ts`: only the placeholders patient, clinic, date, time, doctor; date and time required; no links; 600 characters), used by the manual reminders list; after a downgrade the default text applies and the saved text is kept.
 
@@ -205,4 +206,4 @@ Anything on a patient's record can be removed except prescriptions, which keep t
 
 ## Audit events (must be written)
 
-Viewing a patient's panel or record · viewing a patient's account (`patient.account.view`) · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · record entry removed or restored · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes · member invited/disabled · settings changes · data export · clinic status transitions · a test clinic's data cleared (`clinic.data_cleared`, by the operator script; counts only) · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.
+Viewing a patient's panel or record · viewing a patient's account (`patient.account.view`) · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · record entry removed or restored · invoice void · discounts · payment collected or refunded · cash box closed (with any difference) · role or permission changes (`role.default_update`, `role.default_reset` for a clinic's edit of a default role; `member.role`) · member invited/disabled · settings changes · data export · clinic status transitions · a test clinic's data cleared (`clinic.data_cleared`, by the operator script; counts only) · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.

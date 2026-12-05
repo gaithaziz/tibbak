@@ -23,6 +23,7 @@
   },
   "Roles": {
     "owner": "Owner",
+    "co_owner": "Co-owner",
     "doctor": "Doctor",
     "receptionist": "Receptionist",
     "accountant": "Accountant",
@@ -170,8 +171,8 @@
   "Security": {
     "title": "Security",
     "requiredEyebrow": "Once · about a minute",
-    "requiredTitle": "Protect the owner account",
-    "requiredBody": "Your account opens patient records, finance and settings, so signing in also needs a code from your phone.",
+    "requiredTitle": "Protect your account",
+    "requiredBody": "Your role in this clinic opens the team, the settings or all the finances, so signing in also needs a code from your phone.",
     "optionalBody": "Add a code from your phone to your password. Optional for your role, and recommended.",
     "confirmPassword": "To start, type your password",
     "start": "Continue",
@@ -546,7 +547,7 @@
     },
     "roles": {
       "title": "Roles",
-      "hint": "Your own roles and what each can do"
+      "hint": "What each role can do in your clinic"
     },
     "branches": {
       "title": "Branches",
@@ -879,6 +880,7 @@
       "prescriptions": "Prescriptions",
       "body": "Body",
       "photos": "Progress photos",
+      "details": "Details",
       "account": "Account"
     },
     "noAccess": {
@@ -1299,12 +1301,13 @@
       "read_only": "The clinic is in read-only mode.",
       "seat_limit": "Your plan's practitioner seats are full. Upgrade the plan or contact the TebbDesk team.",
       "not_found": "Member not found.",
-      "owner_protected": "The owner can't be changed from here.",
+      "owner_protected": "The owner or a co-owner can't be changed from here.",
       "self": "You can't do this to yourself.",
       "not_managed": "The clinic didn't create this account; the person resets their own password.",
       "email_unavailable": "This email can't be added. Try another one or contact the TebbDesk team.",
       "too_many": "Too many attempts. Try again later.",
-      "signed_out": "Your session ended. Sign in again."
+      "signed_out": "Your session ended. Sign in again.",
+      "owner_only": "Only the owner can make someone a co-owner or change a co-owner."
     },
     "invite": "Send invitation",
     "invited": "Invitation sent to {email}. The link works for 72 hours and lets them choose their own password.",
@@ -2269,12 +2272,9 @@
   },
   "RoleEditor": {
     "title": "Roles",
-    "body": "Make a role for how your clinic works: start from a default role and change what it can do. The owner role can't be changed.",
-    "new": "New role",
+    "body": "Change what each role can do in your clinic. Changes apply to your clinic only, to everyone with that role.",
     "nameAr": "Name (Arabic)",
     "nameEn": "Name (English, optional)",
-    "base": "Start from",
-    "create": "Create role",
     "fromBase": "From {base}",
     "members": "{n} people",
     "permission": "Permission",
@@ -2282,7 +2282,6 @@
     "save": "Save role",
     "archive": "Archive role",
     "saved": "Saved. It applies at each person's next page.",
-    "empty": "No roles yet. Create one above, then give it to people in Team.",
     "twoStepNote": "A role with full access to the team, the settings or the finance needs two-step login, like the owner.",
     "permissions": {
       "appointments_view_book": "See and book appointments",
@@ -2310,12 +2309,18 @@
       "in_use": "People still have this role. Give them another role first.",
       "invalid_grant": "One of the choices isn't allowed for that permission.",
       "not_found": "This role no longer exists.",
-      "forbidden": "Only the clinic owner can change roles.",
+      "forbidden": "Only the owner or a co-owner can change roles.",
       "read_only": "The clinic is read-only right now.",
       "invalid": "Check the names.",
       "unknown": "Couldn't save. Try again.",
       "signed_out": "Your session ended. Sign in again."
-    }
+    },
+    "ownersFixed": "The owner and co-owners always have every permission; those roles can't be changed.",
+    "edit": "Edit",
+    "edited": "Edited for your clinic",
+    "reset": "Reset to default",
+    "clinicOnly": "Applies to your clinic only, to everyone with this role, from their next page.",
+    "customTitle": "Roles your clinic made earlier"
   },
   "Branches": {
     "title": "Branches",
@@ -2408,5 +2413,16 @@
     "by": "Taken by {name}",
     "receipt": "Receipt",
     "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}."
+  },
+  "PatientDetails": {
+    "title": "Patient details",
+    "editAll": "Edit details",
+    "fileNo": "File no.",
+    "nameAr": "Name (Arabic)",
+    "nameEn": "Name (English)",
+    "whatsapp": "WhatsApp messages from the clinic",
+    "yes": "Agreed",
+    "no": "Not agreed",
+    "registered": "Registered on"
   }
 }
