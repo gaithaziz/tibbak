@@ -15,9 +15,12 @@ import {
 } from "@/server/permissions/matrix";
 
 /**
- * Clinic-made roles (docs/PLANS-PRO-ADMIN-PLAN.md phase 5, every plan). Managed by whoever manages the team
- * (`settings.manage`, the owner by default). A role starts from a default role's grants and can change each
- * permission to a level that permission allows (`ALLOWED_LEVELS`). The owner role is never customised.
+ * A clinic's roles (docs/DOMAIN.md › Custom roles). Managed by whoever has `settings.manage` (owner, co-owner).
+ * - The default roles (doctor, reception, accountant, assistant) can be edited for this clinic only: each permission
+ *   set to a level it allows (`ALLOWED_LEVELS`), or reset to the default. Stored as a `builtin` row of clinic_roles.
+ * - Roles a clinic made for itself (phase 5) keep working and can still be edited or archived; new ones can't be
+ *   made since 2026-12-05 (owner's decision: edit the default roles instead).
+ * The owner and co-owner roles are never customised.
  */
 
 export const BASE_ROLES = ["doctor", "receptionist", "accountant", "assistant"] as const;
@@ -72,7 +75,13 @@ export async function listRoles(tx: Tx, actor: StaffActor): Promise<RoleRow[]> {
       grants: clinicRoles.grants,
     })
     .from(clinicRoles)
-    .where(and(eq(clinicRoles.clinicId, actor.clinicId), isNull(clinicRoles.archivedAt)))
+    .where(
+      and(
+        eq(clinicRoles.clinicId, actor.clinicId),
+        eq(clinicRoles.builtin, false),
+        isNull(clinicRoles.archivedAt),
+      ),
+    )
     .orderBy(asc(clinicRoles.createdAt));
   const used = await tx
     .select({ roleId: members.customRoleId, n: count() })
@@ -83,6 +92,116 @@ export async function listRoles(tx: Tx, actor: StaffActor): Promise<RoleRow[]> {
   return rows.map((r) => ({ ...r, baseRole: r.baseRole as BaseRole, members: byRole.get(r.id) ?? 0 }));
 }
 
+/** A default role as this clinic uses it: its grants (the clinic's edit, or the default) and how many use it. */
+export type DefaultRoleRow = {
+  baseRole: BaseRole;
+  grants: Partial<Record<PermissionKey, Grant>>;
+  edited: boolean;
+  members: number;
+};
+
+export async function listDefaultRoles(tx: Tx, actor: StaffActor): Promise<DefaultRoleRow[]> {
+  assertManager(actor);
+  const edits = await tx
+    .select({ baseRole: clinicRoles.baseRole, grants: clinicRoles.grants })
+    .from(clinicRoles)
+    .where(
+      and(
+        eq(clinicRoles.clinicId, actor.clinicId),
+        eq(clinicRoles.builtin, true),
+        isNull(clinicRoles.archivedAt),
+      ),
+    );
+  const used = await tx
+    .select({ role: members.role, n: count() })
+    .from(members)
+    .where(
+      and(eq(members.clinicId, actor.clinicId), eq(members.status, "active"), isNull(members.customRoleId)),
+    )
+    .groupBy(members.role);
+  const byRole = new Map(used.map((u) => [u.role, Number(u.n)]));
+  return BASE_ROLES.map((baseRole) => {
+    const edit = edits.find((e) => e.baseRole === baseRole);
+    return {
+      baseRole,
+      grants: edit?.grants ?? DEFAULT_MATRIX[baseRole],
+      edited: Boolean(edit),
+      members: byRole.get(baseRole) ?? 0,
+    };
+  });
+}
+
+const auditGrants = (grants: Partial<Record<PermissionKey, Grant>>) =>
+  Object.entries(grants)
+    .map(([k, g]) => `${k}:${g.level}${g.level === "limit" ? g.maxPct : ""}`)
+    .join(",")
+    .slice(0, 400);
+
+/** Saves this clinic's edit of a default role; every member on that role (without a clinic role) follows it. */
+export async function saveDefaultRole(
+  tx: Tx,
+  actor: StaffActor,
+  baseRole: BaseRole,
+  rawGrants: unknown,
+): Promise<{ ok: true } | { ok: false; error: RoleError }> {
+  assertManager(actor);
+  const grants = validGrants(rawGrants);
+  if (!grants) return { ok: false, error: "invalid_grant" };
+  const live = and(
+    eq(clinicRoles.clinicId, actor.clinicId),
+    eq(clinicRoles.builtin, true),
+    eq(clinicRoles.baseRole, baseRole),
+    isNull(clinicRoles.archivedAt),
+  );
+  const updated = await tx.update(clinicRoles).set({ grants }).where(live).returning({ id: clinicRoles.id });
+  if (!updated.length)
+    await tx.insert(clinicRoles).values({
+      clinicId: actor.clinicId,
+      nameAr: baseRole,
+      baseRole,
+      grants,
+      builtin: true,
+      createdBy: actor.userId,
+    });
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: "role.default_update",
+    entity: "role",
+    reason: `${baseRole}: ${auditGrants(grants)}`.slice(0, 400),
+  });
+  return { ok: true };
+}
+
+/** Puts a default role back to TebbDesk's defaults for this clinic (the edit is archived, not deleted). */
+export async function resetDefaultRole(tx: Tx, actor: StaffActor, baseRole: BaseRole): Promise<{ ok: true }> {
+  assertManager(actor);
+  const done = await tx
+    .update(clinicRoles)
+    .set({ archivedAt: new Date() })
+    .where(
+      and(
+        eq(clinicRoles.clinicId, actor.clinicId),
+        eq(clinicRoles.builtin, true),
+        eq(clinicRoles.baseRole, baseRole),
+        isNull(clinicRoles.archivedAt),
+      ),
+    )
+    .returning({ id: clinicRoles.id });
+  if (done.length)
+    await audit(tx, {
+      clinicId: actor.clinicId,
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "role.default_reset",
+      entity: "role",
+      reason: baseRole,
+    });
+  return { ok: true };
+}
+
+/** A clinic-made role. No longer offered in the app (2026-12-05); kept for the roles clinics already made and tests. */
 export async function createRole(
   tx: Tx,
   actor: StaffActor,
@@ -125,7 +244,12 @@ export async function updateRole(
     .update(clinicRoles)
     .set({ nameAr: input.nameAr, nameEn: input.nameEn, grants })
     .where(
-      and(eq(clinicRoles.id, id), eq(clinicRoles.clinicId, actor.clinicId), isNull(clinicRoles.archivedAt)),
+      and(
+        eq(clinicRoles.id, id),
+        eq(clinicRoles.clinicId, actor.clinicId),
+        eq(clinicRoles.builtin, false),
+        isNull(clinicRoles.archivedAt),
+      ),
     )
     .returning({ id: clinicRoles.id });
   if (!done.length) return { ok: false, error: "not_found" };
@@ -136,10 +260,7 @@ export async function updateRole(
     action: "role.update",
     entity: "role",
     entityId: id,
-    reason: Object.entries(grants)
-      .map(([k, g]) => `${k}:${g.level}${g.level === "limit" ? g.maxPct : ""}`)
-      .join(",")
-      .slice(0, 400),
+    reason: auditGrants(grants),
   });
   return { ok: true };
 }
@@ -160,7 +281,12 @@ export async function archiveRole(
     .update(clinicRoles)
     .set({ archivedAt: new Date() })
     .where(
-      and(eq(clinicRoles.id, id), eq(clinicRoles.clinicId, actor.clinicId), isNull(clinicRoles.archivedAt)),
+      and(
+        eq(clinicRoles.id, id),
+        eq(clinicRoles.clinicId, actor.clinicId),
+        eq(clinicRoles.builtin, false),
+        isNull(clinicRoles.archivedAt),
+      ),
     )
     .returning({ id: clinicRoles.id });
   if (!done.length) return { ok: false, error: "not_found" };

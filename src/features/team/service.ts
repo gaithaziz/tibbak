@@ -13,11 +13,13 @@ import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 
 /**
- * Team management (docs/MVP-COMPLETION-PLAN.md › M1.3). Owner only (`settings.manage`). The owner role is
- * never granted or taken away here (the platform does that), so a clinic can't lock itself out.
+ * Team management (docs/MVP-COMPLETION-PLAN.md › M1.3). Whoever has `settings.manage` (owner, co-owner). The owner
+ * role is never granted or taken away here (the platform does that), so a clinic can't lock itself out. Only the
+ * owner gives or takes away the co-owner role, and a co-owner can't change, disable or reset another co-owner.
  */
 
 export const ASSIGNABLE_ROLES = [
+  "co_owner",
   "doctor",
   "receptionist",
   "accountant",
@@ -26,7 +28,19 @@ export const ASSIGNABLE_ROLES = [
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export type TeamError =
-  "email_unavailable" | "too_many" | "seat_limit" | "not_found" | "owner_protected" | "self" | "not_managed";
+  | "email_unavailable"
+  | "too_many"
+  | "seat_limit"
+  | "not_found"
+  | "owner_protected"
+  | "owner_only"
+  | "self"
+  | "not_managed";
+
+/** The owner is protected from everyone here; a co-owner from everyone but the owner. */
+function isProtected(actor: StaffActor, targetRole: RoleKey) {
+  return targetRole === "owner" || (targetRole === "co_owner" && actor.role !== "owner");
+}
 
 function assertOwner(actor: StaffActor) {
   if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
@@ -79,6 +93,7 @@ export async function addMember(
   input: { name: string; email: string; role: AssignableRole; isPractitioner: boolean },
 ): Promise<AddResult> {
   assertOwner(actor);
+  if (input.role === "co_owner" && actor.role !== "owner") return { ok: false, error: "owner_only" };
   const email = input.email.trim().toLowerCase();
   const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
   // An existing account may belong to another clinic; joining it to this one comes with email invites (M1.4).
@@ -199,6 +214,8 @@ export async function changeRole(
   const m = await target(tx, actor, memberId);
   if (!m) return { ok: false, error: "not_found" };
   if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  if ((m.role === "co_owner" || role === "co_owner") && actor.role !== "owner")
+    return { ok: false, error: "owner_only" };
   if (role.startsWith("custom:")) {
     // A clinic-made role (phase 5): the member keeps its base role, and its grants come from the custom role.
     const [r] = await tx
@@ -269,7 +286,7 @@ export async function setActive(
   const m = await target(tx, actor, memberId);
   if (!m) return { ok: false, error: "not_found" };
   if (m.userId === actor.userId) return { ok: false, error: "self" };
-  if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  if (isProtected(actor, m.role)) return { ok: false, error: "owner_protected" };
   if (active && m.isPractitioner) {
     const s = await seats(tx, actor.clinicId);
     if (s.limit !== null && s.used >= s.limit) return { ok: false, error: "seat_limit" };
@@ -299,7 +316,7 @@ export async function resetPassword(tx: Tx, actor: StaffActor, memberId: string)
   const m = await target(tx, actor, memberId);
   if (!m) return { ok: false, error: "not_found" };
   if (m.userId === actor.userId) return { ok: false, error: "self" };
-  if (m.role === "owner") return { ok: false, error: "owner_protected" };
+  if (isProtected(actor, m.role)) return { ok: false, error: "owner_protected" };
   const [account] = await tx
     .select({ managedBy: users.managedByClinicId })
     .from(users)

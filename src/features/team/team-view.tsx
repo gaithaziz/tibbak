@@ -77,9 +77,12 @@ function useAction() {
 export function AddMemberForm({
   seatsFull,
   emailInvites = false,
+  viewerIsOwner = false,
 }: {
   seatsFull: boolean;
   emailInvites?: boolean;
+  /** Only the owner may make someone a co-owner (the server checks it too). */
+  viewerIsOwner?: boolean;
 }) {
   const t = useTranslations("Team");
   const tr = useTranslations("Roles");
@@ -172,7 +175,7 @@ export function AddMemberForm({
       <label className="flex flex-col gap-1">
         <span className="text-[14px] font-medium">{t("role")}</span>
         <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} className={field}>
-          {ASSIGNABLE_ROLES.map((r) => (
+          {ASSIGNABLE_ROLES.filter((r) => viewerIsOwner || r !== "co_owner").map((r) => (
             <option key={r} value={r}>
               {tr(r)}
             </option>
@@ -215,9 +218,12 @@ export function MemberRow({
   row,
   isSelf,
   customRoles = [],
+  viewerIsOwner = false,
 }: {
   row: Row;
   isSelf: boolean;
+  /** The owner manages co-owners; anyone else sees a co-owner like the owner: fixed. */
+  viewerIsOwner?: boolean;
   /** The clinic's own roles (phase 5), offered after the default ones. */
   customRoles?: { id: string; name: string }[];
 }) {
@@ -225,7 +231,8 @@ export function MemberRow({
   const tr = useTranslations("Roles");
   const { run, pending, error } = useAction();
   const [password, setPassword] = useState<string | null>(null);
-  const isOwner = row.role === "owner";
+  // Protected rows: the owner for everyone, a co-owner for everyone but the owner (src/features/team/service.ts).
+  const isOwner = row.role === "owner" || (row.role === "co_owner" && !viewerIsOwner);
   const disabled = row.status === "disabled";
   const link = "text-[14px] text-brand hover:underline disabled:opacity-50";
   return (
@@ -246,7 +253,7 @@ export function MemberRow({
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {isOwner ? (
-          <span className="text-[14px] text-muted">{tr("owner")}</span>
+          <span className="text-[14px] text-muted">{tr(row.role === "co_owner" ? "co_owner" : "owner")}</span>
         ) : (
           <select
             aria-label={t("role")}
@@ -255,7 +262,7 @@ export function MemberRow({
             onChange={(e) => run(() => changeRoleAction({ memberId: row.memberId, role: e.target.value }))}
             className="rounded-button border border-line-strong bg-surface px-2 py-1 text-[14px]"
           >
-            {ASSIGNABLE_ROLES.map((r) => (
+            {ASSIGNABLE_ROLES.filter((r) => viewerIsOwner || r !== "co_owner").map((r) => (
               <option key={r} value={r}>
                 {tr(r)}
               </option>

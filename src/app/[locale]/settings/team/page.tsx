@@ -53,7 +53,11 @@ export default function TeamPage() {
                 }
               />
               <div className="flex flex-col gap-4">
-                <AddMemberForm seatsFull={seatsFull} emailInvites={emailAvailable()} />
+                <AddMemberForm
+                  seatsFull={seatsFull}
+                  emailInvites={emailAvailable()}
+                  viewerIsOwner={ctx.member.role === "owner"}
+                />
                 <Card title={t("members")} count={formatNumber(rows.length, locale)}>
                   <ul>
                     {rows.map((r) => (
@@ -62,6 +66,7 @@ export default function TeamPage() {
                         row={r}
                         isSelf={r.userId === ctx.user.id}
                         customRoles={customRoles}
+                        viewerIsOwner={ctx.member.role === "owner"}
                       />
                     ))}
                   </ul>

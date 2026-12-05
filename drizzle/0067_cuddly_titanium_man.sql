@@ -1,0 +1,2 @@
+ALTER TABLE "clinic_roles" ADD COLUMN "builtin" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "clinic_roles_builtin_uq" ON "clinic_roles" USING btree ("clinic_id","base_role") WHERE "clinic_roles"."builtin" and "clinic_roles"."archived_at" is null;

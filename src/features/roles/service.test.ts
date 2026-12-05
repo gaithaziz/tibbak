@@ -7,7 +7,17 @@ import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import { DEFAULT_MATRIX } from "@/server/permissions/matrix";
 import { changeRole } from "@/features/team/service";
-import { archiveRole, createRole, listRoles, updateRole, validGrants } from "./service";
+import { addMember, setActive } from "@/features/team/service";
+import {
+  archiveRole,
+  createRole,
+  listDefaultRoles,
+  listRoles,
+  resetDefaultRole,
+  saveDefaultRole,
+  updateRole,
+  validGrants,
+} from "./service";
 
 const appUrl = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
@@ -30,6 +40,13 @@ describe.skipIf(!appUrl || !ownerUrl)("clinic roles (real Postgres)", () => {
   const staffUser = uuidv7();
   const ownerMember = uuidv7();
   const staffMember = uuidv7();
+  const coUser = uuidv7();
+  const coMember = uuidv7();
+  const co2User = uuidv7();
+  const co2Member = uuidv7();
+  const otherClinic = uuidv7();
+  const otherOwnerUser = uuidv7();
+  const otherOwnerMember = uuidv7();
   const asOwner = {
     clinicId,
     userId: ownerUser,
@@ -38,30 +55,55 @@ describe.skipIf(!appUrl || !ownerUrl)("clinic roles (real Postgres)", () => {
     discountLimitPct: null,
   };
   const asStaff = { ...asOwner, userId: staffUser, memberId: staffMember, role: "receptionist" as const };
+  const asCo = { ...asOwner, userId: coUser, memberId: coMember, role: "co_owner" as const };
+  const asOtherOwner = {
+    ...asOwner,
+    clinicId: otherClinic,
+    userId: otherOwnerUser,
+    memberId: otherOwnerMember,
+  };
   const inClinic = <T>(fn: Parameters<typeof runAsTenant<T>>[2]) => runAsTenant(app, clinicId, fn);
 
   beforeAll(async () => {
     owner = createDb(ownerUrl!, { max: 1 });
     app = createDb(appUrl!, { max: 1 });
     await migrate(owner, { migrationsFolder: "./drizzle" });
-    await owner.insert(clinics).values({ id: clinicId, slug: `cr-${clinicId.slice(-8)}`, nameAr: "عيادة" });
+    await owner.insert(clinics).values([
+      { id: clinicId, slug: `cr-${clinicId.slice(-8)}`, nameAr: "عيادة" },
+      { id: otherClinic, slug: `cr-${otherClinic.slice(-8)}`, nameAr: "عيادة أخرى" },
+    ]);
     await owner.insert(users).values([
       { id: ownerUser, name: "مالك", email: `${ownerUser}@t.test` },
       { id: staffUser, name: "موظف", email: `${staffUser}@t.test` },
+      { id: coUser, name: "شريك", email: `${coUser}@t.test` },
+      { id: co2User, name: "شريك ثان", email: `${co2User}@t.test` },
+      { id: otherOwnerUser, name: "مالك آخر", email: `${otherOwnerUser}@t.test` },
     ]);
     await owner.insert(members).values([
       { id: ownerMember, clinicId, userId: ownerUser, role: "owner", status: "active" },
       { id: staffMember, clinicId, userId: staffUser, role: "receptionist", status: "active" },
+      { id: coMember, clinicId, userId: coUser, role: "co_owner", status: "active" },
+      { id: co2Member, clinicId, userId: co2User, role: "co_owner", status: "active" },
+      {
+        id: otherOwnerMember,
+        clinicId: otherClinic,
+        userId: otherOwnerUser,
+        role: "owner",
+        status: "active",
+      },
     ]);
   });
 
   afterAll(async () => {
-    await owner.execute(sql`delete from audit_log where clinic_id = ${clinicId}`);
-    await owner.execute(sql`update members set custom_role_id = null where clinic_id = ${clinicId}`);
-    await owner.execute(sql`delete from clinic_roles where clinic_id = ${clinicId}`);
-    await owner.execute(sql`delete from members where clinic_id = ${clinicId}`);
-    await owner.delete(clinics).where(eq(clinics.id, clinicId));
-    await owner.execute(sql`delete from users where id in (${ownerUser}, ${staffUser})`);
+    const both = sql`(${clinicId}, ${otherClinic})`;
+    await owner.execute(sql`delete from audit_log where clinic_id in ${both}`);
+    await owner.execute(sql`update members set custom_role_id = null where clinic_id in ${both}`);
+    await owner.execute(sql`delete from clinic_roles where clinic_id in ${both}`);
+    await owner.execute(sql`delete from members where clinic_id in ${both}`);
+    await owner.execute(sql`delete from clinics where id in ${both}`);
+    await owner.execute(
+      sql`delete from users where id in (${ownerUser}, ${staffUser}, ${coUser}, ${co2User}, ${otherOwnerUser})`,
+    );
     await Promise.all([owner.$client.end(), app.$client.end()]);
   });
 
@@ -112,5 +154,79 @@ describe.skipIf(!appUrl || !ownerUrl)("clinic roles (real Postgres)", () => {
     });
     const [row] = await owner.select().from(clinicRoles).where(eq(clinicRoles.id, id));
     expect(row.archivedAt).not.toBeNull();
+  });
+
+  it("edits a default role for this clinic only, and resets it", async () => {
+    expect(
+      await inClinic((tx) =>
+        saveDefaultRole(tx, asOwner, "receptionist", { "cashbox.manage": { level: "read" } }),
+      ),
+    ).toEqual({
+      ok: false,
+      error: "invalid_grant",
+    });
+    const grants = { "appointments.view_book": { level: "full" }, "finance.view": { level: "full" } };
+    expect(await inClinic((tx) => saveDefaultRole(tx, asOwner, "receptionist", grants))).toEqual({
+      ok: true,
+    });
+    // Saving again updates the same edit (one live row per default role).
+    expect(await inClinic((tx) => saveDefaultRole(tx, asCo, "receptionist", grants))).toEqual({ ok: true });
+    const rec = (await inClinic((tx) => listDefaultRoles(tx, asOwner))).find(
+      (r) => r.baseRole === "receptionist",
+    )!;
+    expect(rec).toMatchObject({ edited: true, grants });
+    expect(await inClinic((tx) => listRoles(tx, asOwner))).toHaveLength(0);
+
+    const elsewhere = await runAsTenant(app, otherClinic, (tx) => listDefaultRoles(tx, asOtherOwner));
+    expect(elsewhere.find((r) => r.baseRole === "receptionist")).toMatchObject({
+      edited: false,
+      grants: DEFAULT_MATRIX.receptionist,
+    });
+
+    await inClinic((tx) => resetDefaultRole(tx, asOwner, "receptionist"));
+    const after = (await inClinic((tx) => listDefaultRoles(tx, asOwner))).find(
+      (r) => r.baseRole === "receptionist",
+    )!;
+    expect(after).toMatchObject({ edited: false, grants: DEFAULT_MATRIX.receptionist });
+    await expect(inClinic((tx) => saveDefaultRole(tx, asStaff, "doctor", {}))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it("only the owner gives, changes or takes away the co-owner role", async () => {
+    expect(await inClinic((tx) => changeRole(tx, asCo, staffMember, "co_owner"))).toEqual({
+      ok: false,
+      error: "owner_only",
+    });
+    expect(
+      await inClinic((tx) =>
+        addMember(tx, asCo, {
+          name: "س",
+          email: `${uuidv7()}@t.test`,
+          role: "co_owner",
+          isPractitioner: false,
+        }),
+      ),
+    ).toEqual({ ok: false, error: "owner_only" });
+    expect(await inClinic((tx) => changeRole(tx, asCo, co2Member, "doctor"))).toEqual({
+      ok: false,
+      error: "owner_only",
+    });
+    expect(await inClinic((tx) => setActive(tx, asCo, co2Member, false))).toEqual({
+      ok: false,
+      error: "owner_protected",
+    });
+    expect(await inClinic((tx) => changeRole(tx, asCo, ownerMember, "doctor"))).toEqual({
+      ok: false,
+      error: "owner_protected",
+    });
+    // A co-owner still manages everyone else.
+    expect(await inClinic((tx) => changeRole(tx, asCo, staffMember, "assistant"))).toEqual({ ok: true });
+    // The owner does all of it.
+    expect(await inClinic((tx) => changeRole(tx, asOwner, staffMember, "co_owner"))).toEqual({ ok: true });
+    expect(await inClinic((tx) => changeRole(tx, asOwner, staffMember, "receptionist"))).toEqual({
+      ok: true,
+    });
+    expect(await inClinic((tx) => setActive(tx, asOwner, co2Member, false))).toEqual({ ok: true });
   });
 });

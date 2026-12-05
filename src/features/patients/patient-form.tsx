@@ -36,6 +36,7 @@ export function PatientFormDialog({
   practitioners = [],
   defaultTreating,
   stayOnPage = false,
+  label,
 }: {
   mode: "create" | "edit";
   patient?: EditablePatient;
@@ -47,6 +48,8 @@ export function PatientFormDialog({
   defaultTreating?: string;
   /** After saving an edit, stay on this page (the full record) instead of opening the patients panel. */
   stayOnPage?: boolean;
+  /** The trigger's text, when «تعديل» / «مريض جديد» is not enough. */
+  label?: string;
 }) {
   const t = useTranslations("Patients");
   const router = useRouter();
@@ -145,7 +148,7 @@ export function PatientFormDialog({
   return (
     <>
       <button type="button" onClick={open} className={triggerClassName}>
-        {creating ? t("new") : t("edit")}
+        {label ?? (creating ? t("new") : t("edit"))}
       </button>
       <dialog
         ref={dialog}

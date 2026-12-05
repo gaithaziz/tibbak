@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { can, grantOf, navFor, type MemberForPermissions } from "./can";
+import { PERMISSION_KEYS } from "./matrix";
 
 const as = (role: MemberForPermissions["role"], extra: Partial<MemberForPermissions> = {}) => ({
   id: "m1",
@@ -90,5 +91,21 @@ describe("accountant", () => {
     expect(can(support, "patients.manage", { mode: "write" })).toBe(false);
     expect(can(support, "settings.manage", { mode: "write" })).toBe(false);
     expect(can(support, "payments.collect", { mode: "upload" })).toBe(false);
+  });
+});
+
+describe("co-owner", () => {
+  it("has every permission, and grants given for the member never narrow it", () => {
+    const c = as("co_owner", { grants: { "finance.view": { level: "own" } } });
+    for (const key of PERMISSION_KEYS) expect(can(c, key, { mode: "write" })).toBe(true);
+    expect(navFor(c)).toEqual(navFor(as("owner")));
+  });
+});
+
+describe("a clinic's edit of a default role", () => {
+  it("replaces the default grants for that member", () => {
+    const r = as("receptionist", { grants: { "finance.view": { level: "full" } } });
+    expect(can(r, "finance.view")).toBe(true);
+    expect(can(r, "payments.collect", { mode: "write" })).toBe(false);
   });
 });

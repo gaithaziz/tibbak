@@ -5,6 +5,7 @@ import { db, withTenant } from "@/server/db";
 import { clinicRoles, members, supportGrants, users, type SupportMode } from "@/server/db/schema";
 import { findActiveMember } from "@/server/members";
 import { rememberGrants, type Grants } from "@/server/permissions/custom-grants";
+import { isOwnerRole, type RoleKey } from "@/server/permissions/matrix";
 import { requiresTwoFactor } from "@/server/permissions/two-factor";
 import { getCurrentClinic } from "@/server/tenant";
 
@@ -15,7 +16,7 @@ type StaffData = {
   clinic: NonNullable<Awaited<ReturnType<typeof getCurrentClinic>>>;
   member: NonNullable<Awaited<ReturnType<typeof findActiveMember>>> & {
     readOnly?: boolean;
-    /** The clinic-made role's grants and name, when the member has one (phase 5). */
+    /** The grants of the member's clinic-made role or of the clinic's edit of their default role; the clinic role's name. */
     grants?: Grants | null;
     customRoleName?: { ar: string; en: string | null } | null;
   };
@@ -52,17 +53,40 @@ export async function getStaffContext(): Promise<StaffContext> {
   const found = await withTenant(clinic.id, async (tx) => {
     const own = await findActiveMember(tx, session.user.id);
     if (own) {
-      // A clinic-made role replaces the default grants; recorded before any permission check of this request.
+      // A clinic-made role, or this clinic's edit of the member's default role, replaces the default grants;
+      // recorded before any permission check of this request. Owners and co-owners are never customised.
       let grants: Grants | null = null;
       let customRoleName: { ar: string; en: string | null } | null = null;
-      if (own.customRoleId && own.role !== "owner") {
-        const [r] = await tx
-          .select({ grants: clinicRoles.grants, nameAr: clinicRoles.nameAr, nameEn: clinicRoles.nameEn })
-          .from(clinicRoles)
-          .where(and(eq(clinicRoles.id, own.customRoleId), isNull(clinicRoles.archivedAt)));
-        if (r) {
-          grants = r.grants;
-          customRoleName = { ar: r.nameAr, en: r.nameEn };
+      if (!isOwnerRole(own.role)) {
+        if (own.customRoleId) {
+          const [r] = await tx
+            .select({ grants: clinicRoles.grants, nameAr: clinicRoles.nameAr, nameEn: clinicRoles.nameEn })
+            .from(clinicRoles)
+            .where(
+              and(
+                eq(clinicRoles.id, own.customRoleId),
+                eq(clinicRoles.builtin, false),
+                isNull(clinicRoles.archivedAt),
+              ),
+            );
+          if (r) {
+            grants = r.grants;
+            customRoleName = { ar: r.nameAr, en: r.nameEn };
+          }
+        }
+        if (!grants) {
+          const [edited] = await tx
+            .select({ grants: clinicRoles.grants })
+            .from(clinicRoles)
+            .where(
+              and(
+                eq(clinicRoles.clinicId, own.clinicId),
+                eq(clinicRoles.baseRole, own.role as Exclude<RoleKey, "owner" | "co_owner">),
+                eq(clinicRoles.builtin, true),
+                isNull(clinicRoles.archivedAt),
+              ),
+            );
+          if (edited) grants = edited.grants;
         }
       }
       rememberGrants(own.id, grants);

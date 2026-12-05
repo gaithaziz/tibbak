@@ -1,5 +1,5 @@
 import { customGrantsOf, type Grants } from "./custom-grants";
-import { DEFAULT_MATRIX, type Grant, type PermissionKey, type RoleKey } from "./matrix";
+import { DEFAULT_MATRIX, isOwnerRole, type Grant, type PermissionKey, type RoleKey } from "./matrix";
 
 export type MemberForPermissions = {
   id: string;
@@ -23,8 +23,9 @@ export type PermissionContext = {
 
 /** The member's grant for a permission, or undefined. Use it to scope list queries ("own" → filter). */
 export function grantOf(member: MemberForPermissions, key: PermissionKey): Grant | undefined {
-  // The owner is never customised. A custom role replaces the default matrix completely (it was built from it).
-  if (member.role === "owner") return DEFAULT_MATRIX.owner[key];
+  // The owner and co-owners are never customised. A clinic role, or the clinic's own edit of a default role, replaces
+  // the default matrix completely (it was built from it).
+  if (isOwnerRole(member.role)) return DEFAULT_MATRIX[member.role][key];
   const custom = member.grants ?? customGrantsOf(member.id);
   if (custom) return custom[key];
   return DEFAULT_MATRIX[member.role]?.[key];
