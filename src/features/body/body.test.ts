@@ -7,7 +7,7 @@ import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { listPhotos } from "./photos";
-import { REGIONS, REGION_KEYS, isRegion } from "./regions";
+import { REGIONS, REGION_KEYS, isPhotoArea, isRegion, photoAreasFor, type PhotoArea } from "./regions";
 import { addFinding, listFindings, type Actor } from "./service";
 import { activeFindings, type FindingEntry } from "./state";
 
@@ -24,6 +24,28 @@ describe("regions and state", () => {
     }
     expect(isRegion("knee_r")).toBe(true);
     expect(isRegion("elbow")).toBe(false);
+  });
+  it("every specialty has a short photo list, and every key it can file under is valid", () => {
+    const keysOf = (a: PhotoArea) => ("key" in a ? [a.key] : [`${a.pair}_r`, `${a.pair}_l`]);
+    for (const pack of [
+      "dental",
+      "dermatology",
+      "aesthetics",
+      "physio",
+      "orthopedics",
+      "general",
+      "cardiology",
+    ]) {
+      const areas = photoAreasFor(pack);
+      expect(areas.length).toBeLessThanOrEqual(14);
+      for (const k of areas.flatMap(keysOf)) expect(isPhotoArea(k), `${pack}: ${k}`).toBe(true);
+    }
+    expect(photoAreasFor("dental").map((a) => ("key" in a ? a.key : a.pair))).toContain("dental_upper");
+    expect(photoAreasFor("dental").some((a) => "key" in a && a.key.startsWith("knee"))).toBe(false);
+    expect(photoAreasFor("cardiology")).toEqual(photoAreasFor("general"));
+    expect(photoAreasFor("ophthalmology")).toEqual([{ pair: "eye" }, { key: "eyes_both" }, { key: "face" }]);
+    expect(isPhotoArea("dental_x")).toBe(false);
+    expect(isRegion("dental_upper")).toBe(false); // photo-only, not a body-chart region
   });
   it("in the front view the patient's right is on the viewer's left; in the back view on the right", () => {
     const x = (k: string) => {

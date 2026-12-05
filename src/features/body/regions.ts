@@ -49,3 +49,82 @@ export const REGIONS: Region[] = [
 
 export const REGION_KEYS = REGIONS.map((r) => r.key);
 export const isRegion = (k: string) => REGION_KEYS.includes(k);
+
+/**
+ * Follow-up photo areas, a short list per specialty instead of the whole body chart (a dentist never needs "left
+ * calf"). An entry is one area, or a right/left pair the picker splits with a side switch, so before/after never
+ * compares the wrong knee. Stored in `files.region`; pairs use the body-chart keys (`knee_r`).
+ */
+export type PhotoArea = { key: string } | { pair: string };
+
+/** Photo-only areas (not on the body chart). */
+export const PHOTO_ONLY_AREAS = [
+  "face",
+  "scalp",
+  "nails",
+  "profile_r",
+  "profile_l",
+  "posture_front",
+  "posture_side",
+  "posture_back",
+  "dental_smile",
+  "dental_front",
+  "dental_right",
+  "dental_left",
+  "dental_upper",
+  "dental_lower",
+  "ear_r",
+  "ear_l",
+  "nose",
+  "throat",
+  "eye_r",
+  "eye_l",
+  "eyes_both",
+] as const;
+
+const one = (...keys: string[]): PhotoArea[] => keys.map((key) => ({ key }));
+const two = (...bases: string[]): PhotoArea[] => bases.map((pair) => ({ pair }));
+
+const PHOTO_AREAS: Record<string, PhotoArea[]> = {
+  dental: one(
+    "face",
+    "dental_smile",
+    "dental_front",
+    "dental_right",
+    "dental_left",
+    "dental_upper",
+    "dental_lower",
+  ),
+  dermatology: [
+    ...one("face", "scalp", "neck", "chest", "abdomen", "upper_back", "lower_back"),
+    ...two("arm", "hand", "thigh", "shin", "foot"),
+    ...one("nails"),
+  ],
+  aesthetics: [
+    ...one("face"),
+    ...two("profile"),
+    ...one("neck", "abdomen"),
+    ...two("arm", "thigh"),
+    ...one("glutes"),
+  ],
+  physio: [
+    ...one("posture_front", "posture_side", "posture_back", "neck", "upper_back", "lower_back"),
+    ...two("shoulder", "hand", "hip", "knee", "foot"),
+  ],
+  orthopedics: [
+    ...one("neck", "upper_back", "lower_back"),
+    ...two("shoulder", "arm", "forearm", "hand", "hip", "thigh", "knee", "shin", "foot"),
+  ],
+  ent: [...two("ear"), ...one("nose", "throat", "neck", "face")],
+  ophthalmology: [...two("eye"), ...one("eyes_both", "face")],
+  general: [
+    ...one("face", "head", "neck", "chest", "abdomen", "upper_back", "lower_back"),
+    ...two("arm", "hand", "thigh", "knee", "foot"),
+  ],
+};
+
+/** The areas the photo picker offers for this specialty pack (general for any pack without its own list). */
+export const photoAreasFor = (pack: string): PhotoArea[] => PHOTO_AREAS[pack] ?? PHOTO_AREAS.general;
+
+/** Any area a photo may be filed under: a body-chart region or a photo-only area. */
+export const isPhotoArea = (k: string) => isRegion(k) || (PHOTO_ONLY_AREAS as readonly string[]).includes(k);

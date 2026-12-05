@@ -174,6 +174,7 @@ A pack is **config + widgets**, chosen in the setup wizard and changeable later:
 
 - Config: services (name, duration, price), note/assessment templates (JSON schema), tracked measurements, enabled widgets, wording.
 - Generic widgets: form engine, tracked measurements chart, body/region chart, photo series, session packages, vitals/diagnoses/prescriptions, orders, treatment plan.
+- Photo series areas are a short list per specialty (`photoAreasFor` in `src/features/body/regions.ts`): dental gets the dental series (face, smile, front teeth, right/left side, upper/lower jaw); dermatology, aesthetics, physio (posture views), orthopedics, ENT (ear, nose, throat, neck, face), ophthalmology (each eye, both eyes, face) and general get their own. Paired areas (knee, hand…) are one entry with a right/left switch, filed as `knee_r`/`knee_l`. Packs without their own list use general.
 - **Tier 1** (native work): Dental (findings per tooth or area written freely, the clinic's own condition list, per-tooth plan, X-rays per tooth, lab work) and Physio (packages, assessments, progress charts, exercise sheets).
 - **Tier 2** (config only): dermatology, aesthetics/laser, GP/family, pediatrics, internal medicine, OB/GYN, ENT, ophthalmology, orthopedics, cardiology, urology, nutrition, speech/occupational therapy, "Other" (general).
 - Psychiatry and psychology/counselling are out of scope.

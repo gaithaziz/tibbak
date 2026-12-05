@@ -16,7 +16,7 @@ import {
   type OrderType,
 } from "@/server/db/schema";
 import { dateKeyOf } from "@/lib/tz";
-import { isRegion } from "@/features/body/regions";
+import { isPhotoArea } from "@/features/body/regions";
 import { ALLOWED_MIME, patientFileKey } from "@/server/storage";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -404,7 +404,7 @@ export async function requestUpload(tx: Tx, a: Actor, request: UploadRequest): P
     sizeBytes: input.sizeBytes,
     originalName: input.originalName?.slice(0, 120) ?? null,
     tooth: input.tooth ?? null,
-    region: input.kind === "photo" && input.region && isRegion(input.region) ? input.region : null,
+    region: input.kind === "photo" && input.region && isPhotoArea(input.region) ? input.region : null,
     uploadedBy: a.memberId,
   });
   if (input.orderId)
