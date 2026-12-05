@@ -1,7 +1,7 @@
 import { PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { ChangePasswordSettings } from "@/features/admin/account-settings";
+import { ChangePasswordSettings } from "@/features/auth/password-settings";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { Link } from "@/i18n/navigation";
 
