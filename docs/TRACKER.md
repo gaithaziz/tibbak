@@ -39,6 +39,7 @@ Follow `docs/RUNBOOK.md` › First-time setup.
 
 - [ ] 3.1 Register the company and engage a lawyer: where patient data may be stored, transfer abroad, Data Protection Officer, record retention, clinic contract and DPA
 - [ ] 3.2 Accountant: how tax shows on invoices and whether clinics need JoFotara
+- [ ] 3.2b Accountant: is deleting a receipt acceptable under the sales-tax rules, especially after the day's cash box is closed (owners can delete receipts since 2026-12-07; every deletion is audited)
 - [ ] 3.3 Clinicians review the draft specialty packs (services, prices, form templates)
 - [ ] 3.4 Line up 2–3 pilot clinics
 

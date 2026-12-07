@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { dateKeyOf, dayBounds } from "@/lib/tz";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
@@ -9,6 +9,7 @@ import {
   invoiceItems,
   invoices,
   members,
+  packages,
   patients,
   payments,
   services,
@@ -17,7 +18,15 @@ import {
 } from "@/server/db/schema";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { allocate, discountFor, invoiceTotal, outstanding, statusAfterPayment, visitLines } from "./money";
+import {
+  allocate,
+  discountFor,
+  invoiceTotal,
+  outstanding,
+  receiptIsOnlyMoney,
+  statusAfterPayment,
+  visitLines,
+} from "./money";
 
 export type Actor = {
   clinicId: string;
@@ -524,7 +533,7 @@ export async function getCashBox(tx: Tx, a: Actor, dateKey: string): Promise<Cas
     const rows = await tx
       .select({ method: payments.method, sum: sql<number>`sum(${payments.amountFils})` })
       .from(payments)
-      .where(eq(payments.cashBoxId, box.id))
+      .where(and(eq(payments.cashBoxId, box.id), isNull(payments.deletedAt)))
       .groupBy(payments.method);
     for (const r of rows) totals[r.method] = Number(r.sum);
   }
@@ -535,9 +544,10 @@ export async function getCashBox(tx: Tx, a: Actor, dateKey: string): Promise<Cas
     closed: Boolean(box?.closedAt),
     totals,
     collectedFils: collected,
-    expectedCashFils: box?.closedAt ? (box.expectedCashFils ?? totals.cash) : totals.cash,
+    // Always what the books say now: a receipt deleted after the day closed shows up as a difference.
+    expectedCashFils: totals.cash,
     countedCashFils: counted,
-    differenceFils: counted === null ? null : counted - (box?.expectedCashFils ?? totals.cash),
+    differenceFils: counted === null ? null : counted - totals.cash,
     closedAt: box?.closedAt ?? null,
   };
 }
@@ -567,7 +577,7 @@ export async function closeCashBox(
   const [{ cash }] = await tx
     .select({ cash: sql<number>`coalesce(sum(${payments.amountFils}), 0)` })
     .from(payments)
-    .where(and(eq(payments.cashBoxId, box.id), eq(payments.method, "cash")));
+    .where(and(eq(payments.cashBoxId, box.id), eq(payments.method, "cash"), isNull(payments.deletedAt)));
   const expected = Number(cash);
   await tx
     .update(cashBoxes)
@@ -644,6 +654,8 @@ export type AccountCollection = {
   invoiceNumbers: number[];
   /** What the money went to: the lines of those invoices. */
   forItems: string[];
+  /** Deleting it may also remove its bill (it is the only money on every bill it paid, no package session used). */
+  canDeleteWithBill: boolean;
 };
 export type PatientAccount = {
   billedFils: number;
@@ -655,7 +667,37 @@ export type PatientAccount = {
   /** Every collection, newest first. */
   collections: AccountCollection[];
   voidedCount: number;
+  /** This person may delete receipts (`payments.delete`). */
+  canDelete: boolean;
 };
+
+/** Which of these invoices carry a package that already had a session used (its bill can't be taken away). */
+async function invoicesWithUsedPackage(tx: Tx, invoiceIds: string[]): Promise<Set<string>> {
+  if (invoiceIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ invoiceId: packages.invoiceId })
+    .from(packages)
+    .where(
+      and(
+        inArray(packages.invoiceId, invoiceIds),
+        gt(packages.sessionsUsed, 0),
+        isNull(packages.cancelledAt),
+      ),
+    );
+  return new Set(rows.flatMap((r) => (r.invoiceId ? [r.invoiceId] : [])));
+}
+
+/** `perInvoice`: what this one receipt paid on each invoice. See `receiptIsOnlyMoney`. */
+function canDeleteWithBill(
+  bills: { id: string; status: string; paidFils: number }[],
+  perInvoice: Map<string, number>,
+  usedPackages: Set<string>,
+): boolean {
+  return (
+    receiptIsOnlyMoney(bills.map((b) => ({ ...b, receiptFils: perInvoice.get(b.id) ?? 0 }))) &&
+    !bills.some((b) => b.status !== "void" && usedPackages.has(b.id))
+  );
+}
 
 /** Spreads what has been covered (paid + discount) over an invoice's lines oldest first; returns what is left on each. */
 export function leftPerLine(amounts: number[], coveredFils: number): number[] {
@@ -713,7 +755,7 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
         .from(payments)
         .innerJoin(members, eq(members.id, payments.receivedBy))
         .innerJoin(users, eq(users.id, members.userId))
-        .where(inArray(payments.invoiceId, ids))
+        .where(and(inArray(payments.invoiceId, ids), isNull(payments.deletedAt)))
         .orderBy(desc(payments.receivedAt), desc(payments.id))
     : [];
 
@@ -740,13 +782,20 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
       };
     });
 
-  const groups = new Map<string, AccountCollection & { invoiceIds: Set<string> }>();
+  const groups = new Map<
+    string,
+    Omit<AccountCollection, "canDeleteWithBill"> & {
+      invoiceIds: Set<string>;
+      perInvoice: Map<string, number>;
+    }
+  >();
   for (const p of pays) {
     const key = `${p.at}|${p.receivedBy}`;
     const g = groups.get(key);
     if (g) {
       g.amountFils += p.amountFils;
       g.invoiceIds.add(p.invoiceId);
+      g.perInvoice.set(p.invoiceId, (g.perInvoice.get(p.invoiceId) ?? 0) + p.amountFils);
     } else
       groups.set(key, {
         receiptId: p.id,
@@ -757,12 +806,19 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
         invoiceNumbers: [],
         forItems: [],
         invoiceIds: new Set([p.invoiceId]),
+        perInvoice: new Map([[p.invoiceId, p.amountFils]]),
       });
   }
-  const collections = [...groups.values()].map(({ invoiceIds, ...c }) => ({
+  const usedPackages = await invoicesWithUsedPackage(tx, ids);
+  const collections = [...groups.values()].map(({ invoiceIds, perInvoice, ...c }) => ({
     ...c,
     invoiceNumbers: invs.filter((i) => invoiceIds.has(i.id)).map((i) => i.number),
     forItems: [...new Set(lines.filter((l) => invoiceIds.has(l.invoiceId)).map((l) => l.description))],
+    canDeleteWithBill: canDeleteWithBill(
+      invs.filter((i) => invoiceIds.has(i.id)),
+      perInvoice,
+      usedPackages,
+    ),
   }));
 
   await audit(tx, {
@@ -780,6 +836,7 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
     owing,
     collections,
     voidedCount: invs.length - live.length,
+    canDelete: can(member, "payments.delete", { mode: "write" }),
   };
 }
 
@@ -806,6 +863,9 @@ export type Receipt = {
   };
   receivedByName: string;
   items: { description: string; qty: number; unitPriceFils: number }[];
+  /** This person may delete it (`payments.delete`), and whether its bill may go with it. */
+  canDelete: boolean;
+  canDeleteWithBill: boolean;
 };
 
 /**
@@ -821,7 +881,7 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     .innerJoin(patients, eq(patients.id, payments.patientId))
     .innerJoin(members, eq(members.id, payments.receivedBy))
     .innerJoin(users, eq(users.id, members.userId))
-    .where(eq(payments.id, paymentId));
+    .where(and(eq(payments.id, paymentId), isNull(payments.deletedAt)));
   if (!row) return null;
   const group = await tx
     .select({ payment: payments, invoice: invoices })
@@ -831,6 +891,7 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
       and(
         eq(payments.patientId, row.payment.patientId),
         eq(payments.receivedBy, row.payment.receivedBy),
+        isNull(payments.deletedAt),
         // Compared in SQL: a JS Date would drop the microseconds Postgres keeps.
         sql`${payments.receivedAt} = (select received_at from payments where id = ${paymentId})`,
       ),
@@ -855,6 +916,13 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     patientId: row.patient.id,
   });
   const amountFils = group.reduce((s, g) => s + g.payment.amountFils, 0);
+  const perInvoice = new Map<string, number>();
+  for (const g of group)
+    perInvoice.set(g.invoice.id, (perInvoice.get(g.invoice.id) ?? 0) + g.payment.amountFils);
+  const usedPackages = await invoicesWithUsedPackage(
+    tx,
+    invs.map((i) => i.id),
+  );
   return {
     paymentId,
     amountFils,
@@ -876,5 +944,113 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     },
     receivedByName: row.receivedByName,
     items: items.map((i) => ({ description: i.description, qty: i.qty, unitPriceFils: i.unitPriceFils })),
+    canDelete: can(asMember(a), "payments.delete", { mode: "write" }),
+    canDeleteWithBill: canDeleteWithBill(invs, perInvoice, usedPackages),
   };
+}
+
+export type DeleteReceiptMode = "reopen" | "with_bill";
+export type DeleteReceiptResult =
+  | { ok: true; amountFils: number; patientId: string }
+  | { ok: false; error: "reason_required" | "not_found" | "bill_has_other_payments" | "package_used" };
+
+/**
+ * Deletes a whole receipt (one collection, possibly spread over several invoices; docs/DOMAIN.md › Deleting a receipt).
+ * Never a real DELETE: the rows keep `deleted_at`, who and why, and drop out of every total. `reopen`: the bills it
+ * paid go back to unpaid or part-paid, so the patient owes that money again. `with_bill`: the bills are voided too, so
+ * the patient owes nothing; allowed only when the receipt is the only money on them and no package session was used
+ * (an unused package sold on them is cancelled). Needs `payments.delete`; the reason is required and audited.
+ */
+export async function deleteReceipt(
+  tx: Tx,
+  a: Actor,
+  paymentId: string,
+  mode: DeleteReceiptMode,
+  reason: string,
+): Promise<DeleteReceiptResult> {
+  if (!can(asMember(a), "payments.delete", { mode: "write" })) throw new ForbiddenError();
+  const why = reason.trim().slice(0, 200);
+  if (!why) return { ok: false, error: "reason_required" };
+  const [first] = await tx
+    .select()
+    .from(payments)
+    .where(and(eq(payments.id, paymentId), isNull(payments.deletedAt)));
+  if (!first) return { ok: false, error: "not_found" };
+  // Locked, so two deletes of the same receipt at once can't both take its money off the bill.
+  const rows = await tx
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.patientId, first.patientId),
+        eq(payments.receivedBy, first.receivedBy),
+        isNull(payments.deletedAt),
+        sql`${payments.receivedAt} = (select received_at from payments where id = ${paymentId})`,
+      ),
+    )
+    .for("update");
+  if (rows.length === 0) return { ok: false, error: "not_found" };
+  const perInvoice = new Map<string, number>();
+  for (const r of rows) perInvoice.set(r.invoiceId, (perInvoice.get(r.invoiceId) ?? 0) + r.amountFils);
+  const bills = await tx
+    .select()
+    .from(invoices)
+    .where(inArray(invoices.id, [...perInvoice.keys()]))
+    .for("update");
+  const liveIds = bills.filter((b) => b.status !== "void").map((b) => b.id);
+  if (mode === "with_bill") {
+    if (!receiptIsOnlyMoney(bills.map((b) => ({ ...b, receiptFils: perInvoice.get(b.id) ?? 0 }))))
+      return { ok: false, error: "bill_has_other_payments" };
+    if ((await invoicesWithUsedPackage(tx, liveIds)).size > 0) return { ok: false, error: "package_used" };
+  }
+
+  for (const b of bills) {
+    const paid = b.paidFils - (perInvoice.get(b.id) ?? 0);
+    const status =
+      mode === "with_bill" || b.status === "void" ? "void" : statusAfterPayment(b.totalFils, paid);
+    await tx.update(invoices).set({ paidFils: paid, status }).where(eq(invoices.id, b.id));
+    if (mode === "with_bill" && b.status !== "void")
+      await audit(tx, {
+        ...base(a),
+        action: "invoice.void",
+        entity: "invoice",
+        entityId: b.id,
+        patientId: first.patientId,
+        reason: `with its receipt: ${why}`,
+      });
+  }
+  if (mode === "with_bill" && liveIds.length > 0)
+    await tx
+      .update(packages)
+      .set({ cancelledAt: new Date() })
+      .where(and(inArray(packages.invoiceId, liveIds), isNull(packages.cancelledAt)));
+
+  const boxes = await tx
+    .select({ closedAt: cashBoxes.closedAt })
+    .from(cashBoxes)
+    .where(
+      inArray(
+        cashBoxes.id,
+        rows.map((r) => r.cashBoxId),
+      ),
+    );
+  const amountFils = rows.reduce((s, r) => s + r.amountFils, 0);
+  await tx
+    .update(payments)
+    .set({ deletedAt: new Date(), deletedBy: a.memberId, deleteReason: why })
+    .where(
+      inArray(
+        payments.id,
+        rows.map((r) => r.id),
+      ),
+    );
+  await audit(tx, {
+    ...base(a),
+    action: "payment.delete",
+    entity: "payment",
+    entityId: paymentId,
+    patientId: first.patientId,
+    reason: `${mode} ${amountFils} fils${boxes.some((b) => b.closedAt) ? " (cash box already closed)" : ""}: ${why}`,
+  });
+  return { ok: true, amountFils, patientId: first.patientId };
 }

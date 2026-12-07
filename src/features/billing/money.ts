@@ -56,3 +56,14 @@ export function visitLines<T extends { appointmentId: string | null }>(items: T[
   if (!last) return [];
   return last.appointmentId ? items.filter((i) => i.appointmentId === last.appointmentId) : [last];
 }
+
+/**
+ * Deleting a receipt together with its bill (docs/DOMAIN.md › Deleting a receipt) is safe only when the receipt is the
+ * only money on every live bill it paid: otherwise the bill's other receipts would be left paying nothing. A bill that
+ * is already void has nothing to void again.
+ */
+export function receiptIsOnlyMoney(
+  bills: { status: string; paidFils: number; receiptFils: number }[],
+): boolean {
+  return bills.every((b) => b.status === "void" || b.paidFils === b.receiptFils);
+}

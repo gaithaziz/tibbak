@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatFileNo, formatMoney, formatTime } from "@/lib/format";
+import { DeleteReceiptButton } from "./delete-receipt-button";
 import type { PatientAccount } from "./service";
 
 /**
@@ -47,30 +48,35 @@ export async function PatientAccountView({ account, locale }: { account: Patient
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {account.owing.map((inv) => (
-              <li key={inv.id} className="rounded-card border border-amber-line">
-                <p className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-soft px-3 py-2 text-[14px]">
-                  <span className="text-muted">
-                    {t("invoice")} <span className="num">{formatFileNo(inv.number, locale)}</span> ·{" "}
-                    <span className="num">{formatDate(inv.issuedAt, locale)}</span>
-                  </span>
-                  <span className="num font-semibold text-amber-text">{m(inv.outstandingFils)}</span>
-                </p>
-                <ul className="divide-y divide-line-soft text-[14px]">
-                  {inv.items.map((it, k) => (
-                    <li key={k} className="flex items-baseline gap-3 px-3 py-1.5">
-                      <span className="num w-20 shrink-0 text-muted">{formatDate(it.date, locale)}</span>
-                      <span className="min-w-0 flex-1 truncate">{it.description}</span>
-                      <span className="num shrink-0 text-end">
-                        {m(it.leftFils)}
-                        {it.leftFils < it.amountFils && (
-                          <span className="block text-[12px] text-muted">
-                            {t("ofPrice", { amount: m(it.amountFils) })}
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              <li key={inv.id}>
+                <details className="group rounded-card border border-amber-line">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-[14px] hover:bg-surface-2">
+                    <span className="text-muted">
+                      {t("invoice")} <span className="num">{formatFileNo(inv.number, locale)}</span> ·{" "}
+                      <span className="num">{formatDate(inv.issuedAt, locale)}</span>
+                    </span>
+                    <span className="flex items-baseline gap-2">
+                      <span className="num font-semibold text-amber-text">{m(inv.outstandingFils)}</span>
+                      <Chevron />
+                    </span>
+                  </summary>
+                  <ul className="divide-y divide-line-soft border-t border-line-soft text-[14px]">
+                    {inv.items.map((it, k) => (
+                      <li key={k} className="flex items-baseline gap-3 px-3 py-1.5">
+                        <span className="num w-20 shrink-0 text-muted">{formatDate(it.date, locale)}</span>
+                        <span className="min-w-0 flex-1 truncate">{it.description}</span>
+                        <span className="num shrink-0 text-end">
+                          {m(it.leftFils)}
+                          {it.leftFils < it.amountFils && (
+                            <span className="block text-[12px] text-muted">
+                              {t("ofPrice", { amount: m(it.amountFils) })}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>
@@ -86,23 +92,39 @@ export async function PatientAccountView({ account, locale }: { account: Patient
         ) : (
           <ul className="mt-2 divide-y divide-line-soft rounded-card border border-line">
             {account.collections.map((c) => (
-              <li key={c.receiptId} className="flex flex-col gap-0.5 px-3 py-2.5 text-[14px]">
-                <div className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="num text-muted">
-                    {formatDate(c.receivedAt, locale)} · {formatTime(c.receivedAt, locale)}
-                  </span>
-                  <span className="rounded-chip bg-surface-2 px-2 py-0.5 text-[12px] text-muted">
-                    {tb(`methods.${c.method === "bank" ? "card" : c.method}`)}
-                  </span>
-                  <span className="num ms-auto text-[16px] font-semibold">{m(c.amountFils)}</span>
-                </div>
-                <p>{t("for", { items: c.forItems.join("، ") })}</p>
-                <p className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted">
-                  <span>{t("by", { name: c.receivedByName })}</span>
-                  <Link href={`/receipts/${c.receiptId}`} className="font-medium text-brand hover:underline">
-                    {t("receipt")}
-                  </Link>
-                </p>
+              <li key={c.receiptId}>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 px-3 py-2.5 text-[14px] hover:bg-surface-2">
+                    <span className="num text-muted">
+                      {formatDate(c.receivedAt, locale)} · {formatTime(c.receivedAt, locale)}
+                    </span>
+                    <span className="rounded-chip bg-surface-2 px-2 py-0.5 text-[12px] text-muted">
+                      {tb(`methods.${c.method === "bank" ? "card" : c.method}`)}
+                    </span>
+                    <span className="num ms-auto flex items-baseline gap-2 text-[16px] font-semibold">
+                      {m(c.amountFils)}
+                      <Chevron />
+                    </span>
+                  </summary>
+                  <div className="flex flex-col gap-1 px-3 pb-3 text-[14px]">
+                    <p>{t("for", { items: c.forItems.join("، ") })}</p>
+                    <div className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted">
+                      <span>{t("by", { name: c.receivedByName })}</span>
+                      <Link
+                        href={`/receipts/${c.receiptId}`}
+                        className="font-medium text-brand hover:underline"
+                      >
+                        {t("receipt")}
+                      </Link>
+                      {account.canDelete && (
+                        <DeleteReceiptButton
+                          paymentId={c.receiptId}
+                          canDeleteWithBill={c.canDeleteWithBill}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </details>
               </li>
             ))}
           </ul>
@@ -112,5 +134,13 @@ export async function PatientAccountView({ account, locale }: { account: Patient
         )}
       </section>
     </div>
+  );
+}
+
+function Chevron() {
+  return (
+    <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+      ⌄
+    </span>
   );
 }
