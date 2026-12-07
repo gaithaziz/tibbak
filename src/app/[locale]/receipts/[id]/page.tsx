@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Page, PageSkeleton } from "@/components/ui/page";
 import { BookNextButton } from "@/features/appointments/book-next";
+import { DeleteReceiptButton } from "@/features/billing/delete-receipt-button";
 import { PrintButton } from "@/features/billing/print-button";
 import { getReceipt } from "@/features/billing/service";
 import { StaffGate } from "@/features/staff/staff-gate";
@@ -154,6 +155,16 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
                 {t("done")}
               </Link>
             </div>
+            {r.canDelete && (
+              <div className="mx-auto mt-4 flex max-w-md justify-center print:hidden">
+                <DeleteReceiptButton
+                  paymentId={r.paymentId}
+                  canDeleteWithBill={r.canDeleteWithBill}
+                  afterHref={`/patients?p=${r.patient.id}`}
+                  className="rounded-button border border-line-strong px-5 py-2.5 font-medium text-red-text-2 hover:bg-red-bg"
+                />
+              </div>
+            )}
           </Page>
         );
       }}

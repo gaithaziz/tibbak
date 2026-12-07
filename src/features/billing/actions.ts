@@ -5,7 +5,14 @@ import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import { parseMoneyToFils } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
-import { addVisitService, closeCashBox, collectPayment, getCollection, voidInvoice } from "./service";
+import {
+  addVisitService,
+  closeCashBox,
+  collectPayment,
+  deleteReceipt,
+  getCollection,
+  voidInvoice,
+} from "./service";
 
 const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn);
 const runRead = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("billing", fn, { write: false });
@@ -63,4 +70,18 @@ export async function addVisitServiceAction(input: unknown) {
   const parsed = z.object({ patientId: z.uuid(), serviceId: z.uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "service_not_found" as const };
   return run((a) => withTenant(a.clinicId, (tx) => addVisitService(tx, a, parsed.data)));
+}
+
+/** Owner (`payments.delete`): deletes a receipt, either reopening its bills or taking them away too. */
+export async function deleteReceiptAction(input: unknown) {
+  const parsed = z
+    .object({
+      paymentId: z.uuid(),
+      mode: z.enum(["reopen", "with_bill"]),
+      reason: z.string().trim().min(1).max(200),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "reason_required" as const };
+  const { paymentId, mode, reason } = parsed.data;
+  return run((a) => withTenant(a.clinicId, (tx) => deleteReceipt(tx, a, paymentId, mode, reason)));
 }

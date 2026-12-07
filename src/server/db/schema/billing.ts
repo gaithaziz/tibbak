@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
-import { deletedAt, id, tenantIsolation, timestamps } from "./_helpers";
+import { deletedAt, id, removal, tenantIsolation, timestamps } from "./_helpers";
 import { files } from "./clinical";
 import { branches, clinics, members, patients } from "./clinics";
 import { services } from "./services";
@@ -130,6 +130,8 @@ export const payments = pgTable(
     cashBoxId: uuid("cash_box_id")
       .notNull()
       .references(() => cashBoxes.id),
+    /** An owner deleted this receipt (docs/DOMAIN.md › Deleting a receipt): hidden from every screen and total. */
+    ...removal(),
     ...timestamps,
   },
   (t) => [

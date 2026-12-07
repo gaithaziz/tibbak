@@ -233,7 +233,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
   const paidByDay = await tx
     .select({ day: dayCol, fils: sql<number>`sum(${payments.amountFils})` })
     .from(payments)
-    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to)))
+    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to), isNull(payments.deletedAt)))
     .groupBy(dayCol);
   const spentByDay = await tx
     .select({
@@ -302,7 +302,13 @@ async function monthSeries(tx: Tx, month: string): Promise<MonthPoint[]> {
   const paid = await tx
     .select({ m: monthCol, fils: sql<number>`sum(${payments.amountFils})` })
     .from(payments)
-    .where(and(gte(payments.receivedAt, dayBounds(first).start), lt(payments.receivedAt, instants(month).to)))
+    .where(
+      and(
+        gte(payments.receivedAt, dayBounds(first).start),
+        lt(payments.receivedAt, instants(month).to),
+        isNull(payments.deletedAt),
+      ),
+    )
     .groupBy(monthCol);
   const spentCol = sql<string>`to_char(${expenses.date}, 'YYYY-MM')`;
   const spent = await tx
@@ -621,7 +627,7 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
     })
     .from(payments)
     .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
-    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to)))
+    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to), isNull(payments.deletedAt)))
     .orderBy(asc(payments.receivedAt));
   const spent = await tx
     .select()

@@ -848,6 +848,29 @@
         "signed_out": "Your session ended.",
         "unknown": "Couldn't void it. Try again."
       }
+    },
+    "deleteReceipt": {
+      "start": "Delete receipt",
+      "title": "Delete this receipt? Choose what happens to the bill",
+      "reopen": "Delete the receipt, bill goes back to unpaid",
+      "reopenHint": "The patient owes that money again and it shows as still owed.",
+      "withBill": "Delete the receipt and its bill",
+      "withBillHint": "The patient owes nothing and the visit leaves no trace in the accounts.",
+      "withBillBlocked": "Not available: the bill has other payments, or a session of a package sold on it was used.",
+      "reason": "Reason for deleting",
+      "note": "The receipt disappears from every screen and total and stays in the audit log. This can't be undone.",
+      "confirm": "Delete receipt",
+      "cancel": "Back",
+      "errors": {
+        "reason_required": "Enter the reason.",
+        "not_found": "We couldn't find the receipt. It may already be deleted.",
+        "bill_has_other_payments": "The bill has other payments. Delete the receipt and reopen the bill instead.",
+        "package_used": "A session of a package on this bill was used. Delete the receipt and reopen the bill instead.",
+        "forbidden": "You can't delete receipts.",
+        "read_only": "The clinic is read-only.",
+        "signed_out": "Your session ended.",
+        "unknown": "Couldn't delete it. Try again."
+      }
     }
   },
   "Cashbox": {
@@ -2340,6 +2363,7 @@
       "orders_results": "Tests and results",
       "payments_collect": "Collect payments",
       "payments_discount": "Give discounts",
+      "payments_delete": "Delete receipts",
       "cashbox_manage": "Cash box",
       "finance_view": "Finance and income",
       "team_manage": "Team",

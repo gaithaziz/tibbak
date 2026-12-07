@@ -484,6 +484,13 @@
       "when": 1796507921704,
       "tag": "0068_invoice_extra_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796650146486,
+      "tag": "0069_delete_receipt",
+      "breakpoints": true
     }
   ]
 }

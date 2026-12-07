@@ -76,6 +76,14 @@ describe("owner", () => {
     const o = as("owner");
     expect(can(o, "settings.manage", { mode: "write" })).toBe(true);
     expect(can(o, "payments.discount", { percent: 100 })).toBe(true);
+    expect(can(o, "payments.delete", { mode: "write" })).toBe(true);
+    expect(can(as("co_owner"), "payments.delete", { mode: "write" })).toBe(true);
+    // Deleting a receipt is the owners' power; the others get it only through a custom role.
+    for (const r of ["doctor", "receptionist", "accountant", "assistant"] as const)
+      expect(can(as(r), "payments.delete", { mode: "write" })).toBe(false);
+    expect(
+      can(as("receptionist", { grants: { "payments.delete": { level: "full" } } }), "payments.delete"),
+    ).toBe(true);
     expect(navFor(o)).toEqual(["today", "calendar", "patients", "cashbox", "finance", "settings"]);
   });
 });
