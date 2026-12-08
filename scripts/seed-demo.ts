@@ -63,7 +63,7 @@ import { addChartEntry, createLabOrder, listConditions, setLabDate } from "../sr
 import { addFinding } from "../src/features/body/service";
 import { assignExercise, listLibrary, stopExercise } from "../src/features/exercises/service";
 import { addItem, createPlan, setItemStatus } from "../src/features/plans/service";
-import { sellPackage } from "../src/features/packages/service";
+import { sellPlan } from "../src/features/packages/service";
 import { voidInvoice, closeCashBox } from "../src/features/billing/service";
 import { addExpense, addRecurring } from "../src/features/finance/service";
 import { addDebt, payDebt } from "../src/features/finance/debts";
@@ -692,14 +692,14 @@ async function seedClinic(db: Db, spec: (typeof CLINICS)[number], index: number,
       const s = services.at(-1)!;
       for (const [n, p] of pts.slice(0, 3).entries())
         ok(
-          await sellPackage(tx, owner, {
+          await sellPlan(tx, owner, {
             patientId: p.id,
-            serviceId: s.id,
-            sessions: [10, 6, 8][n],
-            priceFils: [180_000, 110_000, 150_000][n],
+            title: null,
+            billMode: "upfront",
+            lines: [{ serviceId: s.id, sessions: [10, 6, 8][n], priceFils: [180_000, 110_000, 150_000][n] }],
             validDays: n === 2 ? 90 : null,
           }),
-          "sellPackage",
+          "sellPlan",
         );
     }
 

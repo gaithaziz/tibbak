@@ -202,7 +202,14 @@ export type FinanceMonth = {
   /** The 12 months ending with `month`, oldest first. */
   series: MonthPoint[];
   debts: { totalFils: number; overdueFils: number; recentFils: number; list: DebtRow[] };
-  weeks: { from: number; to: number; incomeFils: number; expensesFils: number }[];
+  /** One entry per day of the month (1…n): what came in and what went out that day. */
+  days: { day: number; incomeFils: number; expensesFils: number }[];
+  /** This month's takings by payment method, biggest first. */
+  byMethod: { method: string; fils: number }[];
+  /** This month's (non-voided) spending by category, biggest first. */
+  byCategory: { category: string; fils: number }[];
+  /** Invoiced this month (voided left out): what was billed, to set against what was collected. */
+  billedFils: number;
   byDoctor: DoctorRevenue[];
   recentExpenses: {
     id: string;
@@ -250,15 +257,37 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
       ),
     )
     .groupBy(expenses.date);
-  const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => ({
-    from: i * 7 + 1,
-    to: Math.min(days, i * 7 + 7),
-    incomeFils: 0,
-    expensesFils: 0,
-  }));
-  const bucket = (day: string) => weeks[Math.floor((Number(day.slice(8, 10)) - 1) / 7)];
-  for (const r of paidByDay) bucket(r.day).incomeFils += Number(r.fils);
-  for (const r of spentByDay) bucket(r.day).expensesFils += Number(r.fils);
+  const perDay = Array.from({ length: days }, (_, i) => ({ day: i + 1, incomeFils: 0, expensesFils: 0 }));
+  for (const r of paidByDay) perDay[Number(r.day.slice(8, 10)) - 1].incomeFils += Number(r.fils);
+  for (const r of spentByDay) perDay[Number(r.day.slice(8, 10)) - 1].expensesFils += Number(r.fils);
+
+  const byMethod = await tx
+    .select({ method: payments.method, fils: sql<number>`sum(${payments.amountFils})` })
+    .from(payments)
+    .where(and(gte(payments.receivedAt, from), lt(payments.receivedAt, to), isNull(payments.deletedAt)))
+    .groupBy(payments.method);
+  const byCategory = await tx
+    .select({ category: expenses.category, fils: sql<number>`sum(${expenses.amountFils})` })
+    .from(expenses)
+    .where(
+      and(
+        isNull(expenses.voidedAt),
+        gte(expenses.date, monthStart(month)),
+        lt(expenses.date, nextMonthStart(month)),
+      ),
+    )
+    .groupBy(expenses.category);
+  const [billed] = await tx
+    .select({ fils: sql<number>`coalesce(sum(${invoices.totalFils}), 0)` })
+    .from(invoices)
+    .where(
+      and(
+        isNull(invoices.deletedAt),
+        sql`${invoices.status} <> 'void'`,
+        gte(invoices.issuedAt, from),
+        lt(invoices.issuedAt, to),
+      ),
+    );
 
   const recent = await tx
     .select({ e: expenses, receiptUploaded: files.uploadedAt })
@@ -279,7 +308,14 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     prevExpensesFils: prev.expensesFils,
     series,
     debts: await debts(tx, now),
-    weeks,
+    days: perDay,
+    byMethod: byMethod
+      .map((r) => ({ method: r.method, fils: Number(r.fils) }))
+      .sort((x, y) => y.fils - x.fils),
+    byCategory: byCategory
+      .map((r) => ({ category: r.category, fils: Number(r.fils) }))
+      .sort((x, y) => y.fils - x.fils),
+    billedFils: Number(billed.fils),
     byDoctor: await billedByPractitioner(tx, month),
     recentExpenses: recent.map(({ e, receiptUploaded }) => ({
       id: e.id,

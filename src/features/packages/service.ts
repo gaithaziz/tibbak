@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { addInvoiceItem } from "@/features/billing/service";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -7,6 +7,7 @@ import { can } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { addDays, dateKeyOf } from "@/lib/tz";
+import { uuidv7 } from "@/server/db/uuid";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
@@ -22,23 +23,58 @@ function usable(today: string) {
   );
 }
 
-export type SellInput = {
+export type PlanLine = { serviceId: string; sessions: number; priceFils: number };
+export type SellPlanInput = {
   patientId: string;
-  serviceId: string;
-  sessions: number;
-  priceFils: number;
+  /** A name for a mixed plan ("Back pain course"); optional. */
+  title: string | null;
+  /** Each line is one service with its own session count and price; one agreed price per line. */
+  lines: PlanLine[];
+  /** `upfront`: the plan's price goes on the invoice now. `per_visit`: each visit bills its share as it ends. */
+  billMode: "upfront" | "per_visit";
   validDays: number | null;
 };
-export type SellResult =
-  { ok: true; id: string; invoiceId: string } | { ok: false; error: "not_found" | "invalid" };
+export type SellPlanResult =
+  | { ok: true; ids: string[]; invoiceId: string | null; planId: string }
+  | { ok: false; error: "not_found" | "invalid" };
 
-/** Sells a package: records it and puts its price on the patient's open invoice. Needs the right to collect payments. */
-export async function sellPackage(tx: Tx, a: Actor, input: SellInput, now = new Date()): Promise<SellResult> {
+/** Most lines one plan can have. */
+export const MAX_PLAN_LINES = 12;
+
+/**
+ * What one session of a per-visit plan line bills: the line's price split evenly, with the last session taking the
+ * remainder so a finished line always totals exactly its price.
+ */
+export function sessionShare(priceFils: number, total: number, usedBefore: number): number {
+  const each = Math.floor(priceFils / total);
+  return usedBefore + 1 === total ? priceFils - each * (total - 1) : each;
+}
+
+/**
+ * Sells a plan: one or several service lines (a single line is a plain package) at prices reception sets, either put
+ * on the patient's invoice now or billed visit by visit. Needs the right to collect payments.
+ */
+export async function sellPlan(
+  tx: Tx,
+  a: Actor,
+  input: SellPlanInput,
+  now = new Date(),
+): Promise<SellPlanResult> {
   if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
-  if (!Number.isInteger(input.sessions) || input.sessions < 1 || input.sessions > 100)
+  const title = input.title?.trim() || null;
+  if (
+    input.lines.length < 1 ||
+    input.lines.length > MAX_PLAN_LINES ||
+    (title !== null && title.length > 80) ||
+    (input.billMode !== "upfront" && input.billMode !== "per_visit")
+  )
     return { ok: false, error: "invalid" };
-  if (!Number.isInteger(input.priceFils) || input.priceFils < 0 || input.priceFils > 100_000_000)
-    return { ok: false, error: "invalid" };
+  for (const l of input.lines) {
+    if (!Number.isInteger(l.sessions) || l.sessions < 1 || l.sessions > 100)
+      return { ok: false, error: "invalid" };
+    if (!Number.isInteger(l.priceFils) || l.priceFils < 0 || l.priceFils > 100_000_000)
+      return { ok: false, error: "invalid" };
+  }
   if (
     input.validDays !== null &&
     (!Number.isInteger(input.validDays) || input.validDays < 1 || input.validDays > 1000)
@@ -48,37 +84,55 @@ export async function sellPackage(tx: Tx, a: Actor, input: SellInput, now = new 
     .select({ id: patients.id })
     .from(patients)
     .where(and(eq(patients.id, input.patientId), isNull(patients.deletedAt)));
-  const [service] = await tx.select().from(services).where(eq(services.id, input.serviceId));
-  if (!patient || !service) return { ok: false, error: "not_found" };
-  const invoiceId = await addInvoiceItem(tx, a, {
-    patientId: patient.id,
-    serviceId: null,
-    appointmentId: null,
-    description: `${service.nameAr} × ${input.sessions}`,
-    qty: 1,
-    unitPriceFils: input.priceFils,
-  });
-  const [row] = await tx
-    .insert(packages)
-    .values({
-      clinicId: a.clinicId,
+  if (!patient) return { ok: false, error: "not_found" };
+  const wanted = [...new Set(input.lines.map((l) => l.serviceId))];
+  const found = await tx.select().from(services).where(inArray(services.id, wanted));
+  if (found.length !== wanted.length) return { ok: false, error: "not_found" };
+
+  const planId = uuidv7();
+  const ids: string[] = [];
+  let invoiceId: string | null = null;
+  for (const l of input.lines) {
+    const service = found.find((s) => s.id === l.serviceId)!;
+    const lineInvoice =
+      input.billMode === "upfront"
+        ? await addInvoiceItem(tx, a, {
+            patientId: patient.id,
+            serviceId: null,
+            appointmentId: null,
+            description: `${service.nameAr} × ${l.sessions}`,
+            qty: 1,
+            unitPriceFils: l.priceFils,
+          })
+        : null;
+    invoiceId = lineInvoice ?? invoiceId;
+    const [row] = await tx
+      .insert(packages)
+      .values({
+        clinicId: a.clinicId,
+        patientId: patient.id,
+        serviceId: service.id,
+        sessionsTotal: l.sessions,
+        priceFils: l.priceFils,
+        expiresOn: input.validDays ? addDays(dateKeyOf(now), input.validDays) : null,
+        invoiceId: lineInvoice,
+        planId,
+        planTitle: title,
+        billMode: input.billMode,
+        createdBy: a.memberId,
+      })
+      .returning({ id: packages.id });
+    ids.push(row.id);
+    await audit(tx, {
+      ...base(a),
+      action: "package.sell",
+      entity: "package",
+      entityId: row.id,
       patientId: patient.id,
-      serviceId: service.id,
-      sessionsTotal: input.sessions,
-      priceFils: input.priceFils,
-      expiresOn: input.validDays ? addDays(dateKeyOf(now), input.validDays) : null,
-      invoiceId,
-      createdBy: a.memberId,
-    })
-    .returning({ id: packages.id });
-  await audit(tx, {
-    ...base(a),
-    action: "package.sell",
-    entity: "package",
-    entityId: row.id,
-    patientId: patient.id,
-  });
-  return { ok: true, id: row.id, invoiceId };
+      reason: `${input.billMode} ${l.priceFils} fils`,
+    });
+  }
+  return { ok: true, ids, invoiceId, planId };
 }
 
 /**
@@ -110,6 +164,17 @@ export async function consumePackageSession(
     .limit(1)
     .for("update");
   if (!pkg) return false;
+  if (pkg.billMode === "per_visit") {
+    const [service] = await tx.select().from(services).where(eq(services.id, pkg.serviceId));
+    await addInvoiceItem(tx, who, {
+      patientId: visit.patientId,
+      serviceId: pkg.serviceId,
+      appointmentId: visit.appointmentId,
+      description: pkg.planTitle ? `${service?.nameAr ?? ""} (${pkg.planTitle})` : (service?.nameAr ?? ""),
+      qty: 1,
+      unitPriceFils: sessionShare(pkg.priceFils, pkg.sessionsTotal, pkg.sessionsUsed),
+    });
+  }
   await tx
     .update(packages)
     .set({ sessionsUsed: pkg.sessionsUsed + 1 })
@@ -137,6 +202,9 @@ export type PackageView = {
   cancelled: boolean;
   expired: boolean;
   priceFils: number;
+  planId: string | null;
+  planTitle: string | null;
+  billMode: "upfront" | "per_visit";
 };
 
 /** The patient's packages, newest first, with their state. Visible to anyone who can see the patient panel. */
@@ -158,5 +226,8 @@ export async function listPackages(tx: Tx, patientId: string, now = new Date()):
     cancelled: p.cancelledAt !== null,
     expired: p.expiresOn !== null && p.expiresOn < today,
     priceFils: p.priceFils,
+    planId: p.planId,
+    planTitle: p.planTitle,
+    billMode: p.billMode,
   }));
 }

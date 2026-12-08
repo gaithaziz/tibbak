@@ -165,6 +165,11 @@ export const packages = pgTable(
     /** Last valid day (Amman calendar day), or null for no expiry. */
     expiresOn: date("expires_on"),
     invoiceId: uuid("invoice_id").references(() => invoices.id),
+    /** Lines of one mixed plan share a plan id (reception sells several services at once); null for a single package. */
+    planId: uuid("plan_id"),
+    planTitle: text("plan_title"),
+    /** `upfront`: the price went on the invoice at sale. `per_visit`: each visit bills its share when it ends. */
+    billMode: text("bill_mode").$type<"upfront" | "per_visit">().notNull().default("upfront"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     createdBy: uuid("created_by"),
     ...timestamps,

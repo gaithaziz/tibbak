@@ -8,6 +8,7 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatMonth, formatNumber } from "@/lib/format";
 import { addMonths, dateKeyOf } from "@/lib/tz";
 import { ExpenseForm, ReceiptControl, VoidExpenseButton } from "./expense-form";
+import { Breakdown, DailyChart, YearChart } from "./finance-charts";
 import { AddRecurringForm, RecurringActions } from "./recurring";
 import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from "./service";
 
@@ -96,54 +97,6 @@ function Tile({ label, children, warn }: { label: string; children: React.ReactN
   );
 }
 
-/** Income and expenses per week of the month, as paired bars. */
-function WeekBars({
-  weeks,
-  locale,
-  labels,
-}: {
-  weeks: FinanceMonth["weeks"];
-  locale: Locale;
-  labels: { income: string; expenses: string };
-}) {
-  const max = Math.max(1, ...weeks.flatMap((w) => [w.incomeFils, w.expensesFils]));
-  return (
-    <div>
-      <ul className="grid gap-3" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
-        {weeks.map((w) => (
-          <li key={w.from} className="flex flex-col items-center gap-2">
-            <div className="flex h-32 items-end gap-1.5" dir="ltr">
-              <div
-                className="w-5 rounded-t bg-brand"
-                style={{ height: `${(w.incomeFils / max) * 100}%`, minHeight: w.incomeFils ? 2 : 0 }}
-                title={`${labels.income}: ${formatMoney(w.incomeFils, locale)}`}
-              />
-              <div
-                className="w-5 rounded-t bg-line-strong"
-                style={{ height: `${(w.expensesFils / max) * 100}%`, minHeight: w.expensesFils ? 2 : 0 }}
-                title={`${labels.expenses}: ${formatMoney(w.expensesFils, locale)}`}
-              />
-            </div>
-            <span className="num text-[12px] text-muted">
-              {formatNumber(w.from, locale)}–{formatNumber(w.to, locale)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 flex gap-4 text-[13px] text-muted">
-        <span className="flex items-center gap-1.5">
-          <i className="size-2.5 rounded-sm bg-brand" />
-          {labels.income}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <i className="size-2.5 rounded-sm bg-line-strong" />
-          {labels.expenses}
-        </span>
-      </p>
-    </div>
-  );
-}
-
 export async function FinanceView({
   data,
   reports,
@@ -176,6 +129,12 @@ export async function FinanceView({
   const prevNet = data.prevIncomeFils - data.prevExpensesFils;
   const topDoctor = Math.max(1, ...data.byDoctor.map((d) => d.fils));
   const rate = reports.completed + reports.noShows;
+  const chartLabels = {
+    income: t("income"),
+    expenses: t("expensesTotal"),
+    net: t("net"),
+    runningNet: t("runningNet"),
+  };
   return (
     <Page>
       <PageHeader
@@ -196,7 +155,14 @@ export async function FinanceView({
       <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-card border border-line bg-surface max-lg:[&>*:nth-child(n+3)]:border-t max-lg:[&>*:nth-child(even)]:border-s max-lg:[&>*]:border-line lg:grid-cols-4 lg:[&>*+*]:border-s lg:[&>*+*]:border-line">
         <Tile label={t("income")}>
           <p className="num mt-1 text-[26px] font-semibold">{m(data.incomeFils)}</p>
-          <Change now={data.incomeFils} before={data.prevIncomeFils} locale={locale} good="up" />
+          <div className="flex flex-wrap items-center gap-x-3">
+            <Change now={data.incomeFils} before={data.prevIncomeFils} locale={locale} good="up" />
+            {data.billedFils > 0 && (
+              <span className="num text-[13px] text-muted">
+                {t("billed", { amount: m(data.billedFils) })}
+              </span>
+            )}
+          </div>
         </Tile>
         <Tile label={t("expensesTotal")}>
           <p className="num mt-1 text-[26px] font-semibold">{m(data.expensesFils)}</p>
@@ -237,12 +203,15 @@ export async function FinanceView({
 
       {tab === "overview" && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <section className={`${section} lg:col-span-2`} aria-label={t("weekly")}>
-            <h2 className={`${h2} mb-4`}>{t("weekly")}</h2>
-            <WeekBars
-              weeks={data.weeks}
+          <section className={`${section} lg:col-span-2`} aria-label={t("daily")}>
+            <h2 className={`${h2} mb-1`}>{t("daily")}</h2>
+            <p className="mb-3 text-[13px] text-muted">{t("hoverHint")}</p>
+            <DailyChart
+              month={data.month}
+              days={data.days}
               locale={locale}
-              labels={{ income: t("income"), expenses: t("expensesTotal") }}
+              labels={chartLabels}
+              ariaLabel={t("daily")}
             />
           </section>
           <div className="flex flex-col gap-4">
@@ -280,6 +249,39 @@ export async function FinanceView({
                   ))}
                 </ul>
               )}
+            </section>
+          </div>
+          <section className={`${section} lg:col-span-2`} aria-label={t("yearTitle")}>
+            <h2 className={`${h2} mb-1`}>{t("yearTitle")}</h2>
+            <p className="mb-3 text-[13px] text-muted">{t("hoverHint")}</p>
+            <YearChart series={data.series} locale={locale} labels={chartLabels} ariaLabel={t("yearTitle")} />
+          </section>
+          <div className="flex flex-col gap-4">
+            <section className={section} aria-label={t("byMethod")}>
+              <h2 className={`${h2} mb-3`}>{t("byMethod")}</h2>
+              <Breakdown
+                parts={data.byMethod.map((p) => ({
+                  key: p.method,
+                  label: t.has(`methods.${p.method}`) ? t(`methods.${p.method}`) : p.method,
+                  fils: p.fils,
+                }))}
+                locale={locale}
+                empty={t("none")}
+                ariaLabel={t("byMethod")}
+              />
+            </section>
+            <section className={section} aria-label={t("byCategory")}>
+              <h2 className={`${h2} mb-3`}>{t("byCategory")}</h2>
+              <Breakdown
+                parts={data.byCategory.map((p) => ({
+                  key: p.category,
+                  label: te(`categories.${p.category}`),
+                  fils: p.fils,
+                }))}
+                locale={locale}
+                empty={t("none")}
+                ariaLabel={t("byCategory")}
+              />
             </section>
           </div>
           <div className="lg:col-span-3">
