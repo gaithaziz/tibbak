@@ -156,8 +156,8 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     throw error;
   }
   const { list, open, balance, pending, openInvoices, account, appointments: patientAppointments } = data;
-  const showPackages =
-    data.packages.length > 0 || getPack(ctx.clinic.specialtyPack).widgets.includes("packages");
+  // Every specialty can sell courses; dental has its own treatment plan instead (docs/DOMAIN.md › Plans).
+  const showPackages = data.packages.length > 0 || ctx.clinic.specialtyPack !== "dental";
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -190,18 +190,27 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
           closeHref={closeHref}
           practitioners={data.practitioners}
           extra={
-            open && data.measure ? (
-              <MeasurementSummary measureKey={data.measure.key} trend={data.measure.trend} locale={locale} />
-            ) : open && data.dental ? (
-              <DentalSummary entries={data.dental.entries} next={data.dental.next} />
-            ) : open && showPackages ? (
-              <PackagesSection
-                patientId={open.id}
-                packages={data.packages}
-                services={data.sellable}
-                canSell={can(ctx.member, "payments.collect", { mode: "write" })}
-                locale={locale}
-              />
+            open ? (
+              <>
+                {data.measure ? (
+                  <MeasurementSummary
+                    measureKey={data.measure.key}
+                    trend={data.measure.trend}
+                    locale={locale}
+                  />
+                ) : data.dental ? (
+                  <DentalSummary entries={data.dental.entries} next={data.dental.next} />
+                ) : null}
+                {showPackages && (
+                  <PackagesSection
+                    patientId={open.id}
+                    packages={data.packages}
+                    services={data.sellable}
+                    canSell={can(ctx.member, "payments.collect", { mode: "write" })}
+                    locale={locale}
+                  />
+                )}
+              </>
             ) : null
           }
           locale={locale}
