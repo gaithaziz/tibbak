@@ -1441,7 +1441,7 @@
     "expired": "Expired",
     "finished": "Finished",
     "validUntil": "Valid until {date}",
-    "sell": "Sell a package",
+    "sell": "Sell a package or plan",
     "service": "Service",
     "sessions": "Sessions",
     "price": "Price (JD)",
@@ -1456,7 +1456,21 @@
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again.",
       "signed_out": "Your session ended. Sign in again."
-    }
+    },
+    "planTitle": "Plan name",
+    "planTitleHint": "e.g. Back course",
+    "lineN": "Line {n}",
+    "removeLine": "Remove line",
+    "addLine": "+ Add another service",
+    "planTotal": "Plan total: {amount} JD",
+    "billMode": "How to bill",
+    "billNow": "Bill now",
+    "billNowHint": "The whole plan price goes on the patient's invoice now; a session is used each time a visit ends.",
+    "billPerVisit": "Bill with each visit",
+    "billPerVisitHint": "Nothing is added now; each session's share is billed when its visit ends.",
+    "confirmPerVisit": "Sell the plan",
+    "perVisitBadge": "Billed per visit",
+    "planLines": "{n} services"
   },
   "Plans": {
     "names": {
@@ -1828,7 +1842,6 @@
     "trend": "Net over the last 12 months",
     "debts": "Patient debts",
     "debtsOver": "{amount} of it older than 30 days",
-    "weekly": "Income and expenses by week",
     "cashToday": "Today's cash box",
     "closed": "Closed",
     "open": "Open",
@@ -2015,6 +2028,20 @@
       "prev": "Previous month",
       "next": "Next month",
       "current": "This month"
+    },
+    "daily": "Income and expenses by day",
+    "hoverHint": "Hover the columns (or use the arrow keys) for details",
+    "runningNet": "Running net",
+    "billed": "Billed {amount}",
+    "yearTitle": "Last 12 months",
+    "byMethod": "Collected by payment method",
+    "byCategory": "Spending by category",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "cliq": "CliQ",
+      "insurance": "Insurance",
+      "bank": "Bank transfer"
     }
   },
   "Book": {

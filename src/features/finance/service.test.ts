@@ -299,8 +299,8 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     expect(m.debts.list[0]).toMatchObject({ fils: 80_000 });
     // 150 JD billed by visits that count: d1 100, d2 50 (the voided invoice is left out).
     expect(m.byDoctor.map((d) => d.fils)).toEqual([100_000, 50_000]);
-    expect(m.weeks.reduce((s, w) => s + w.incomeFils, 0)).toBe(70_000);
-    expect(m.weeks.reduce((s, w) => s + w.expensesFils, 0)).toBe(600_000);
+    expect(m.days.reduce((s, w) => s + w.incomeFils, 0)).toBe(70_000);
+    expect(m.days.reduce((s, w) => s + w.expensesFils, 0)).toBe(600_000);
   });
 
   it("keeps finance away from reception and doctors", async () => {

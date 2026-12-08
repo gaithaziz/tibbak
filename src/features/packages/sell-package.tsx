@@ -3,31 +3,44 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { sellPackageAction } from "./actions";
+import { sellPlanAction } from "./actions";
 
 const input = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
+const MAX_LINES = 12;
 
-export function SellPackage({
-  patientId,
-  services,
-}: {
-  patientId: string;
-  services: { id: string; name: string; priceFils: number }[];
-}) {
+type Svc = { id: string; name: string; priceFils: number };
+type Line = { key: number; serviceId: string; sessions: number; price: string };
+
+/**
+ * Sells a plan: one or more lines (service, sessions, price), billed now or visit by visit. One line is a plain
+ * package. The price of each line starts at the service price × sessions and can be set to anything.
+ */
+export function SellPackage({ patientId, services }: { patientId: string; services: Svc[] }) {
   const t = useTranslations("Packages");
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [serviceId, setServiceId] = useState(services[0].id);
-  const [sessions, setSessions] = useState(8);
-  const [price, setPrice] = useState(String((services[0].priceFils * 8) / 1000));
+  const fresh = (key: number): Line => ({
+    key,
+    serviceId: services[0].id,
+    sessions: 8,
+    price: String((services[0].priceFils * 8) / 1000),
+  });
+  const [lines, setLines] = useState<Line[]>([fresh(0)]);
+  const [next, setNext] = useState(1);
+  const [title, setTitle] = useState("");
   const [days, setDays] = useState("");
+  const [billMode, setBillMode] = useState<"upfront" | "per_visit">("upfront");
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function suggest(id: string, n: number) {
-    const s = services.find((x) => x.id === id);
-    if (s) setPrice(String((s.priceFils * n) / 1000));
-  }
+  const patch = (key: number, p: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
+  const suggest = (key: number, serviceId: string, sessions: number) => {
+    const s = services.find((x) => x.id === serviceId);
+    if (s) patch(key, { serviceId, sessions, price: String((s.priceFils * sessions) / 1000) });
+  };
+  const sum = lines.reduce((s, l) => s + (Number(l.price.replace(",", ".")) || 0), 0);
+
   if (!open)
     return (
       <button
@@ -45,77 +58,139 @@ export function SellPackage({
         e.preventDefault();
         setError(null);
         start(async () => {
-          const res = await sellPackageAction({
+          const res = await sellPlanAction({
             patientId,
-            serviceId,
-            sessions,
-            price,
+            title: title.trim() || null,
+            billMode,
             validDays: days ? Number(days) : null,
+            lines: lines.map((l) => ({ serviceId: l.serviceId, sessions: l.sessions, price: l.price })),
           });
           if (res.ok) {
             setOpen(false);
+            setLines([fresh(0)]);
+            setTitle("");
             router.refresh();
           } else setError(t.has(`errors.${res.error}`) ? t(`errors.${res.error}`) : t("errors.unknown"));
         });
       }}
     >
-      <label className="flex flex-col gap-1">
-        <span className="text-[14px] font-medium">{t("service")}</span>
-        <select
-          value={serviceId}
-          onChange={(e) => {
-            setServiceId(e.target.value);
-            suggest(e.target.value, sessions);
+      {lines.length > 1 && (
+        <label className="flex flex-col gap-1">
+          <span className="text-[14px] font-medium">{t("planTitle")}</span>
+          <input
+            value={title}
+            maxLength={80}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t("planTitleHint")}
+            className={input}
+          />
+        </label>
+      )}
+      <ul className="flex flex-col gap-3">
+        {lines.map((l, i) => (
+          <li key={l.key} className="flex flex-col gap-2 rounded-control bg-surface-2 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-muted">{t("lineN", { n: i + 1 })}</span>
+              {lines.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                  className="text-[13px] text-red-text-2 hover:underline"
+                >
+                  {t("removeLine")}
+                </button>
+              )}
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-[14px] font-medium">{t("service")}</span>
+              <select
+                value={l.serviceId}
+                onChange={(e) => suggest(l.key, e.target.value, l.sessions)}
+                className={input}
+              >
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-medium">{t("sessions")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  dir="ltr"
+                  value={l.sessions}
+                  onChange={(e) => suggest(l.key, l.serviceId, Number(e.target.value))}
+                  className={input}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-medium">{t("price")}</span>
+                <input
+                  required
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={l.price}
+                  onChange={(e) => patch(l.key, { price: e.target.value })}
+                  className={input}
+                />
+              </label>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {lines.length < MAX_LINES && (
+        <button
+          type="button"
+          onClick={() => {
+            setLines((ls) => [...ls, fresh(next)]);
+            setNext(next + 1);
           }}
-          className={input}
+          className="self-start text-[14px] font-medium text-brand hover:underline"
         >
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          {t("addLine")}
+        </button>
+      )}
+      {lines.length > 1 && (
+        <p className="num text-[14px] font-medium">
+          {t("planTotal", { amount: sum.toFixed(3).replace(/\.?0+$/, "") })}
+        </p>
+      )}
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="text-[14px] font-medium">{t("billMode")}</legend>
+        {(["upfront", "per_visit"] as const).map((m) => (
+          <label key={m} className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="billMode"
+              checked={billMode === m}
+              onChange={() => setBillMode(m)}
+              className="mt-1"
+            />
+            <span>
+              <span className="block">{t(m === "upfront" ? "billNow" : "billPerVisit")}</span>
+              <span className="block text-[13px] text-muted">
+                {t(m === "upfront" ? "billNowHint" : "billPerVisitHint")}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <label className="flex flex-col gap-1 sm:w-1/2">
+        <span className="text-[14px] font-medium">{t("validDays")}</span>
+        <input
+          type="number"
+          min={1}
+          dir="ltr"
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+          className={input}
+        />
       </label>
-      <div className="grid grid-cols-3 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-[14px] font-medium">{t("sessions")}</span>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            dir="ltr"
-            value={sessions}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              setSessions(n);
-              suggest(serviceId, n);
-            }}
-            className={input}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[14px] font-medium">{t("price")}</span>
-          <input
-            required
-            inputMode="decimal"
-            dir="ltr"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className={input}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[14px] font-medium">{t("validDays")}</span>
-          <input
-            type="number"
-            min={1}
-            dir="ltr"
-            value={days}
-            onChange={(e) => setDays(e.target.value)}
-            className={input}
-          />
-        </label>
-      </div>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}
@@ -127,7 +202,7 @@ export function SellPackage({
           disabled={pending}
           className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
         >
-          {t("confirm")}
+          {t(billMode === "upfront" ? "confirm" : "confirmPerVisit")}
         </button>
         <button
           type="button"
@@ -137,7 +212,6 @@ export function SellPackage({
           {t("cancel")}
         </button>
       </div>
-      <p className="text-[13px] text-muted">{t("invoiceNote")}</p>
     </form>
   );
 }

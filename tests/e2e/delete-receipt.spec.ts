@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { expect, test, type Page } from "@playwright/test";
+import { financeChartsAndPlans } from "./finance-plans";
 import { localeOf, msg, PASSWORD, totp, url, type Locale } from "./helpers";
 
 // The owner signs in with two-step login, so this file starts from a clean browser and a not-yet-enrolled owner.
@@ -14,6 +15,8 @@ test.beforeAll(async () => {
   await sql`delete from two_factors where user_id in (select id from users where email = 'heba@smile.test')`;
   await sql`update users set two_factor_enabled = false where email = 'heba@smile.test'`;
   await sql`delete from sessions where user_id in (select id from users where email = 'heba@smile.test')`;
+  // Sign-in is limited to 5 a minute per address and this suite signs in often: start each file with a clean count.
+  await sql`delete from rate_limits`;
   // A walk-in needs a practitioner free now (see visit-flow.spec).
   await sql`update appointments set deleted_at = now()
     where clinic_id = (select id from clinics where slug = 'smile') and deleted_at is null
@@ -118,4 +121,7 @@ test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone w
   await page.getByRole("button", { name: msg(locale, "Billing.deleteReceipt.confirm") }).click();
   await expect(page.getByText(msg(locale, "Account.paidEmpty"))).toBeVisible();
   await expect(page.getByText(msg(locale, "Account.owingEmpty"))).toBeVisible();
+
+  // 3. Same owner session: finance charts and mixed plans (see finance-plans.ts).
+  await financeChartsAndPlans(page, locale);
 });

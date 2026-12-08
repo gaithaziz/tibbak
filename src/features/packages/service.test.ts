@@ -20,7 +20,27 @@ import {
 import { uuidv7 } from "@/server/db/uuid";
 import { ForbiddenError } from "@/server/permissions/errors";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { consumePackageSession, listPackages, sellPackage, type Actor } from "./service";
+import { consumePackageSession, listPackages, sellPlan, sessionShare, type Actor } from "./service";
+
+/** One-line plan = the old single package. */
+const sellPackage = (
+  tx: Parameters<typeof sellPlan>[0],
+  a: Actor,
+  i: { patientId: string; serviceId: string; sessions: number; priceFils: number; validDays: number | null },
+  now?: Date,
+) =>
+  sellPlan(
+    tx,
+    a,
+    {
+      patientId: i.patientId,
+      title: null,
+      billMode: "upfront",
+      validDays: i.validDays,
+      lines: [{ serviceId: i.serviceId, sessions: i.sessions, priceFils: i.priceFils }],
+    },
+    now,
+  );
 
 const appUrl = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL_MIGRATOR;
@@ -52,7 +72,7 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
   let branchId = "";
 
   let slot = 0;
-  const appt = async (status = "in_session") => {
+  const appt = async (status = "in_session", serviceId = service) => {
     const id = uuidv7();
     const start = new Date(Date.UTC(2030, 0, 6, 6) + slot++ * 3_600_000);
     await owner.insert(appointments).values({
@@ -61,7 +81,7 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
       branchId,
       patientId: patient,
       practitionerId: ids.own,
-      serviceId: service,
+      serviceId,
       status: status as "in_session",
       startsAt: start,
       endsAt: new Date(start.getTime() + 1_800_000),
@@ -231,5 +251,84 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
       owner.update(packages).set({ sessionsUsed: 99 }).where(eq(packages.clinicId, clinicA)),
     ).rejects.toThrow();
     expect((await owner.select().from(invoices).where(eq(invoices.clinicId, clinicA))).length).toBe(1);
+  });
+
+  it("splits a line's price over its sessions, the last one taking the remainder", () => {
+    expect([0, 1, 2].map((u) => sessionShare(100_000, 3, u))).toEqual([33_333, 33_333, 33_334]);
+    expect(sessionShare(5000, 1, 0)).toBe(5000);
+    expect(sessionShare(0, 4, 0)).toBe(0);
+  });
+
+  it("a mixed plan with several services bills now, as one invoice with a line per service", async () => {
+    const before = (await owner.select().from(invoiceItems).where(eq(invoiceItems.clinicId, clinicA))).length;
+    const sold = await as(clinicA, (tx) =>
+      sellPlan(tx, rec, {
+        patientId: patient,
+        title: "Back course",
+        billMode: "upfront",
+        validDays: null,
+        lines: [
+          { serviceId: service, sessions: 4, priceFils: 80_000 },
+          { serviceId: other, sessions: 2, priceFils: 50_000 },
+        ],
+      }),
+    );
+    expect(sold.ok).toBe(true);
+    if (!sold.ok) return;
+    expect(sold.ids).toHaveLength(2);
+    const after = await owner.select().from(invoiceItems).where(eq(invoiceItems.clinicId, clinicA));
+    expect(after.length - before).toBe(2);
+    const pk = await owner.select().from(packages).where(eq(packages.planId, sold.planId));
+    expect(pk.map((p) => p.planTitle)).toEqual(["Back course", "Back course"]);
+    const view = await as(clinicA, (tx) => listPackages(tx, patient));
+    expect(view.filter((v) => v.planId === sold.planId)).toHaveLength(2);
+  });
+
+  it("a per-visit plan puts nothing on the invoice at sale; each visit bills its line's share", async () => {
+    const before = (await owner.select().from(invoiceItems).where(eq(invoiceItems.clinicId, clinicA))).length;
+    const sold = await as(clinicA, (tx) =>
+      sellPlan(tx, rec, {
+        patientId: patient,
+        title: null,
+        billMode: "per_visit",
+        validDays: null,
+        lines: [{ serviceId: other, sessions: 3, priceFils: 100_000 }],
+      }),
+    );
+    expect(sold.ok && sold.invoiceId).toBe(null);
+    expect((await owner.select().from(invoiceItems).where(eq(invoiceItems.clinicId, clinicA))).length).toBe(
+      before,
+    );
+    // the earlier mixed plan also has an `other` line with sessions left and expires first: use it up first
+    const billed: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const id = await appt("in_session", other);
+      await as(clinicA, (tx) =>
+        flowAppointment(tx, own, id, "end_session", new Date("2030-02-0" + (i + 1) + "T07:00:00Z")),
+      );
+      const [line] = await owner.select().from(invoiceItems).where(eq(invoiceItems.appointmentId, id));
+      billed.push(line ? line.unitPriceFils : -1);
+    }
+    // 2 sessions of the upfront line (already paid for: no new line), then 3 per-visit shares
+    expect(billed.slice(0, 2)).toEqual([-1, -1]);
+    expect(billed.slice(2)).toEqual([33_333, 33_333, 33_334]);
+  });
+
+  it("an empty plan, too many lines, or a bad mode is refused", async () => {
+    const b = { patientId: patient, title: null, billMode: "upfront" as const, validDays: null };
+    expect(await as(clinicA, (tx) => sellPlan(tx, rec, { ...b, lines: [] }))).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    const many = Array.from({ length: 13 }, () => ({ serviceId: service, sessions: 1, priceFils: 1 }));
+    expect(await as(clinicA, (tx) => sellPlan(tx, rec, { ...b, lines: many }))).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    await expect(
+      as(clinicA, (tx) =>
+        sellPlan(tx, doc, { ...b, lines: [{ serviceId: service, sessions: 1, priceFils: 1 }] }),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
